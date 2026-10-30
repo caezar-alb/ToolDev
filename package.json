@@ -9,8 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test:bg-matte": "tsx tests/test_local_matte_refinement.ts",
-    "test:foliage": "tsx tests/test_foliage_gaps.ts"
+    "test": "tsx tests/test_matting_quality.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

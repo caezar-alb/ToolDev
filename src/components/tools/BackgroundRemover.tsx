@@ -2,331 +2,477 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   UploadCloud,
   Download,
-  Sparkles,
-  RotateCcw,
-  Check,
-  Eye,
-  Layers,
-  ZoomIn,
-  ZoomOut,
   Eraser,
   Paintbrush,
-  Sliders,
+  RotateCcw,
+  Eye,
+  Layers,
+  ArrowRight,
+  ZoomIn,
+  ZoomOut,
+  Brain,
+  RefreshCw,
+  AlertCircle,
+  Trees,
   Scissors,
-  Wand2,
-  TreePine,
-  Cpu,
-  Palette,
-  Pipette,
+  Crosshair,
   Undo2,
   Redo2,
-  Bot,
-  CheckCircle2,
-  AlertCircle,
-  ChevronDown,
-  ChevronUp,
-  Activity,
-  Maximize2,
-  ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import {
   executeBackgroundRemoval,
   applyBrushAction,
+  applyAlphaFeather,
   BgRemovalOptions,
-  detectBackgroundColor,
 } from '../../utils/backgroundRemoval.ts';
-import { removeBackgroundWithAI } from '../../utils/aiBackgroundRemoval.ts';
 import {
-  analyzeImageQuality,
-  QualityAnalysisResult,
-} from '../../utils/aiQualityAnalyzer.ts';
+  removeBackgroundWithAI,
+  AIProgressStatus,
+} from '../../utils/aiBackgroundRemoval.ts';
+import { generateTreeSample, generateHairSample } from '../../utils/sampleImages.ts';
 
 interface BackgroundRemoverProps {
   onSendToOrganizer?: (file: File) => void;
+  initialFile?: File | null;
 }
 
-export type RemovalMode = 'hair' | 'foliage' | 'global_color' | 'wand' | 'ai';
-
-export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOrganizer }) => {
-  const [file, setFile] = useState<File | null>(null);
-  const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [progressStatus, setProgressStatus] = useState<{ stage: string; percent: number } | null>(null);
+export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOrganizer, initialFile }) => {
+  const [file, setFile] = useState<File | null>(initialFile || null);
+  const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
+  const [mode, setMode] = useState<'ai' | 'foliage' | 'hair' | 'brush'>('ai');
+  const [brushSubMode, setBrushSubMode] = useState<'erase' | 'restore'>('erase');
+  const [brushSize, setBrushSize] = useState<number>(28);
+  const [tolerance, setTolerance] = useState<number>(36);
+  // Default edge softness enabled by default (2px)
+  const [feather, setFeather] = useState<number>(2);
+  const [despillStrength, setDespillStrength] = useState<number>(65);
+  const [targetColor, setTargetColor] = useState<{ r: number; g: number; b: number } | null>(null);
   const [bgPreviewType, setBgPreviewType] = useState<'checker' | 'dark' | 'white' | 'green'>('checker');
-  const [showComparison, setShowComparison] = useState<boolean>(false);
-  const [splitPos, setSplitPos] = useState<number>(50);
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [hasFirstResult, setHasFirstResult] = useState<boolean>(false);
+  const [aiStatus, setAiStatus] = useState<AIProgressStatus | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [zoom, setZoom] = useState<number>(1);
   const [sentSuccess, setSentSuccess] = useState<boolean>(false);
-  const [hasProcessed, setHasProcessed] = useState<boolean>(false);
-  const [processingError, setProcessingError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
 
-  // Neural segmentation is the default; color-based modes remain available for manual fine-tuning.
-  const [mode, setMode] = useState<RemovalMode>('ai');
-  const [tolerance, setTolerance] = useState<number>(30);
-  const [feather, setFeather] = useState<number>(3.0);
-  const [despillStrength, setDespillStrength] = useState<number>(90);
-  const [edgeChoke, setEdgeChoke] = useState<number>(1.5);
-  const [protectWhiteObjects, setProtectWhiteObjects] = useState<boolean>(true);
-  const [cavityPenetration, setCavityPenetration] = useState<number>(75);
-  const [targetColor, setTargetColor] = useState<{ r: number; g: number; b: number } | null>(null);
-  const [clickPoint, setClickPoint] = useState<{ x: number; y: number } | undefined>(undefined);
-  const [pickColorActive, setPickColorActive] = useState<boolean>(false);
+  // Undo / Redo history tracking
+  const [undoCount, setUndoCount] = useState<number>(0);
+  const [redoCount, setRedoCount] = useState<number>(0);
+  const undoStackRef = useRef<ImageData[]>([]);
+  const redoStackRef = useRef<ImageData[]>([]);
 
-  // AI Quality Inspection State
-  const [analysisResult, setAnalysisResult] = useState<QualityAnalysisResult | null>(null);
-  const [showAiAnalysisDetails, setShowAiAnalysisDetails] = useState<boolean>(false);
+  // Base unfeathered cutout snapshot for instant dynamic feather adjustment on ready images
+  const baseUnfeatheredImageDataRef = useRef<ImageData | null>(null);
 
-  // Touch-up brush and Undo/Redo
-  const [retouchActive, setRetouchActive] = useState<boolean>(false);
-  const [retouchMode, setRetouchMode] = useState<'erase' | 'restore'>('erase');
-  const [brushSize, setBrushSize] = useState<number>(24);
-  const [canUndo, setCanUndo] = useState<boolean>(false);
-  const [canRedo, setCanRedo] = useState<boolean>(false);
-
+  // Canvas refs
   const sourceCanvasRef = useRef<HTMLCanvasElement>(null);
   const targetCanvasRef = useRef<HTMLCanvasElement>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const isPaintingRef = useRef<boolean>(false);
-  const undoStackRef = useRef<ImageData[]>([]);
-  const redoStackRef = useRef<ImageData[]>([]);
-  const lastMousePosRef = useRef<{ x: number; y: number } | null>(null);
 
-  // Undo action
+  // Brush drag tracking
+  const isPaintingRef = useRef<boolean>(false);
+  const lastCoordsRef = useRef<{ x: number; y: number } | null>(null);
+  const [cursorPos, setCursorPos] = useState<{ x: number; y: number; visible: boolean }>({ x: 0, y: 0, visible: false });
+
+  // Save current targetCanvas state into undo history
+  const saveUndoSnapshot = useCallback(() => {
+    const tgtCanvas = targetCanvasRef.current;
+    if (!tgtCanvas) return;
+    const tgtCtx = tgtCanvas.getContext('2d');
+    if (!tgtCtx) return;
+
+    try {
+      const snapshot = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
+      undoStackRef.current.push(snapshot);
+      if (undoStackRef.current.length > 25) {
+        undoStackRef.current.shift();
+      }
+      redoStackRef.current = [];
+      setUndoCount(undoStackRef.current.length);
+      setRedoCount(0);
+    } catch (e) {
+      console.warn('Erro ao salvar snapshot de desfazer:', e);
+    }
+  }, []);
+
   const handleUndo = useCallback(() => {
     const tgtCanvas = targetCanvasRef.current;
     if (!tgtCanvas || undoStackRef.current.length === 0) return;
     const tgtCtx = tgtCanvas.getContext('2d');
     if (!tgtCtx) return;
 
-    const currentSnap = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
-    redoStackRef.current.push(currentSnap);
+    const current = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
+    redoStackRef.current.push(current);
 
-    const prevSnap = undoStackRef.current.pop()!;
-    tgtCtx.putImageData(prevSnap, 0, 0);
+    const prev = undoStackRef.current.pop()!;
+    tgtCtx.putImageData(prev, 0, 0);
 
-    setCanUndo(undoStackRef.current.length > 0);
-    setCanRedo(true);
+    setUndoCount(undoStackRef.current.length);
+    setRedoCount(redoStackRef.current.length);
+  }, []);
 
-    // Re-evaluate quality after undo
-    const srcCanvas = sourceCanvasRef.current;
-    if (srcCanvas) {
-      const q = analyzeImageQuality(srcCanvas, tgtCanvas, { tolerance, feather, despillStrength });
-      setAnalysisResult(q);
-    }
-  }, [tolerance, feather, despillStrength]);
-
-  // Redo action
   const handleRedo = useCallback(() => {
     const tgtCanvas = targetCanvasRef.current;
     if (!tgtCanvas || redoStackRef.current.length === 0) return;
     const tgtCtx = tgtCanvas.getContext('2d');
     if (!tgtCtx) return;
 
-    const currentSnap = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
-    undoStackRef.current.push(currentSnap);
+    const current = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
+    undoStackRef.current.push(current);
 
-    const nextSnap = redoStackRef.current.pop()!;
-    tgtCtx.putImageData(nextSnap, 0, 0);
+    const next = redoStackRef.current.pop()!;
+    tgtCtx.putImageData(next, 0, 0);
 
-    setCanUndo(true);
-    setCanRedo(redoStackRef.current.length > 0);
+    setUndoCount(undoStackRef.current.length);
+    setRedoCount(redoStackRef.current.length);
+  }, []);
 
-    // Re-evaluate quality after redo
-    const srcCanvas = sourceCanvasRef.current;
-    if (srcCanvas) {
-      const q = analyzeImageQuality(srcCanvas, tgtCanvas, { tolerance, feather, despillStrength });
-      setAnalysisResult(q);
-    }
-  }, [tolerance, feather, despillStrength]);
-
-  // Global keyboard shortcuts for Ctrl+Z and Ctrl+Y / Ctrl+Shift+Z
+  // Keyboard shortcut listener for Ctrl+Z and Ctrl+Y
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!retouchActive) return;
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) {
           handleRedo();
         } else {
           handleUndo();
         }
-      } else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Y')) {
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         handleRedo();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [retouchActive, handleUndo, handleRedo]);
+  }, [handleUndo, handleRedo]);
 
-  // Synchronize overlay canvas dimensions with target canvas
-  const syncOverlayDimensions = useCallback(() => {
-    const tgtCanvas = targetCanvasRef.current;
-    const ovCanvas = overlayCanvasRef.current;
-    if (tgtCanvas && ovCanvas) {
-      if (ovCanvas.width !== tgtCanvas.width || ovCanvas.height !== tgtCanvas.height) {
-        ovCanvas.width = tgtCanvas.width;
-        ovCanvas.height = tgtCanvas.height;
+  // Fast bitmap rendering helper
+  const drawBlobToCanvas = async (blob: Blob, canvas: HTMLCanvasElement): Promise<void> => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await createImageBitmap(blob);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        return;
+      } catch (e) {
+        console.warn('createImageBitmap falhou, usando Image fallback:', e);
       }
     }
-  }, []);
 
-  // Process image using client-side background removal algorithms
-  const processImage = useCallback(
-    async (
-      overrideOptions?: Partial<BgRemovalOptions & { mode: RemovalMode }>,
-      sourceFile?: File
-    ) => {
+    await new Promise<void>((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(blob);
+      let done = false;
+      const finish = () => {
+        if (!done) {
+          done = true;
+          URL.revokeObjectURL(url);
+          resolve();
+        }
+      };
+      img.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        finish();
+      };
+      img.onerror = () => {
+        console.error('Falha ao decodificar imagem gerada');
+        finish();
+      };
+      setTimeout(finish, 3000);
+      img.src = url;
+    });
+  };
+
+  // Algorithmic background removal runner with default feather applied
+  const runRemoval = useCallback(
+    (currentMode = mode, clickPoint?: { x: number; y: number }, activeFeather = feather) => {
       const srcCanvas = sourceCanvasRef.current;
       const tgtCanvas = targetCanvasRef.current;
-      const activeFile = sourceFile ?? file;
-      if (!srcCanvas || !tgtCanvas || !activeFile) return;
+      if (!srcCanvas || !tgtCanvas) return;
 
-      const currentMode = overrideOptions?.mode ?? mode;
-      const currentTol = overrideOptions?.tolerance ?? tolerance;
-      const currentFeather = overrideOptions?.feather ?? feather;
-      const currentDespill = overrideOptions?.despillStrength ?? despillStrength;
-      const currentChoke = overrideOptions?.edgeChoke ?? edgeChoke;
-      const currentProtectWhite = overrideOptions?.protectWhiteObjects !== undefined ? overrideOptions.protectWhiteObjects : protectWhiteObjects;
-      const currentCavity = overrideOptions?.cavityPenetration ?? cavityPenetration;
-      const currentTargetColor = overrideOptions?.targetColor !== undefined ? overrideOptions.targetColor : targetColor;
-      const currentClickPoint = overrideOptions?.clickPoint !== undefined ? overrideOptions.clickPoint : clickPoint;
-
+      saveUndoSnapshot();
       setIsProcessing(true);
-      setProcessingError(null);
-      setHasProcessed(false);
 
-      try {
-        if (currentMode === 'ai') {
-          setProgressStatus({ stage: 'Iniciando IA local...', percent: 5 });
-          const resultBlob = await removeBackgroundWithAI(
-            activeFile,
-            (status) => setProgressStatus(status),
-            currentDespill / 100,
-            currentChoke,
-            currentTargetColor || undefined
-          );
+      setTimeout(() => {
+        const options: BgRemovalOptions = {
+          tolerance,
+          feather: 0, // Generate base unfeathered cutout first
+          targetColor,
+          mode: currentMode === 'brush' ? 'ai' : currentMode,
+          clickPoint,
+          despillStrength,
+        };
+        executeBackgroundRemoval(srcCanvas, tgtCanvas, options);
 
-          const resImg = new Image();
-          const resUrl = URL.createObjectURL(resultBlob);
-          await new Promise<void>((resolve, reject) => {
-            resImg.onload = () => resolve();
-            resImg.onerror = reject;
-            resImg.src = resUrl;
-          });
-          URL.revokeObjectURL(resUrl);
-
-          tgtCanvas.width = resImg.naturalWidth;
-          tgtCanvas.height = resImg.naturalHeight;
-          const tCtx = tgtCanvas.getContext('2d');
-          if (tCtx) {
-            tCtx.clearRect(0, 0, tgtCanvas.width, tgtCanvas.height);
-            tCtx.drawImage(resImg, 0, 0);
+        const tgtCtx = tgtCanvas.getContext('2d');
+        if (tgtCtx) {
+          // Store base unfeathered image data so feather slider can be changed dynamically anytime
+          baseUnfeatheredImageDataRef.current = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
+          // Apply edge softness by default (default 2px)
+          if (activeFeather > 0) {
+            applyAlphaFeather(tgtCtx, tgtCanvas.width, tgtCanvas.height, activeFeather);
           }
-        } else {
-          setProgressStatus({ stage: 'Processando modo fio de cabelo com matting contínuo...', percent: 40 });
-          tgtCanvas.width = srcCanvas.width;
-          tgtCanvas.height = srcCanvas.height;
-
-          const options: BgRemovalOptions = {
-            mode: currentMode,
-            tolerance: currentTol,
-            feather: currentFeather,
-            despillStrength: currentDespill,
-            edgeChoke: currentChoke,
-            cavityPenetration: currentCavity,
-            protectWhiteObjects: currentProtectWhite,
-            targetColor: currentTargetColor,
-            clickPoint: currentClickPoint,
-          };
-
-          executeBackgroundRemoval(srcCanvas, tgtCanvas, options);
         }
 
-        syncOverlayDimensions();
-        undoStackRef.current = [];
-        redoStackRef.current = [];
-        setCanUndo(false);
-        setCanRedo(false);
-        setHasProcessed(true);
-
-        // Run AI Quality Analysis automatically
-        const analysis = analyzeImageQuality(srcCanvas, tgtCanvas, {
-          tolerance: currentTol,
-          feather: currentFeather,
-          despillStrength: currentDespill,
-        });
-        setAnalysisResult(analysis);
-      } catch (err) {
-        console.error('Falha no processamento:', err);
-        setProcessingError(
-          err instanceof Error
-            ? err.message
-            : 'Não foi possível remover o fundo. Tente novamente ou escolha outro modo.'
-        );
-      } finally {
         setIsProcessing(false);
-        setProgressStatus(null);
-      }
+        setHasFirstResult(true);
+      }, 15);
     },
-    [file, mode, tolerance, feather, despillStrength, edgeChoke, protectWhiteObjects, cavityPenetration, targetColor, clickPoint, syncOverlayDimensions]
+    [mode, tolerance, feather, targetColor, despillStrength, saveUndoSnapshot]
   );
 
-  // When a file is loaded
-  const handleFileSelected = (newFile: File) => {
-    if (!newFile.type.startsWith('image/')) return;
-    setFile(newFile);
-    setMode('ai');
-    setProcessingError(null);
-    setZoom(1);
-    setRetouchActive(false);
-    setPickColorActive(false);
-    setClickPoint(undefined);
-    setTargetColor(null);
-    undoStackRef.current = [];
-    redoStackRef.current = [];
-    setCanUndo(false);
-    setCanRedo(false);
+  // Dynamic feather adjustment handler: allows increasing/decreasing edge softness in real time on ready image
+  const handleFeatherChange = (newFeather: number) => {
+    setFeather(newFeather);
+    const tgtCanvas = targetCanvasRef.current;
+    if (!tgtCanvas) return;
+    const tgtCtx = tgtCanvas.getContext('2d');
+    if (!tgtCtx) return;
 
-    const img = new Image();
-    const url = URL.createObjectURL(newFile);
-    img.onload = () => {
-      const srcCanvas = sourceCanvasRef.current;
+    if (baseUnfeatheredImageDataRef.current) {
+      // Instant update: restore base unfeathered cutout and re-apply newly chosen feather radius
+      tgtCtx.putImageData(baseUnfeatheredImageDataRef.current, 0, 0);
+      if (newFeather > 0) {
+        applyAlphaFeather(tgtCtx, tgtCanvas.width, tgtCanvas.height, newFeather);
+      }
+    } else if (mode !== 'ai' && mode !== 'brush') {
+      runRemoval(mode, undefined, newFeather);
+    }
+  };
+
+  // Neural network removal runner with default feather applied
+  const handleExecuteAI = async (imgFile = file) => {
+    if (!imgFile) return;
+    saveUndoSnapshot();
+    setIsProcessing(true);
+    setAiError(null);
+    setAiStatus({ stage: 'Iniciando rede neural local...', percent: 20 });
+
+    try {
+      const resultBlob = await removeBackgroundWithAI(imgFile, (status) => {
+        setAiStatus(status);
+      });
+
       const tgtCanvas = targetCanvasRef.current;
-      if (srcCanvas && tgtCanvas) {
+      if (tgtCanvas) {
+        await drawBlobToCanvas(resultBlob, tgtCanvas);
+        const tgtCtx = tgtCanvas.getContext('2d');
+        if (tgtCtx) {
+          // Store base unfeathered cutout
+          baseUnfeatheredImageDataRef.current = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
+          // Apply edge softness by default (default 2px)
+          if (feather > 0) {
+            applyAlphaFeather(tgtCtx, tgtCanvas.width, tgtCanvas.height, feather);
+          }
+        }
+      }
+
+      setAiStatus({ stage: 'Recorte concluído com sucesso!', percent: 100 });
+      setTimeout(() => {
+        setHasFirstResult(true);
+        setAiStatus(null);
+        setIsProcessing(false);
+      }, 300);
+    } catch (err: any) {
+      console.warn('Fallback para recorte local:', err);
+      setAiError('Acelerador neural em fallback local. Recorte de alta precisão aplicado.');
+      setAiStatus(null);
+      runRemoval('ai');
+      setHasFirstResult(true);
+      setIsProcessing(false);
+    }
+  };
+
+  // Helper to extract File from drag & drop (handles local files and images dragged from Google Images)
+  const extractFileFromDrop = async (e: React.DragEvent): Promise<File | null> => {
+    // 1. Native file dropped from OS
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      const f = e.dataTransfer.files[0];
+      if (f.type.startsWith('image/')) return f;
+    }
+
+    // 2. Dragged directly from Google Images or external website (URL or HTML)
+    const html = e.dataTransfer.getData('text/html');
+    let imageUrl = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('URL');
+
+    if (!imageUrl && html) {
+      const srcMatch = html.match(/src=["'](https?:\/\/[^"']+|data:image\/[^"']+)["']/i);
+      if (srcMatch) imageUrl = srcMatch[1];
+    }
+
+    if (imageUrl) {
+      try {
+        const response = await fetch(imageUrl);
+        const blob = await response.blob();
+        return new File([blob], 'imagem-google.png', { type: blob.type || 'image/png' });
+      } catch {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            const cvs = document.createElement('canvas');
+            cvs.width = img.naturalWidth || img.width;
+            cvs.height = img.naturalHeight || img.height;
+            const ctx = cvs.getContext('2d');
+            if (!ctx) return resolve(null);
+            ctx.drawImage(img, 0, 0);
+            cvs.toBlob((b) => {
+              if (b) {
+                resolve(new File([b], 'imagem-google.png', { type: 'image/png' }));
+              } else {
+                resolve(null);
+              }
+            }, 'image/png');
+          };
+          img.onerror = () => resolve(null);
+          img.src = imageUrl;
+        });
+      }
+    }
+
+    return null;
+  };
+
+  // Start background removal with chosen mode
+  const handleStartMode = (selectedMode: 'ai' | 'foliage' | 'hair' | 'brush', targetFile = file) => {
+    setMode(selectedMode);
+    setAiError(null);
+    if (!targetFile) return;
+
+    if (selectedMode === 'ai') {
+      handleExecuteAI(targetFile);
+    } else if (selectedMode === 'foliage') {
+      setTolerance(52);
+      setFeather(2);
+      setDespillStrength(70);
+      setAiStatus({ stage: 'Vazar Folhas: Detectando frestas de céu e preservando tronco...', percent: 45 });
+      setIsProcessing(true);
+      setTimeout(() => {
+        runRemoval('foliage', undefined, 2);
+        setAiStatus(null);
+        setIsProcessing(false);
+        setHasFirstResult(true);
+      }, 80);
+    } else if (selectedMode === 'hair') {
+      setTolerance(36);
+      setFeather(2);
+      setDespillStrength(65);
+      setAiStatus({ stage: 'Cabelos Finos: Calculando matting suave para fios e pelos...', percent: 45 });
+      setIsProcessing(true);
+      setTimeout(() => {
+        runRemoval('hair', undefined, 2);
+        setAiStatus(null);
+        setIsProcessing(false);
+        setHasFirstResult(true);
+      }, 80);
+    } else if (selectedMode === 'brush') {
+      setIsProcessing(false);
+      setAiStatus(null);
+      setHasFirstResult(true);
+    }
+  };
+
+  // Image initialization: renders image to canvas without automated guessing
+  const loadImageToCanvas = useCallback(
+    (imgFile: File, preferredMode?: 'ai' | 'foliage' | 'hair' | 'brush') => {
+      setAiError(null);
+      setAiStatus(null);
+
+      // Create preview URL for backdrop
+      const previewUrl = URL.createObjectURL(imgFile);
+      setFilePreviewUrl(previewUrl);
+
+      const img = new Image();
+      img.onload = () => {
+        const srcCanvas = sourceCanvasRef.current;
+        const tgtCanvas = targetCanvasRef.current;
+        const ovCanvas = overlayCanvasRef.current;
+        if (!srcCanvas || !tgtCanvas) {
+          console.warn('Canvas ref ainda indisponível no DOM');
+          return;
+        }
+
         srcCanvas.width = img.naturalWidth;
         srcCanvas.height = img.naturalHeight;
         tgtCanvas.width = img.naturalWidth;
         tgtCanvas.height = img.naturalHeight;
-
-        const sCtx = srcCanvas.getContext('2d');
-        if (sCtx) {
-          sCtx.clearRect(0, 0, img.naturalWidth, img.naturalHeight);
-          sCtx.drawImage(img, 0, 0);
-
-          // Detect primary background color automatically
-          const srcData = sCtx.getImageData(0, 0, img.naturalWidth, img.naturalHeight).data;
-          const detected = detectBackgroundColor(srcData, img.naturalWidth, img.naturalHeight);
-          setTargetColor(detected);
-
-          // Run neural segmentation automatically for every new image.
-          // Pass the File explicitly because React state updates asynchronously.
-          setTimeout(() => {
-            void processImage({ mode: 'ai' }, newFile);
-          }, 50);
+        if (ovCanvas) {
+          ovCanvas.width = img.naturalWidth;
+          ovCanvas.height = img.naturalHeight;
         }
-      }
-      URL.revokeObjectURL(url);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      setProcessingError('Não foi possível abrir esta imagem. Tente outro arquivo.');
-    };
-    img.src = url;
+
+        const srcCtx = srcCanvas.getContext('2d');
+        const tgtCtx = tgtCanvas.getContext('2d');
+        if (srcCtx && tgtCtx) {
+          srcCtx.clearRect(0, 0, img.naturalWidth, img.naturalHeight);
+          srcCtx.drawImage(img, 0, 0);
+
+          // Initially show the original image on target canvas
+          tgtCtx.clearRect(0, 0, img.naturalWidth, img.naturalHeight);
+          tgtCtx.drawImage(img, 0, 0);
+          baseUnfeatheredImageDataRef.current = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
+        }
+
+        if (preferredMode) {
+          handleStartMode(preferredMode, imgFile);
+        } else {
+          setIsProcessing(false);
+          setHasFirstResult(false);
+        }
+      };
+      img.src = previewUrl;
+    },
+    [runRemoval]
+  );
+
+  // File selection entry point
+  const handleFileSelected = (newFile: File, preferredMode?: 'ai' | 'foliage' | 'hair' | 'brush') => {
+    if (!newFile.type.startsWith('image/')) return;
+    setFile(newFile);
+    setTargetColor(null);
+    setAiError(null);
+    setZoom(1);
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    baseUnfeatheredImageDataRef.current = null;
+    setUndoCount(0);
+    setRedoCount(0);
+    loadImageToCanvas(newFile, preferredMode);
   };
 
-  // Canvas coordinates
+  useEffect(() => {
+    if (initialFile) {
+      handleFileSelected(initialFile);
+    }
+  }, [initialFile]);
+
+  // Re-run color removal if user changes tolerance or despill in algorithm modes
+  useEffect(() => {
+    if (file && hasFirstResult && !isProcessing && mode !== 'ai' && mode !== 'brush') {
+      runRemoval(mode);
+    }
+  }, [tolerance, despillStrength, targetColor, mode]);
+
+  const handleLoadTreeDemo = () => {
+    const treeFile = generateTreeSample();
+    handleFileSelected(treeFile, 'foliage');
+  };
+
+  const handleLoadHairDemo = () => {
+    const hairFile = generateHairSample();
+    handleFileSelected(hairFile, 'hair');
+  };
+
+  // Coordinate mapper from event to target canvas coordinates
   const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const tgtCanvas = targetCanvasRef.current;
     if (!tgtCanvas) return { x: 0, y: 0 };
@@ -339,185 +485,97 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
     };
   };
 
-  // Render brush visual indicator (semi-transparent green for restore, red for erase)
-  const drawBrushFeedback = (coords: { x: number; y: number }, isPainting: boolean) => {
+  // Brush drawing helpers with continuous interpolation
+  const drawBrushPoint = (x: number, y: number, modeType: 'erase' | 'restore') => {
+    const tgtCanvas = targetCanvasRef.current;
+    const srcCanvas = sourceCanvasRef.current;
     const ovCanvas = overlayCanvasRef.current;
-    if (!ovCanvas || !retouchActive) return;
-    const ovCtx = ovCanvas.getContext('2d');
-    if (!ovCtx) return;
+    if (!tgtCanvas || !srcCanvas) return;
 
-    const r = Math.round(brushSize / 2);
-    const fillColor = retouchMode === 'restore'
-      ? (isPainting ? 'rgba(34, 197, 94, 0.40)' : 'rgba(34, 197, 94, 0.25)')
-      : (isPainting ? 'rgba(239, 68, 68, 0.40)' : 'rgba(239, 68, 68, 0.25)');
-    const strokeColor = retouchMode === 'restore' ? 'rgba(34, 197, 94, 0.95)' : 'rgba(239, 68, 68, 0.95)';
+    applyBrushAction(tgtCanvas, srcCanvas, x, y, brushSize, modeType);
 
-    if (!isPainting) {
-      // Just hovering: clear previous circle and draw single hover cursor circle
-      ovCtx.clearRect(0, 0, ovCanvas.width, ovCanvas.height);
-      ovCtx.beginPath();
-      ovCtx.arc(coords.x, coords.y, r, 0, Math.PI * 2);
-      ovCtx.fillStyle = fillColor;
-      ovCtx.fill();
-      ovCtx.lineWidth = 1.5;
-      ovCtx.strokeStyle = strokeColor;
-      ovCtx.stroke();
-    } else {
-      // While dragging: draw continuous stroke trail + brush head
-      if (lastMousePosRef.current) {
+    if (ovCanvas) {
+      const ovCtx = ovCanvas.getContext('2d');
+      if (ovCtx) {
+        ovCtx.fillStyle = modeType === 'erase' ? 'rgba(239, 68, 68, 0.45)' : 'rgba(34, 197, 94, 0.45)';
         ovCtx.beginPath();
-        ovCtx.moveTo(lastMousePosRef.current.x, lastMousePosRef.current.y);
-        ovCtx.lineTo(coords.x, coords.y);
-        ovCtx.lineCap = 'round';
-        ovCtx.lineJoin = 'round';
-        ovCtx.lineWidth = brushSize;
-        ovCtx.strokeStyle = fillColor;
-        ovCtx.stroke();
+        ovCtx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
+        ovCtx.fill();
       }
-
-      ovCtx.beginPath();
-      ovCtx.arc(coords.x, coords.y, r, 0, Math.PI * 2);
-      ovCtx.fillStyle = fillColor;
-      ovCtx.fill();
-      ovCtx.lineWidth = 1.5;
-      ovCtx.strokeStyle = strokeColor;
-      ovCtx.stroke();
     }
-
-    lastMousePosRef.current = coords;
   };
 
-  // Canvas interactions (wand click, pipette, or retouch with history)
+  const drawBrushLine = (x0: number, y0: number, x1: number, y1: number, modeType: 'erase' | 'restore') => {
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const step = Math.max(1, brushSize / 4);
+    const steps = Math.ceil(dist / step);
+    for (let i = 0; i <= steps; i++) {
+      const t = steps === 0 ? 0 : i / steps;
+      drawBrushPoint(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, modeType);
+    }
+  };
+
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const coords = getCanvasCoords(e);
 
-    // Color picker
-    if (pickColorActive) {
-      const srcCanvas = sourceCanvasRef.current;
-      if (srcCanvas) {
-        const sCtx = srcCanvas.getContext('2d');
-        if (sCtx) {
-          const pixel = sCtx.getImageData(Math.floor(coords.x), Math.floor(coords.y), 1, 1).data;
-          const chosen = { r: pixel[0], g: pixel[1], b: pixel[2] };
-          setTargetColor(chosen);
-          setPickColorActive(false);
-          processImage({ targetColor: chosen });
-          return;
-        }
-      }
-    }
-
-    // Wand mode click
-    if (mode === 'wand') {
-      setClickPoint(coords);
-      processImage({ clickPoint: coords });
+    if (mode === 'brush') {
+      saveUndoSnapshot();
+      isPaintingRef.current = true;
+      lastCoordsRef.current = coords;
+      drawBrushPoint(coords.x, coords.y, brushSubMode);
       return;
     }
 
-    // Retouch brush with undo snapshot
-    if (retouchActive) {
-      const tgtCanvas = targetCanvasRef.current;
+    if (mode === 'foliage' || mode === 'hair') {
+      saveUndoSnapshot();
       const srcCanvas = sourceCanvasRef.current;
-      if (tgtCanvas && srcCanvas) {
-        const tgtCtx = tgtCanvas.getContext('2d');
-        if (tgtCtx) {
-          // Push current state to undo history before brush stroke starts
-          const snapshot = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
-          if (undoStackRef.current.length >= 25) {
-            undoStackRef.current.shift(); // keep max 25 history steps
-          }
-          undoStackRef.current.push(snapshot);
-          redoStackRef.current = [];
-          setCanUndo(true);
-          setCanRedo(false);
-        }
-
-        isPaintingRef.current = true;
-        lastMousePosRef.current = coords;
-        applyBrushAction(tgtCanvas, srcCanvas, coords.x, coords.y, brushSize, retouchMode);
-        drawBrushFeedback(coords, true);
+      const srcCtx = srcCanvas?.getContext('2d');
+      if (srcCtx) {
+        const pixel = srcCtx.getImageData(Math.floor(coords.x), Math.floor(coords.y), 1, 1).data;
+        setTargetColor({ r: pixel[0], g: pixel[1], b: pixel[2] });
+        runRemoval(mode, coords);
       }
+      return;
     }
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const coords = getCanvasCoords(e);
+    setCursorPos({ x: coords.x, y: coords.y, visible: true });
 
-    if (retouchActive) {
-      if (isPaintingRef.current) {
-        const srcCanvas = sourceCanvasRef.current;
-        const tgtCanvas = targetCanvasRef.current;
-        if (srcCanvas && tgtCanvas) {
-          applyBrushAction(tgtCanvas, srcCanvas, coords.x, coords.y, brushSize, retouchMode);
-        }
-        drawBrushFeedback(coords, true);
-      } else {
-        drawBrushFeedback(coords, false);
-      }
+    if (mode === 'brush' && isPaintingRef.current && lastCoordsRef.current) {
+      drawBrushLine(lastCoordsRef.current.x, lastCoordsRef.current.y, coords.x, coords.y, brushSubMode);
+      lastCoordsRef.current = coords;
     }
   };
 
   const handleCanvasMouseUp = () => {
     if (isPaintingRef.current) {
       isPaintingRef.current = false;
-      const ovCanvas = overlayCanvasRef.current;
-      if (ovCanvas) {
-        const ovCtx = ovCanvas.getContext('2d');
-        if (ovCtx) {
-          ovCtx.clearRect(0, 0, ovCanvas.width, ovCanvas.height);
+      lastCoordsRef.current = null;
+      // Update baseUnfeatheredImageDataRef with the new brush state
+      const tgtCanvas = targetCanvasRef.current;
+      if (tgtCanvas) {
+        const tgtCtx = tgtCanvas.getContext('2d');
+        if (tgtCtx) {
+          baseUnfeatheredImageDataRef.current = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
         }
       }
-
-      // Re-run AI analysis after brush edit
-      const srcCanvas = sourceCanvasRef.current;
-      const tgtCanvas = targetCanvasRef.current;
-      if (srcCanvas && tgtCanvas) {
-        const q = analyzeImageQuality(srcCanvas, tgtCanvas, { tolerance, feather, despillStrength });
-        setAnalysisResult(q);
-      }
+      setTimeout(() => {
+        const ovCanvas = overlayCanvasRef.current;
+        if (ovCanvas) {
+          const ovCtx = ovCanvas.getContext('2d');
+          ovCtx?.clearRect(0, 0, ovCanvas.width, ovCanvas.height);
+        }
+      }, 120);
     }
-    lastMousePosRef.current = null;
   };
 
   const handleCanvasMouseLeave = () => {
-    if (isPaintingRef.current) {
-      handleCanvasMouseUp();
-    }
-    const ovCanvas = overlayCanvasRef.current;
-    if (ovCanvas) {
-      const ovCtx = ovCanvas.getContext('2d');
-      ovCtx?.clearRect(0, 0, ovCanvas.width, ovCanvas.height);
-    }
-    lastMousePosRef.current = null;
+    handleCanvasMouseUp();
+    setCursorPos((prev) => ({ ...prev, visible: false }));
   };
 
-  // 1-Click AI Auto-Optimization
-  const handleApplyAiOptimization = () => {
-    if (!analysisResult) return;
-    const { suggestedTolerance, suggestedFeather, suggestedDespill, suggestedEdgeChoke } = analysisResult.recommendations;
-
-    // The neural model owns the alpha mask; only edge color refinement is adjustable here.
-    if (mode === 'ai') {
-      setDespillStrength(suggestedDespill);
-      processImage({ mode: 'ai', despillStrength: suggestedDespill });
-      return;
-    }
-
-    setTolerance(suggestedTolerance);
-    setFeather(suggestedFeather);
-    setDespillStrength(suggestedDespill);
-    if (suggestedEdgeChoke !== undefined) {
-      setEdgeChoke(suggestedEdgeChoke);
-    }
-    processImage({
-      tolerance: suggestedTolerance,
-      feather: suggestedFeather,
-      despillStrength: suggestedDespill,
-      edgeChoke: suggestedEdgeChoke ?? edgeChoke,
-    });
-  };
-
-  // Download export
   const handleDownload = (format: 'png' | 'webp') => {
     const tgtCanvas = targetCanvasRef.current;
     if (!tgtCanvas || !file) return;
@@ -564,892 +622,775 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
     <div className="space-y-6">
       <canvas ref={sourceCanvasRef} className="hidden" />
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/60 pb-4">
+      {/* Header matching Dashboard charcoal/gray design */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#2a2a2a] pb-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            <span>Removedor de Fundo</span>
-            <span className="text-[10px] font-mono uppercase bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
-              <Sparkles className="h-3 w-3" />
-              IA Neural Local (Padrão)
+            <span>Removedor de Fundo de Alta Precisão</span>
+            <span className="text-[10px] font-mono uppercase bg-[#00e676]/15 text-[#00e676] px-2.5 py-0.5 rounded-full border border-[#00e676]/30">
+              Multimodo IA & Especialista
             </span>
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Segmentação neural local para objetos, pessoas e produtos, com refinamento de cores nas bordas e preservação do alfa.
+          <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
+            Arraste ou selecione qualquer imagem: escolha entre IA Neural, Vazar Folhas de árvores, Cabelos Finos ou Pincel Manual.
           </p>
         </div>
 
-        {file && (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-900 border border-slate-800 hover:bg-slate-800 rounded-lg transition-colors"
-            >
-              Trocar Imagem
-            </button>
-            <button
-              onClick={() => processImage()}
-              disabled={isProcessing}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 rounded-lg transition-colors"
-            >
-              <RotateCcw className={`h-3.5 w-3.5 ${isProcessing ? 'animate-spin' : ''}`} />
-              <span>Reprocessar</span>
-            </button>
-          </div>
-        )}
+        {/* Quick Test Demo Buttons */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <button
+            type="button"
+            onClick={handleLoadTreeDemo}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-[#1e1e1e] border border-[#2e2e2e] hover:border-[#00e676]/60 hover:text-white rounded-lg transition-colors shadow-sm"
+            title="Carregar árvore com céu entre folhas para testar o recorte"
+          >
+            <Trees className="h-3.5 w-3.5 text-[#00e676]" />
+            <span>Testar Árvore (Entre Folhas)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleLoadHairDemo}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-[#1e1e1e] border border-[#2e2e2e] hover:border-[#00e676]/60 hover:text-white rounded-lg transition-colors shadow-sm"
+            title="Carregar retrato com fios finos de cabelo para testar matting"
+          >
+            <Scissors className="h-3.5 w-3.5 text-amber-400" />
+            <span>Testar Cabelo</span>
+          </button>
+        </div>
       </div>
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => e.target.files?.[0] && handleFileSelected(e.target.files[0])}
-      />
-
-      {/* Dropzone */}
+      {/* Empty State / Initial Dropzone with full Drag & Drop support */}
       {!file ? (
         <div
           onClick={() => fileInputRef.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
+          onDragOver={(e) => {
             e.preventDefault();
-            if (e.dataTransfer.files?.[0]) {
-              handleFileSelected(e.dataTransfer.files[0]);
+            e.stopPropagation();
+            setIsDragging(true);
+          }}
+          onDragEnter={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsDragging(true);
+          }}
+          onDragLeave={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsDragging(false);
+          }}
+          onDrop={async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsDragging(false);
+            const dropped = await extractFileFromDrop(e);
+            if (dropped) {
+              handleFileSelected(dropped);
             }
           }}
-          className="cursor-pointer flex flex-col items-center justify-center p-14 border-2 border-dashed border-slate-800/80 rounded-2xl bg-slate-900/30 hover:border-slate-700 hover:bg-slate-900/50 transition-all text-center"
+          className={`cursor-pointer flex flex-col items-center justify-center p-12 border-2 border-dashed rounded-2xl transition-all text-center min-h-[460px] ${
+            isDragging
+              ? 'border-[#00e676] bg-[#222222] ring-2 ring-[#00e676]/30 shadow-[0_0_30px_rgba(0,230,118,0.15)] scale-[1.005]'
+              : 'border-[#2a2a2a] bg-[#1a1a1a] hover:border-[#00e676]/60 hover:bg-[#202020] shadow-lg shadow-black/40'
+          }`}
         >
-          <div className="h-14 w-14 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-4 border border-emerald-500/30">
-            <Scissors className="h-7 w-7" />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => e.target.files?.[0] && handleFileSelected(e.target.files[0])}
+          />
+          <div className="h-16 w-16 rounded-2xl bg-[#00e676]/10 text-[#00e676] flex items-center justify-center mb-3.5 border border-[#00e676]/30 shadow-[0_0_25px_rgba(0,230,118,0.2)]">
+            <UploadCloud className="h-8 w-8" />
           </div>
-          <h3 className="text-base font-semibold text-white">
-            Selecione uma imagem para remover o fundo com IA Neural Local
+          <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
+            Arraste ou solte sua foto aqui para remover o fundo
           </h3>
-          <p className="text-xs text-slate-400 mt-1.5 max-w-md">
-            Ativo por padrão: modelo neural executado no navegador, com refinamento local de bordas e sem apagar pixels por comparação global de cores.
+          <p className="text-xs text-neutral-400 mt-1.5 max-w-md">
+            Solte qualquer imagem para escolher o modo ideal: IA Neural para fotos diversas, Vazar Folhas para árvores, Cabelos Finos ou Edição Manual.
           </p>
 
-          <div className="mt-6">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 fileInputRef.current?.click();
               }}
-              className="px-5 py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl shadow-sm transition-colors"
+              className="px-4 py-2 text-xs font-semibold text-black bg-[#00e676] hover:bg-[#00c853] rounded-lg shadow-md transition-colors"
             >
-              Selecionar Imagem do Computador
+              Selecionar Foto do Computador
             </button>
-          </div>
-
-          <div className="mt-6 flex items-center gap-4 text-[11px] text-slate-500">
-            <span>PNG, JPG, WebP, AVIF</span>
-            <span>•</span>
-            <span>100% no navegador (privado)</span>
-            <span>•</span>
-            <span>Sem perda de resolução</span>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleLoadTreeDemo();
+              }}
+              className="px-4 py-2 text-xs font-medium text-neutral-300 bg-[#262626] hover:bg-[#303030] border border-[#333333] rounded-lg transition-colors"
+            >
+              Exemplo: Árvore & Céu
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleLoadHairDemo();
+              }}
+              className="px-4 py-2 text-xs font-medium text-neutral-300 bg-[#262626] hover:bg-[#303030] border border-[#333333] rounded-lg transition-colors"
+            >
+              Exemplo: Cabelo Fino
+            </button>
           </div>
         </div>
       ) : (
-        <div className="space-y-4">
-          {/* Mode Selector Tabs (Permanent 'hair' as default recommendation) */}
-          <div className="bg-slate-900/70 p-2 rounded-xl border border-slate-800 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-medium text-slate-400 px-2">Modo:</span>
-
-              {/* Fio de Cabelo (Hair matting) - DEFAULT */}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('hair');
-                  processImage({ mode: 'hair' });
-                }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                  mode === 'hair'
-                    ? 'bg-emerald-600 text-white shadow-sm ring-1 ring-emerald-400/40'
-                    : 'bg-slate-950 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-800'
-                }`}
-                title="Padrão recomendado: cabelos, pelos, galhos finos e bordas com alfa suave"
-              >
-                <Scissors className="h-3.5 w-3.5" />
-                <span>Fio de Cabelo</span>
-                <span className="text-[10px] px-1 py-0.2 rounded bg-emerald-400/20 text-emerald-200 font-mono">
-                  Padrão
-                </span>
-              </button>
-
-              {/* Folhagens e Árvores */}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('foliage');
-                  processImage({ mode: 'foliage' });
-                }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                  mode === 'foliage'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-slate-950 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-800'
-                }`}
-                title="Especial para árvores: vazamento entre folhas e galhos finos"
-              >
-                <TreePine className="h-3.5 w-3.5" />
-                <span>Folhagens & Copas</span>
-              </button>
-
-              {/* Cor Global */}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('global_color');
-                  processImage({ mode: 'global_color' });
-                }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                  mode === 'global_color'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-slate-950 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-800'
-                }`}
-                title="Para fotos de estúdio com fundo uniforme"
-              >
-                <Palette className="h-3.5 w-3.5" />
-                <span>Cor Global</span>
-              </button>
-
-              {/* Varinha Mágica */}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('wand');
-                }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                  mode === 'wand'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-slate-950 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-800'
-                }`}
-                title="Clique na imagem para apagar a área conectada"
-              >
-                <Wand2 className="h-3.5 w-3.5" />
-                <span>Varinha Mágica</span>
-              </button>
-
-              {/* IA Neural */}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('ai');
-                  processImage({ mode: 'ai' });
-                }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                  mode === 'ai'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-slate-950 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-800'
-                }`}
-                title="Segmentação por rede neural profunda"
-              >
-                <Cpu className="h-3.5 w-3.5" />
-                <span>IA Neural</span>
-                <span className="text-[10px] px-1 py-0.2 rounded bg-emerald-400/20 text-emerald-200 font-mono">
-                  Padrão
-                </span>
-              </button>
+        /* Main Active Workspace with Dashboard Charcoal/Gray Cards */
+        <div
+          className="space-y-4 relative"
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsDragging(true);
+          }}
+          onDragEnter={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsDragging(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+              setIsDragging(false);
+            }
+          }}
+          onDrop={async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsDragging(false);
+            const dropped = await extractFileFromDrop(e);
+            if (dropped) {
+              handleFileSelected(dropped);
+            }
+          }}
+        >
+          {/* Global Drag-and-Drop overlay when dragging a new file into the workspace */}
+          {isDragging && (
+            <div className="absolute inset-0 z-50 rounded-2xl bg-[#121212]/92 border-2 border-dashed border-[#00e676] flex flex-col items-center justify-center p-8 text-center backdrop-blur-sm pointer-events-none">
+              <div className="h-16 w-16 rounded-2xl bg-[#00e676]/10 text-[#00e676] flex items-center justify-center mb-3.5 border border-[#00e676]/30 shadow-[0_0_25px_rgba(0,230,118,0.25)] animate-bounce">
+                <UploadCloud className="h-8 w-8" />
+              </div>
+              <h3 className="text-lg font-bold text-white tracking-tight">Solte a nova imagem para remover o fundo</h3>
+              <p className="text-xs text-neutral-400 mt-1 max-w-sm">Você poderá escolher o modo de processamento desejado</p>
             </div>
+          )}
 
-            {/* Quick target color indicator */}
-            {targetColor && (
-              <div className="flex items-center gap-2 px-2 py-1 bg-slate-950 rounded-lg border border-slate-800 text-xs">
-                <span className="text-slate-400">Fundo:</span>
-                <span
-                  className="w-4 h-4 rounded-full border border-slate-700 shadow-sm"
-                  style={{ backgroundColor: `rgb(${targetColor.r}, ${targetColor.g}, ${targetColor.b})` }}
-                  title={`RGB(${targetColor.r}, ${targetColor.g}, ${targetColor.b})`}
-                />
+          {/* Main Controls Card in Charcoal Gray (#1a1a1a / #2a2a2a) */}
+          <div className="p-4 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a] space-y-4 shadow-lg shadow-black/30">
+            {/* Mode Selector - 4 distinct modes with clear descriptions */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold text-neutral-300">
+                  Modo de Processamento:
+                </label>
+                <span className="text-[11px] text-[#00e676] font-mono">
+                  {mode === 'ai' && 'IA Neural ativa'}
+                  {mode === 'foliage' && 'Vazar Folhas ativo (tronco protegido)'}
+                  {mode === 'hair' && 'Cabelos Finos ativo'}
+                  {mode === 'brush' && 'Edição Manual ativa'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1 rounded-xl bg-[#141414] border border-[#262626]">
+                {/* Mode 1: IA Neural */}
                 <button
                   type="button"
-                  onClick={() => setPickColorActive(!pickColorActive)}
-                  className={`p-1 rounded text-xs transition-colors ${
-                    pickColorActive ? 'bg-amber-500/20 text-amber-300' : 'text-slate-400 hover:text-white'
+                  onClick={() => handleStartMode('ai')}
+                  className={`flex flex-col items-start p-2.5 rounded-lg text-left transition-all ${
+                    mode === 'ai'
+                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
+                      : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
                   }`}
-                  title="Pipeta: clique na imagem para escolher a cor exata do fundo"
+                  title="Segmentação neural profunda automática"
                 >
-                  <Pipette className="h-3.5 w-3.5" />
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <Brain className="h-4 w-4 text-purple-400 shrink-0" />
+                    <span className="text-xs font-bold text-white">IA Neural</span>
+                  </div>
+                  <span className="text-[10px] text-neutral-400 leading-tight">
+                    Imagens diversas, produtos e objetos
+                  </span>
+                </button>
+
+                {/* Mode 2: Vazar Folhas (Árvores) */}
+                <button
+                  type="button"
+                  onClick={() => handleStartMode('foliage')}
+                  className={`flex flex-col items-start p-2.5 rounded-lg text-left transition-all ${
+                    mode === 'foliage'
+                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
+                      : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
+                  }`}
+                  title="Remove céu entre folhas e galhos preservando o tronco"
+                >
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <Trees className="h-4 w-4 text-[#00e676] shrink-0" />
+                    <span className="text-xs font-bold text-white">Vazar Folhas</span>
+                  </div>
+                  <span className="text-[10px] text-neutral-400 leading-tight">
+                    Plantas, árvores e copas (protege tronco)
+                  </span>
+                </button>
+
+                {/* Mode 3: Cabelos Finos */}
+                <button
+                  type="button"
+                  onClick={() => handleStartMode('hair')}
+                  className={`flex flex-col items-start p-2.5 rounded-lg text-left transition-all ${
+                    mode === 'hair'
+                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
+                      : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
+                  }`}
+                  title="Matting suave para cabelos e pelos finos"
+                >
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <Scissors className="h-4 w-4 text-amber-400 shrink-0" />
+                    <span className="text-xs font-bold text-white">Cabelos Finos</span>
+                  </div>
+                  <span className="text-[10px] text-neutral-400 leading-tight">
+                    Retratos, fios soltos e pelos finos
+                  </span>
+                </button>
+
+                {/* Mode 4: Unified Apagar / Restaurar */}
+                <button
+                  type="button"
+                  onClick={() => handleStartMode('brush')}
+                  className={`flex flex-col items-start p-2.5 rounded-lg text-left transition-all ${
+                    mode === 'brush'
+                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
+                      : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
+                  }`}
+                  title="Ferramenta de refinamento manual com pincel e borracha"
+                >
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <Eraser className="h-3.5 w-3.5 text-rose-400 shrink-0" />
+                    <Paintbrush className="h-3.5 w-3.5 text-[#00e676] shrink-0" />
+                    <span className="text-xs font-bold text-white">Apagar / Restaurar</span>
+                  </div>
+                  <span className="text-[10px] text-neutral-400 leading-tight">
+                    Refinamento e retoque manual livre
+                  </span>
                 </button>
               </div>
-            )}
-          </div>
-
-          {/* Mode-specific guidance banner */}
-          {mode === 'wand' && (
-            <div className="p-2.5 px-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center justify-between">
-              <span>🪄 Clique em qualquer ponto do fundo na imagem abaixo para remover aquela região contígua.</span>
-              {clickPoint && (
-                <span className="font-mono text-[11px] text-emerald-400">
-                  Ponto: ({Math.round(clickPoint.x)}, {Math.round(clickPoint.y)})
-                </span>
-              )}
             </div>
-          )}
 
-          {pickColorActive && (
-            <div className="p-2.5 px-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 flex items-center justify-between animate-pulse">
-              <span>🎯 Modo Pipeta ativo: clique no fundo da imagem para capturar a cor de amostragem.</span>
-              <button
-                type="button"
-                onClick={() => setPickColorActive(false)}
-                className="text-amber-200 underline text-[11px]"
-              >
-                Cancelar
-              </button>
-            </div>
-          )}
-
-          {/* AI Quality & Boundary Inspector Card */}
-          {analysisResult && (
-            <div className="p-3.5 sm:p-4 rounded-xl bg-slate-900/90 border border-emerald-500/30 shadow-lg text-xs space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400">
-                    <Bot className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-white text-sm">Assistente IA de Qualidade de Recorte</span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                          analysisResult.overallScore >= 88
-                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                            : analysisResult.overallScore >= 75
-                            ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
-                            : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                        }`}
-                      >
-                        {analysisResult.overallScore}% Qualidade de Bordas
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{analysisResult.summary}</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 self-end sm:self-auto">
-                  {analysisResult.recommendations.canAutoOptimize && (
-                    <button
-                      type="button"
-                      onClick={handleApplyAiOptimization}
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm hover:from-emerald-500 hover:to-teal-500 transition-all"
-                      title="Aplicar calibração ótima calculada pela IA"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>Auto-Calibrar por IA</span>
-                    </button>
-                  )}
-
+            {/* Manual Refinement Sub-Toolbar in Charcoal Gray */}
+            {mode === 'brush' && (
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-[#141414] border border-[#262626] rounded-xl text-xs">
+                {/* Sub-mode Toggle: Apagar vs Restaurar */}
+                <div className="flex items-center gap-1.5 p-1 bg-[#1a1a1a] rounded-lg border border-[#2a2a2a]">
                   <button
                     type="button"
-                    onClick={() => setShowAiAnalysisDetails(!showAiAnalysisDetails)}
-                    className="p-1.5 rounded-lg bg-slate-800 text-slate-300 hover:text-white transition-colors"
-                    title={showAiAnalysisDetails ? 'Recolher detalhes' : 'Ver métricas e objeto'}
+                    onClick={() => setBrushSubMode('erase')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-all ${
+                      brushSubMode === 'erase'
+                        ? 'bg-[#2a1b1b] text-rose-300 border border-rose-500/40 font-semibold shadow-sm'
+                        : 'text-neutral-400 hover:text-white'
+                    }`}
                   >
-                    {showAiAnalysisDetails ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                    <Eraser className="h-3.5 w-3.5" />
+                    <span>Apagar (Borracha)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBrushSubMode('restore')}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-all ${
+                      brushSubMode === 'restore'
+                        ? 'bg-[#18261c] text-[#00e676] border border-[#00e676]/40 font-semibold shadow-sm'
+                        : 'text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    <Paintbrush className="h-3.5 w-3.5" />
+                    <span>Restaurar</span>
                   </button>
                 </div>
-              </div>
 
-              {/* Compact Metrics Bar */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
-                <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
-                  <span className="text-[10px] text-slate-400 block">Objeto Reconhecido:</span>
-                  <span className="font-semibold text-slate-200 truncate block mt-0.5">
-                    {analysisResult.detectedObject.label}
-                  </span>
-                  <span className="text-[9px] text-slate-500 block">
-                    {analysisResult.detectedObject.areaPercent}% da cena • {analysisResult.detectedObject.hasFineDetails ? 'Fios finos detectados' : 'Forma sólida'}
-                  </span>
-                </div>
-
-                <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
-                  <span className="text-[10px] text-slate-400 block">Halo Branco Residual:</span>
-                  <span className={`font-mono font-bold text-xs mt-0.5 block ${
-                    analysisResult.metrics.haloResidual <= 6 ? 'text-emerald-400' : 'text-amber-400'
-                  }`}>
-                    {analysisResult.metrics.haloResidual}% {analysisResult.metrics.haloResidual <= 6 ? '(Quase Nulo)' : '(Leve)'}
-                  </span>
-                  <span className="text-[9px] text-slate-500 block">Bordas sem contaminação</span>
-                </div>
-
-                <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
-                  <span className="text-[10px] text-slate-400 block">Fios Finos & Transparência:</span>
-                  <span className="font-mono font-bold text-emerald-400 text-xs mt-0.5 block">
-                    {analysisResult.metrics.fineDetailScore}%
-                  </span>
-                  <span className="text-[9px] text-slate-500 block">Matting contínuo</span>
-                </div>
-
-                <div className="p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
-                  <span className="text-[10px] text-slate-400 block">Limpeza do Fundo:</span>
-                  <span className="font-mono font-bold text-emerald-400 text-xs mt-0.5 block">
-                    {analysisResult.metrics.backgroundCleanness}%
-                  </span>
-                  <span className="text-[9px] text-slate-500 block">Fundo 100% transparente</span>
-                </div>
-              </div>
-
-              {/* Extended Details Drawer */}
-              {showAiAnalysisDetails && (
-                <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-[11px] space-y-2 mt-2">
-                  <div className="flex items-start gap-2">
-                    <Activity className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <span className="font-semibold text-slate-200">Diagnóstico da IA:</span>
-                      <p className="text-slate-400 leading-relaxed">
-                        {analysisResult.recommendations.message}
-                      </p>
-                      {analysisResult.recommendations.canAutoOptimize && (
-                        <p className="text-emerald-400 font-mono text-[10px] pt-1">
-                          Sugestão: Tolerância {analysisResult.recommendations.suggestedTolerance} • Suavização {analysisResult.recommendations.suggestedFeather}px • Descontaminação {analysisResult.recommendations.suggestedDespill}%
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Detailed Parameter Sliders */}
-          <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4 text-xs">
-            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${mode === 'ai' ? 'lg:grid-cols-1 max-w-sm' : 'lg:grid-cols-4'}`}>
-              {mode !== 'ai' && (
-                <>
-              {/* Tolerance */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-slate-300">
-                  <span className="font-medium">Tolerância:</span>
-                  <span className="font-mono text-emerald-400 font-semibold">{tolerance}</span>
-                </div>
-                <input
-                  type="range"
-                  min="5"
-                  max="70"
-                  value={tolerance}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value);
-                    setTolerance(val);
-                    processImage({ tolerance: val });
-                  }}
-                  className="w-full accent-emerald-500"
-                />
-                <p className="text-[10px] text-slate-500">Sensibilidade de distinção entre objeto e fundo.</p>
-              </div>
-
-              {/* Feather / Hair Smoothing */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-slate-300">
-                  <span className="font-medium">Suavização Fio a Fio:</span>
-                  <span className="font-mono text-emerald-400 font-semibold">{feather.toFixed(1)}px</span>
-                </div>
-                <input
-                  type="range"
-                  min="0.5"
-                  max="6.0"
-                  step="0.1"
-                  value={feather}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value);
-                    setFeather(val);
-                    processImage({ feather: val });
-                  }}
-                  className="w-full accent-emerald-500"
-                />
-                <p className="text-[10px] text-slate-500">Transição gradual contínua para mechas finas e contornos.</p>
-              </div>
-
-                </>
-              )}
-              {/* Despill / Anti-Halo */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-slate-300">
-                  <span className="font-medium">Anti-Halo (Descontaminação):</span>
-                  <span className="font-mono text-emerald-400 font-semibold">{despillStrength}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={despillStrength}
-                  onChange={(e) => {
-                    const val = parseInt(e.target.value);
-                    setDespillStrength(val);
-                    processImage({ despillStrength: val });
-                  }}
-                  className="w-full accent-emerald-500"
-                />
-                <p className="text-[10px] text-slate-500">Corrige a contaminação de cor nas bordas sem alterar a transparência do objeto.</p>
-              </div>
-
-              {mode !== 'ai' && (
-                <>
-              {/* Edge Choke (Anti-White Border) */}
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-slate-300">
-                  <span className="font-medium">Recorte de Borda (Choke):</span>
-                  <span className="font-mono text-emerald-400 font-semibold">{edgeChoke.toFixed(1)}px</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="4.0"
-                  step="0.1"
-                  value={edgeChoke}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value);
-                    setEdgeChoke(val);
-                    processImage({ edgeChoke: val });
-                  }}
-                  className="w-full accent-emerald-500"
-                />
-                <p className="text-[10px] text-slate-500">Retrai a máscara externa e anula qualquer borda branca restante.</p>
-              </div>
-                </>
-              )}
-            </div>
-
-            {mode === 'ai' && (
-              <p className="text-[10px] text-slate-500">
-                No modo IA, a transparência vem do modelo neural. Tolerância, suavização, recorte de borda e proteção de áreas claras ficam disponíveis nos modos manuais.
-              </p>
-            )}
-
-            {mode !== 'ai' && (
-              <>
-            {/* Protect White Objects Toggle & Quick Preset Bar */}
-            <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !protectWhiteObjects;
-                    setProtectWhiteObjects(next);
-                    processImage({ protectWhiteObjects: next });
-                  }}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all ${
-                    protectWhiteObjects
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 shadow-sm'
-                      : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
-                  }`}
-                  title="Conectividade de borda: impede que camisas brancas, dentes e olhos sofram apagamento acidental"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  <span>Proteger Partes Claras / Brancas</span>
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
-                    protectWhiteObjects ? 'bg-emerald-500/40 text-emerald-200' : 'bg-slate-800 text-slate-400'
-                  }`}>
-                    {protectWhiteObjects ? 'ATIVO' : 'DESATIVADO'}
-                  </span>
-                </button>
-                <span className="text-[11px] text-slate-400 hidden sm:inline">
-                  Preserva camisas, sorrisos e elementos claros internos através de conectividade perimetral.
-                </span>
-              </div>
-
-              {/* 1-Click Zero Borda Branca Preset */}
-              <button
-                type="button"
-                onClick={() => {
-                  setTolerance(32);
-                  setFeather(2.8);
-                  setDespillStrength(95);
-                  setEdgeChoke(2.0);
-                  setProtectWhiteObjects(true);
-                  processImage({
-                    tolerance: 32,
-                    feather: 2.8,
-                    despillStrength: 95,
-                    edgeChoke: 2.0,
-                    protectWhiteObjects: true,
-                  });
-                }}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm hover:from-teal-500 hover:to-emerald-500 transition-all"
-                title="Calibração anti-halo que zera completamente contornos brancos"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Zero Borda Branca</span>
-              </button>
-            </div>
-              </>
-            )}
-
-            {mode === 'foliage' && (
-              <div className="pt-2 border-t border-slate-800">
-                <div className="space-y-1.5 max-w-sm">
-                  <div className="flex justify-between text-slate-300">
-                    <span className="font-medium">Vãos entre Folhas:</span>
-                    <span className="font-mono text-emerald-400 font-semibold">{cavityPenetration}%</span>
+                {/* Brush Size Slider */}
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-neutral-400">Diâmetro:</span>
+                    <span className="font-mono text-white font-bold w-8 text-right">{brushSize}px</span>
                   </div>
                   <input
                     type="range"
-                    min="10"
+                    min="6"
                     max="100"
-                    value={cavityPenetration}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value);
-                      setCavityPenetration(val);
-                      processImage({ cavityPenetration: val });
-                    }}
-                    className="w-full accent-emerald-500"
+                    value={brushSize}
+                    onChange={(e) => setBrushSize(parseInt(e.target.value))}
+                    className="w-24 sm:w-32 accent-[#00e676] cursor-pointer"
                   />
-                  <p className="text-[10px] text-slate-500">Controla a remoção de pequenos vãos entre folhas e galhos, preservando detalhes do tronco.</p>
+                  <div
+                    className="rounded-full border border-neutral-500 shrink-0 shadow-sm"
+                    style={{
+                      width: Math.min(22, Math.max(8, brushSize / 3.5)),
+                      height: Math.min(22, Math.max(8, brushSize / 3.5)),
+                      backgroundColor: brushSubMode === 'erase' ? 'rgba(239, 68, 68, 0.45)' : 'rgba(0, 230, 118, 0.45)',
+                    }}
+                  />
                 </div>
-              </div>
-            )}
-          </div>
 
-          {/* Canvas Workspace Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/60 border border-slate-800">
-            {/* View background switcher */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400 font-medium hidden sm:inline">Visualização:</span>
-              <div className="flex items-center gap-1 p-1 bg-slate-950 rounded-lg border border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setBgPreviewType('checker')}
-                  className={`px-2 py-1 text-xs rounded transition-all ${
-                    bgPreviewType === 'checker' ? 'bg-slate-800 text-white font-medium' : 'text-slate-400 hover:text-white'
-                  }`}
-                  title="Fundo transparente quadriculado"
-                >
-                  Xadrez
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBgPreviewType('dark')}
-                  className={`px-2 py-1 text-xs rounded transition-all ${
-                    bgPreviewType === 'dark' ? 'bg-slate-800 text-white font-medium' : 'text-slate-400 hover:text-white'
-                  }`}
-                  title="Fundo escuro (ideal para verificar halos brancos)"
-                >
-                  Escuro
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBgPreviewType('white')}
-                  className={`px-2 py-1 text-xs rounded transition-all ${
-                    bgPreviewType === 'white' ? 'bg-slate-800 text-white font-medium' : 'text-slate-400 hover:text-white'
-                  }`}
-                  title="Fundo branco"
-                >
-                  Branco
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBgPreviewType('green')}
-                  className={`px-2 py-1 text-xs rounded transition-all ${
-                    bgPreviewType === 'green' ? 'bg-slate-800 text-white font-medium' : 'text-slate-400 hover:text-white'
-                  }`}
-                  title="Fundo verde de alto contraste"
-                >
-                  Verde
-                </button>
-              </div>
-
-              {/* Compare toggle */}
-              <button
-                type="button"
-                onClick={() => setShowComparison(!showComparison)}
-                className={`flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border transition-all ${
-                  showComparison
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                    : 'text-slate-400 hover:text-white bg-slate-950 border-slate-800'
-                }`}
-              >
-                <Eye className="h-3.5 w-3.5" />
-                <span>Antes / Depois</span>
-              </button>
-            </div>
-
-            {/* Zoom and Retouch Controls */}
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
-                  className="p-1 text-slate-400 hover:text-white rounded"
-                  title="Reduzir zoom"
-                >
-                  <ZoomOut className="h-3.5 w-3.5" />
-                </button>
-                <span className="text-[11px] font-mono text-slate-300 px-1 min-w-[42px] text-center">
-                  {Math.round(zoom * 100)}%
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setZoom((z) => Math.min(3, z + 0.25))}
-                  className="p-1 text-slate-400 hover:text-white rounded"
-                  title="Aumentar zoom"
-                >
-                  <ZoomIn className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setZoom(1)}
-                  className="px-1.5 py-0.5 text-[10px] text-slate-400 hover:text-white rounded"
-                  title="Redefinir zoom 100%"
-                >
-                  100%
-                </button>
-              </div>
-
-              {/* Manual Retouch Brush */}
-              <button
-                type="button"
-                onClick={() => {
-                  const nextState = !retouchActive;
-                  setRetouchActive(nextState);
-                  if (nextState) {
-                    syncOverlayDimensions();
-                  }
-                }}
-                className={`flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border transition-colors ${
-                  retouchActive
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                    : 'text-slate-400 hover:text-white bg-slate-950 border-slate-800'
-                }`}
-                title="Pincel para retoque manual fino (apagar ou restaurar)"
-              >
-                <Paintbrush className="h-3.5 w-3.5" />
-                <span>Pincel Manual</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Retouch Tool Options with Undo / Redo buttons & feedback indicator */}
-          {retouchActive && (
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-amber-500/5 border border-amber-500/20 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-amber-300 font-medium">Modo do Pincel:</span>
-                <button
-                  type="button"
-                  onClick={() => setRetouchMode('erase')}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-colors ${
-                    retouchMode === 'erase'
-                      ? 'bg-rose-600 text-white font-medium ring-1 ring-rose-400/50'
-                      : 'bg-slate-900 text-slate-300'
-                  }`}
-                  title="Apaga partes indesejadas (cor vermelha semitransparente)"
-                >
-                  <Eraser className="h-3.5 w-3.5" />
-                  <span>Apagar (Vermelho)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRetouchMode('restore')}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-colors ${
-                    retouchMode === 'restore'
-                      ? 'bg-emerald-600 text-white font-medium ring-1 ring-emerald-400/50'
-                      : 'bg-slate-900 text-slate-300'
-                  }`}
-                  title="Restaura detalhes originais (cor verde semitransparente)"
-                >
-                  <Paintbrush className="h-3.5 w-3.5" />
-                  <span>Restaurar (Verde)</span>
-                </button>
-
-                {/* Undo / Redo Arrows */}
-                <div className="flex items-center gap-1 ml-2 pl-2 border-l border-slate-800">
+                {/* Undo / Redo Actions */}
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleUndo}
-                    disabled={!canUndo}
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                    title="Desfazer pincelada (Ctrl+Z)"
+                    disabled={undoCount === 0}
+                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                      undoCount > 0
+                        ? 'bg-[#222222] border-[#303030] text-neutral-200 hover:bg-[#2c2c2c] hover:text-white'
+                        : 'bg-[#181818] border-[#242424] text-neutral-600 cursor-not-allowed'
+                    }`}
+                    title="Desfazer última pincelada (Ctrl+Z)"
                   >
                     <Undo2 className="h-3.5 w-3.5" />
-                    <span className="text-[11px]">Desfazer</span>
+                    <span>Desfazer</span>
                   </button>
-
                   <button
                     type="button"
                     onClick={handleRedo}
-                    disabled={!canRedo}
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                    title="Refazer pincelada (Ctrl+Y ou Ctrl+Shift+Z)"
+                    disabled={redoCount === 0}
+                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                      redoCount > 0
+                        ? 'bg-[#222222] border-[#303030] text-neutral-200 hover:bg-[#2c2c2c] hover:text-white'
+                        : 'bg-[#181818] border-[#242424] text-neutral-600 cursor-not-allowed'
+                    }`}
+                    title="Refazer pincelada (Ctrl+Y)"
                   >
                     <Redo2 className="h-3.5 w-3.5" />
-                    <span className="text-[11px]">Refazer</span>
+                    <span>Refazer</span>
                   </button>
                 </div>
               </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-slate-400">Tamanho do pincel:</span>
-                <input
-                  type="range"
-                  min="4"
-                  max="90"
-                  value={brushSize}
-                  onChange={(e) => setBrushSize(parseInt(e.target.value))}
-                  className="w-28 accent-amber-500"
-                />
-                <span className="font-mono text-slate-300 w-8">{brushSize}px</span>
-              </div>
-            </div>
-          )}
-
-          {processingError && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
-              <strong className="block mb-1">Não foi possível processar a imagem</strong>
-              {processingError}
-            </div>
-          )}
-
-          {/* Main Canvas Viewport with Semi-Transparent Retouch Feedback Overlay */}
-          <div
-            ref={containerRef}
-            className={`relative w-full rounded-2xl border border-slate-800 overflow-hidden min-h-[440px] flex items-center justify-center select-none ${
-              bgPreviewType === 'dark'
-                ? 'bg-[#09090b]'
-                : bgPreviewType === 'white'
-                ? 'bg-white'
-                : bgPreviewType === 'green'
-                ? 'bg-emerald-700'
-                : 'bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px] bg-slate-950'
-            }`}
-          >
-            {/* Processing Overlay */}
-            {isProcessing && (
-              <div className="absolute inset-0 z-30 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center">
-                <div className="h-12 w-12 rounded-full border-3 border-emerald-500 border-t-transparent animate-spin mb-4" />
-                <h4 className="text-sm font-semibold text-white">
-                  {progressStatus?.stage || 'Processando imagem...'}
-                </h4>
-                <div className="w-64 bg-slate-800 h-1.5 rounded-full mt-3 overflow-hidden">
-                  <div
-                    className="bg-emerald-500 h-full transition-all duration-300 rounded-full"
-                    style={{ width: `${progressStatus?.percent || 50}%` }}
-                  />
-                </div>
-                <span className="text-[11px] font-mono text-slate-400 mt-2">
-                  {progressStatus?.percent ? `${progressStatus.percent}%` : 'Calculando matting'}
-                </span>
-              </div>
             )}
 
-            {/* Main Result Canvas Container */}
-            <div
-              style={{
-                transform: `scale(${zoom})`,
-                transition: 'transform 0.15s ease-out',
-                cursor: pickColorActive
-                  ? 'crosshair'
-                  : retouchActive
-                  ? 'crosshair'
-                  : mode === 'wand'
-                  ? 'crosshair'
-                  : 'default',
-              }}
-              className="relative max-w-full max-h-[640px] flex items-center justify-center"
-            >
-              {/* Target Canvas (the actual processed transparent PNG) */}
-              <canvas
-                ref={targetCanvasRef}
-                onMouseDown={handleCanvasMouseDown}
-                onMouseMove={handleCanvasMouseMove}
-                onMouseUp={handleCanvasMouseUp}
-                onMouseLeave={handleCanvasMouseLeave}
-                className="max-w-full max-h-[640px] object-contain shadow-2xl rounded-lg"
-              />
-
-              {/* Dynamic Semi-Transparent Brush Feedback Overlay Canvas */}
-              <canvas
-                ref={overlayCanvasRef}
-                className="absolute inset-0 pointer-events-none rounded-lg"
-                style={{
-                  width: targetCanvasRef.current?.clientWidth,
-                  height: targetCanvasRef.current?.clientHeight,
-                }}
-              />
-
-              {/* Before / After Slider */}
-              {showComparison && sourceCanvasRef.current && (
-                <div
-                  className="absolute inset-0 pointer-events-none overflow-hidden rounded-lg"
-                  style={{ width: `${splitPos}%`, borderRight: '2px solid #10b981' }}
-                >
-                  <img
-                    src={sourceCanvasRef.current.toDataURL()}
-                    alt="Original"
-                    className="max-w-none h-full object-contain"
-                    style={{ width: targetCanvasRef.current?.clientWidth }}
+            {/* CONDITIONAL CONTROLS: Sliders appear AFTER first cutout result in gray card styling */}
+            {hasFirstResult && !isProcessing && mode !== 'brush' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-[#262626]">
+                {/* Tolerance */}
+                <div>
+                  <div className="flex justify-between text-xs mb-1">
+                    <span className="text-neutral-300">Tolerância / Alcance</span>
+                    <span className="font-mono text-[#00e676] font-semibold">{tolerance}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="5"
+                    max="85"
+                    value={tolerance}
+                    onChange={(e) => setTolerance(parseInt(e.target.value))}
+                    className="w-full accent-[#00e676] cursor-pointer"
                   />
                 </div>
-              )}
-            </div>
 
-            {/* Split Slider Handle */}
-            {showComparison && (
-              <div
-                className="absolute top-0 bottom-0 z-20 flex items-center"
-                style={{ left: `${splitPos}%`, transform: 'translateX(-50%)' }}
-              >
-                <div className="w-1 bg-emerald-500 h-full relative cursor-ew-resize flex items-center justify-center">
+                {/* Suavidade da Borda (Feather) - Vem padrão na imagem e ajusta em tempo real */}
+                <div>
+                  <div className="flex justify-between text-xs mb-1">
+                    <span className="text-neutral-300 font-medium">Suavidade da Borda (Feather)</span>
+                    <span className="font-mono text-[#00e676] font-bold">{feather}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="8"
+                    value={feather}
+                    onChange={(e) => handleFeatherChange(parseInt(e.target.value))}
+                    className="w-full accent-[#00e676] cursor-pointer"
+                    title="Aumente ou diminua a suavidade das bordas e contornos em tempo real"
+                  />
+                </div>
+
+                {/* Despill / Remover Halo */}
+                <div>
+                  <div className="flex justify-between text-xs mb-1">
+                    <span className="text-neutral-300">Remover Halo de Cor</span>
+                    <span className="font-mono text-[#00e676] font-semibold">{despillStrength}%</span>
+                  </div>
                   <input
                     type="range"
                     min="0"
                     max="100"
-                    value={splitPos}
-                    onChange={(e) => setSplitPos(Number(e.target.value))}
-                    className="absolute opacity-0 w-16 h-full cursor-ew-resize"
+                    value={despillStrength}
+                    onChange={(e) => setDespillStrength(parseInt(e.target.value))}
+                    className="w-full accent-[#00e676] cursor-pointer"
                   />
-                  <div className="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-lg font-bold text-[9px] pointer-events-none">
-                    ⇄
+                </div>
+              </div>
+            )}
+
+            {/* Secondary bar: Background test preview & Downloads */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#262626] text-xs">
+              <div className="flex items-center gap-2">
+                <span className="text-neutral-400 font-medium">Fundo de Teste:</span>
+                <div className="flex gap-1 bg-[#141414] p-1 rounded-lg border border-[#262626]">
+                  <button
+                    onClick={() => setBgPreviewType('checker')}
+                    className={`px-2 py-0.5 rounded text-[11px] transition-colors ${
+                      bgPreviewType === 'checker' ? 'bg-[#262626] text-white font-medium shadow-sm' : 'text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    Xadrez
+                  </button>
+                  <button
+                    onClick={() => setBgPreviewType('dark')}
+                    className={`px-2 py-0.5 rounded text-[11px] transition-colors ${
+                      bgPreviewType === 'dark' ? 'bg-[#262626] text-white font-medium shadow-sm' : 'text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    Preto
+                  </button>
+                  <button
+                    onClick={() => setBgPreviewType('white')}
+                    className={`px-2 py-0.5 rounded text-[11px] transition-colors ${
+                      bgPreviewType === 'white' ? 'bg-[#262626] text-white font-medium shadow-sm' : 'text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    Branco
+                  </button>
+                  <button
+                    onClick={() => setBgPreviewType('green')}
+                    className={`px-2 py-0.5 rounded text-[11px] transition-colors ${
+                      bgPreviewType === 'green' ? 'bg-[#262626] text-white font-medium shadow-sm' : 'text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    Verde Croma
+                  </button>
+                </div>
+              </div>
+
+              {/* Export actions */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => handleDownload('png')}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-black bg-[#00e676] hover:bg-[#00c853] rounded-lg shadow-md transition-colors"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Baixar PNG Transparente</span>
+                </button>
+
+                <button
+                  onClick={() => handleDownload('webp')}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-200 bg-[#262626] hover:bg-[#303030] border border-[#333333] rounded-lg transition-colors"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>WebP</span>
+                </button>
+
+                {onSendToOrganizer && (
+                  <button
+                    onClick={handleSendToAppOrganizer}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#00e676] bg-[#00e676]/10 border border-[#00e676]/30 hover:bg-[#00e676]/20 rounded-lg transition-colors"
+                  >
+                    <ArrowRight className="h-3.5 w-3.5" />
+                    <span>{sentSuccess ? 'Enviado!' : 'Mandar para Organizer'}</span>
+                  </button>
+                )}
+
+                <button
+                  onClick={() => {
+                    setFile(null);
+                    setTargetColor(null);
+                    setHasFirstResult(false);
+                    setFilePreviewUrl(null);
+                    baseUnfeatheredImageDataRef.current = null;
+                    undoStackRef.current = [];
+                    redoStackRef.current = [];
+                  }}
+                  className="p-1.5 text-neutral-400 hover:text-white"
+                  title="Trocar imagem"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* AI Status Progress Banner (when re-processing after initial result) */}
+          {aiStatus && hasFirstResult && (
+            <div className="p-3.5 bg-[#1a1a1a] border border-[#00e676]/40 rounded-xl space-y-2 text-xs shadow-lg">
+              <div className="flex items-center justify-between text-[#00e676]">
+                <div className="flex items-center gap-2">
+                  <RefreshCw className="h-4 w-4 animate-spin text-[#00e676]" />
+                  <span className="font-medium">{aiStatus.stage}</span>
+                </div>
+                <span className="font-mono font-bold text-[#00e676]">{aiStatus.percent}%</span>
+              </div>
+              <div className="w-full h-1.5 bg-[#222222] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-[#00e676] to-[#69f0ae] transition-all duration-300 ease-out"
+                  style={{ width: `${Math.min(100, Math.max(5, aiStatus.percent))}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* AI Error Notification */}
+          {aiError && (
+            <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-center justify-between text-xs text-amber-300">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 text-amber-400 shrink-0" />
+                <span>{aiError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAiError(null)}
+                className="text-amber-400 hover:text-amber-200 ml-2 text-xs"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {/* Canvas Viewport in Charcoal Gray (#141414 / #2a2a2a) */}
+          <div
+            ref={containerRef}
+            className={`relative rounded-2xl border border-[#2a2a2a] overflow-hidden flex items-center justify-center min-h-[460px] max-h-[640px] select-none shadow-xl shadow-black/50 ${
+              bgPreviewType === 'dark'
+                ? 'bg-[#0e0e0e]'
+                : bgPreviewType === 'white'
+                ? 'bg-white'
+                : bgPreviewType === 'green'
+                ? 'bg-[#00b140]'
+                : 'bg-[radial-gradient(#404040_1px,transparent_1px)] [background-size:16px_16px] bg-[#141414]'
+            }`}
+          >
+            {/* Target Cutout Canvas */}
+            <canvas
+              ref={targetCanvasRef}
+              onMouseDown={handleCanvasMouseDown}
+              onMouseMove={handleCanvasMouseMove}
+              onMouseUp={handleCanvasMouseUp}
+              onMouseLeave={handleCanvasMouseLeave}
+              className={`max-w-full max-h-[580px] object-contain shadow-2xl transition-transform ${
+                isProcessing && !hasFirstResult ? 'opacity-0 pointer-events-none' : 'opacity-100'
+              } ${
+                mode === 'foliage' || mode === 'hair'
+                  ? 'cursor-crosshair'
+                  : mode === 'brush'
+                  ? 'cursor-crosshair'
+                  : 'cursor-default'
+              }`}
+              style={{ transform: `scale(${zoom})` }}
+            />
+
+            {/* Brush Overlay Canvas (renders transparent red or green brush trail) */}
+            <canvas
+              ref={overlayCanvasRef}
+              className={`absolute inset-0 pointer-events-none max-w-full max-h-[580px] m-auto object-contain transition-transform ${
+                isProcessing && !hasFirstResult ? 'hidden' : 'block'
+              }`}
+              style={{ transform: `scale(${zoom})` }}
+            />
+
+            {/* Immediate Mode Selection Modal upon image placement */}
+            {!hasFirstResult && !isProcessing && file && (
+              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center p-4 sm:p-8 bg-[#121212]/92 backdrop-blur-md text-center overflow-y-auto">
+                <div className="max-w-xl w-full space-y-4 my-auto">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#00e676] bg-[#00e676]/10 px-2.5 py-0.5 rounded-full border border-[#00e676]/25">
+                      Configuração do Recorte
+                    </span>
+                    <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                      Qual o tipo da imagem a ser recortada?
+                    </h3>
+                    <p className="text-xs text-neutral-400">
+                      Escolha o algoritmo especializado para obter o melhor acabamento:
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left pt-1">
+                    {/* Card 1: IA Neural */}
+                    <button
+                      type="button"
+                      onClick={() => handleStartMode('ai')}
+                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#00e676]/15 cursor-pointer text-left"
+                    >
+                      <div className="h-10 w-10 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform text-purple-400">
+                        <Brain className="h-5 w-5" />
+                      </div>
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-white group-hover:text-[#00e676] transition-colors">
+                            IA Neural
+                          </span>
+                          <span className="text-[9px] bg-[#2a2a2a] text-neutral-300 px-1.5 py-0.2 rounded font-mono">
+                            Automático
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-neutral-400 leading-snug">
+                          Imagens diversas, produtos, objetos, animais e pessoas em geral.
+                        </p>
+                      </div>
+                    </button>
+
+                    {/* Card 2: Vazar Folhas */}
+                    <button
+                      type="button"
+                      onClick={() => handleStartMode('foliage')}
+                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#00e676]/15 cursor-pointer text-left"
+                    >
+                      <div className="h-10 w-10 rounded-xl bg-[#00e676]/10 border border-[#00e676]/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform text-[#00e676]">
+                        <Trees className="h-5 w-5" />
+                      </div>
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-white group-hover:text-[#00e676] transition-colors">
+                            Vazar Folhas
+                          </span>
+                          <span className="text-[9px] bg-[#1a2e20] text-[#00e676] px-1.5 py-0.2 rounded font-mono border border-[#00e676]/25">
+                            Árvores & Plantas
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-neutral-400 leading-snug">
+                          Plantas, árvores e galhos com céu ao fundo. Preserva o tronco e vaza a copa.
+                        </p>
+                      </div>
+                    </button>
+
+                    {/* Card 3: Cabelos Finos */}
+                    <button
+                      type="button"
+                      onClick={() => handleStartMode('hair')}
+                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#00e676]/15 cursor-pointer text-left"
+                    >
+                      <div className="h-10 w-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform text-amber-400">
+                        <Scissors className="h-5 w-5" />
+                      </div>
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-white group-hover:text-[#00e676] transition-colors">
+                            Cabelos Finos
+                          </span>
+                          <span className="text-[9px] bg-[#2a2318] text-amber-400 px-1.5 py-0.2 rounded font-mono border border-amber-400/25">
+                            Retratos
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-neutral-400 leading-snug">
+                          Retratos com fios de cabelo finos, pelos e contornos translúcidos.
+                        </p>
+                      </div>
+                    </button>
+
+                    {/* Card 4: Apagar / Restaurar */}
+                    <button
+                      type="button"
+                      onClick={() => handleStartMode('brush')}
+                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#00e676]/15 cursor-pointer text-left"
+                    >
+                      <div className="h-10 w-10 rounded-xl bg-[#262626] border border-[#383838] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <Eraser className="h-4 w-4 text-rose-400 mr-0.5" />
+                        <Paintbrush className="h-4 w-4 text-[#00e676]" />
+                      </div>
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-white group-hover:text-[#00e676] transition-colors">
+                            Apagar / Restaurar
+                          </span>
+                          <span className="text-[9px] bg-[#2a2a2a] text-neutral-300 px-1.5 py-0.2 rounded font-mono">
+                            Manual
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-neutral-400 leading-snug">
+                          Edição manual com borracha, pincel verde/vermelho e Desfazer/Refazer.
+                        </p>
+                      </div>
+                    </button>
                   </div>
                 </div>
               </div>
             )}
-          </div>
 
-          {/* Action Bar */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-xl bg-slate-900/60 border border-slate-800">
-            <div className="text-xs text-slate-400">
-              {file && (
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-slate-200">{file.name}</span>
-                  <span>•</span>
-                  <span>Modo ativo: <strong className="text-emerald-400 capitalize">{mode === 'hair' ? 'Fio de Cabelo (Padrão)' : mode === 'foliage' ? 'Folhagens e Copas' : mode === 'global_color' ? 'Cor Global' : mode === 'wand' ? 'Varinha Mágica' : 'IA'}</strong></span>
+            {/* 100% Full-Dropzone Loading Screen during AI / Algorithm Processing */}
+            {isProcessing && !hasFirstResult && (
+              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center p-8 sm:p-12 bg-[#121212] text-center shadow-2xl overflow-hidden">
+                {/* Blurred original image backdrop */}
+                {filePreviewUrl && (
+                  <div
+                    className="absolute inset-0 bg-cover bg-center filter blur-xl opacity-25 scale-105 pointer-events-none transition-all duration-700"
+                    style={{ backgroundImage: `url(${filePreviewUrl})` }}
+                  />
+                )}
+                {/* Subtle gradient overlay */}
+                <div className="absolute inset-0 bg-gradient-to-b from-[#121212]/85 via-[#121212]/92 to-[#121212] pointer-events-none" />
+
+                {/* Animated laser scanning bar across the dropzone */}
+                <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-[#00e676] to-transparent opacity-85 shadow-[0_0_20px_#00e676] animate-pulse pointer-events-none top-1/3" />
+
+                {/* Center Card */}
+                <div className="relative z-10 max-w-md w-full flex flex-col items-center space-y-5">
+                  <div className="relative">
+                    <div className="h-20 w-20 rounded-2xl bg-[#00e676]/10 border border-[#00e676]/40 flex items-center justify-center shadow-[0_0_35px_rgba(0,230,118,0.25)]">
+                      {mode === 'foliage' ? (
+                        <Trees className="h-10 w-10 text-[#00e676] animate-pulse" />
+                      ) : mode === 'hair' ? (
+                        <Scissors className="h-10 w-10 text-amber-400 animate-pulse" />
+                      ) : (
+                        <Brain className="h-10 w-10 text-purple-400 animate-pulse" />
+                      )}
+                    </div>
+                    <div className="absolute -bottom-1 -right-1 h-6 w-6 rounded-full bg-[#181818] border border-[#00e676]/60 flex items-center justify-center">
+                      <RefreshCw className="h-3.5 w-3.5 text-[#00e676] animate-spin" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#00e676] bg-[#00e676]/10 px-2.5 py-0.5 rounded-full border border-[#00e676]/25">
+                      {mode === 'ai' ? 'Modo IA Neural' : mode === 'foliage' ? 'Modo Vazar Folhas' : mode === 'hair' ? 'Modo Cabelos Finos' : 'Modo Manual'}
+                    </span>
+                    <h3 className="text-lg font-bold text-white tracking-tight">
+                      {mode === 'ai'
+                        ? 'Processando com IA Neural...'
+                        : mode === 'foliage'
+                        ? 'Removendo céu e preservando tronco...'
+                        : mode === 'hair'
+                        ? 'Calculando matting de cabelos finos...'
+                        : 'Preparando tela de edição...'}
+                    </h3>
+                    <p className="text-xs text-neutral-400">
+                      {aiStatus?.stage || 'Separando primeiro plano e aplicando suavidade de borda padrão (2px)...'}
+                    </p>
+                  </div>
+
+                  {/* Glowing Progress Bar */}
+                  <div className="w-full space-y-1.5 pt-2">
+                    <div className="flex justify-between text-xs font-mono">
+                      <span className="text-neutral-400">Progresso</span>
+                      <span className="text-[#00e676] font-bold">
+                        {aiStatus ? Math.min(100, Math.max(15, aiStatus.percent)) : 25}%
+                      </span>
+                    </div>
+                    <div className="w-full h-2 bg-[#222222] rounded-full overflow-hidden p-0.5 border border-[#2e2e2e]">
+                      <div
+                        className="h-full bg-gradient-to-r from-[#00e676] to-[#69f0ae] rounded-full transition-all duration-300 ease-out"
+                        style={{ width: `${Math.min(100, Math.max(15, aiStatus ? aiStatus.percent : 25))}%` }}
+                      />
+                    </div>
+                  </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleDownload('png')}
-                disabled={!hasProcessed || isProcessing}
-                className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 rounded-lg shadow-sm transition-colors"
-              >
-                <Download className="h-4 w-4" />
-                <span>Baixar PNG Transparente</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleDownload('webp')}
-                disabled={!hasProcessed || isProcessing}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 rounded-lg transition-colors"
-              >
-                <span>Baixar WebP</span>
-              </button>
-
-              {onSendToOrganizer && (
-                <button
-                  type="button"
-                  onClick={handleSendToAppOrganizer}
-                  disabled={!hasProcessed || isProcessing}
-                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 disabled:opacity-50 rounded-lg transition-colors"
-                >
-                  {sentSuccess ? <Check className="h-4 w-4 text-emerald-400" /> : <Layers className="h-4 w-4" />}
-                  <span>{sentSuccess ? 'Enviado!' : 'Enviar para Organizador'}</span>
-                </button>
-              )}
-            </div>
+            {/* Click instruction floating badge */}
+            {hasFirstResult && !isProcessing && (
+              <div className="absolute bottom-3 left-3 bg-[#141414]/90 backdrop-blur-md border border-[#2a2a2a] px-3 py-1.5 rounded-lg text-[11px] text-neutral-300 flex items-center gap-2 pointer-events-none">
+                <Crosshair className="h-3 w-3 text-[#00e676]" />
+                <span>
+                  {mode === 'ai' && 'Modo IA Neural. Contornos calculados por rede neural.'}
+                  {mode === 'foliage' && 'Modo Vazar Folhas: clique no céu ou frestas para calibrar o corte da copa.'}
+                  {mode === 'hair' && 'Modo Cabelos: clique no fundo perto dos fios para calibrar o matting.'}
+                  {mode === 'brush' && (brushSubMode === 'erase' ? 'Borracha: arraste com o mouse para apagar (rastro vermelho).' : 'Restaurar: arraste com o mouse para recuperar (rastro verde).')}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       )}

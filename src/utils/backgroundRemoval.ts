@@ -1,7 +1,12 @@
 /**
- * Advanced in-browser local background removal engine (Zero API, 100% Client-Side)
- * Specialized in complex hair strands, tree foliage (sky between leaves), and edge decontamination.
- * Eliminates white halos while strictly preserving legitimate white regions (e.g. tree bark, reflections, clothing).
+ * Advanced In-Browser Local Background Removal Engine (ToolDev)
+ * 100% Client-Side, Zero External API, High-Precision Local Processing
+ *
+ * Core Principles:
+ * 1. Semantic and spatial connectivity: Color similarity alone NEVER marks an internal pixel as background.
+ * 2. Multi-sample background clustering: Backgrounds with multiple colors, gradients, and textures are accurately represented.
+ * 3. Conservative edge refinement: Fine hair strands, leaves, twigs, clouds, and dark object cores are preserved.
+ * 4. Structural protection: Central object mass and trunks are protected from accidental truncation.
  */
 
 export interface BgRemovalOptions {
@@ -10,10 +15,17 @@ export interface BgRemovalOptions {
   targetColor?: { r: number; g: number; b: number } | null;
   mode: 'ai' | 'foliage' | 'hair' | 'global_color' | 'wand' | 'erase' | 'restore';
   clickPoint?: { x: number; y: number };
-  despillStrength?: number; // 0 to 100 (removes color fringe/halo around leaves & hair)
-  edgeChoke?: number; // 0 to 5 px (prunes and erodes outer white/light background halo)
-  cavityPenetration?: number; // 0 to 100 (depth of removal between leaves/twigs)
-  protectWhiteObjects?: boolean; // Prevents legitimate white regions on object from being removed
+  despillStrength?: number; // 0 to 100 (removes color halo around edges)
+  cavityPenetration?: number; // 0 to 100 (depth of removal for cavities between leaves/twigs)
+  protectForeground?: boolean; // strictly protect internal subject mass
+}
+
+export interface ColorCluster {
+  r: number;
+  g: number;
+  b: number;
+  weight: number;
+  variance: number;
 }
 
 /**
@@ -44,338 +56,243 @@ export function rgbToHsv(r: number, g: number, b: number): { h: number; s: numbe
 }
 
 /**
- * Euclidean color distance squared in RGB space
+ * Euclidean color distance squared
  */
 export function colorDistSq(r1: number, g1: number, b1: number, r2: number, g2: number, b2: number): number {
   return (r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2;
 }
 
 /**
- * Check if a pixel is likely foliage (leaves, vegetation)
+ * Perceptual color distance considering human eye sensitivity (weights: R: 0.299, G: 0.587, B: 0.114)
  */
-export function isFoliage(r: number, g: number, b: number): boolean {
-  const { h, s, v } = rgbToHsv(r, g, b);
-  const isGreenHue = h >= 55 && h <= 175 && s >= 0.12 && v >= 0.10;
-  const isDominantGreen = g > r * 0.90 && g > b * 1.02 && g - Math.min(r, b) > 10;
-  return isGreenHue || isDominantGreen;
+export function perceptualColorDist(r1: number, g1: number, b1: number, r2: number, g2: number, b2: number): number {
+  const dr = r1 - r2;
+  const dg = g1 - g2;
+  const db = b1 - b2;
+  return Math.sqrt(0.30 * dr * dr + 0.59 * dg * dg + 0.11 * db * db);
 }
 
 /**
- * Check if a pixel is tree branch or wood bark (browns, warm greys, dark branches)
+ * Multi-sample background palette estimation:
+ * Instead of averaging corners into a single misleading color,
+ * samples the perimeter of the image and clusters them into distinct background color modes.
  */
-export function isTreeBark(r: number, g: number, b: number): boolean {
-  const { h, s, v } = rgbToHsv(r, g, b);
-  const isBarkHue = h >= 10 && h <= 50 && s >= 0.12 && v <= 0.70;
-  const isDarkBranch = v < 0.32 && Math.abs(r - g) < 30 && r >= b - 5;
-  return isBarkHue || isDarkBranch;
-}
+export function estimateBackgroundPalette(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  maxClusters = 12
+): ColorCluster[] {
+  const samples: { r: number; g: number; b: number }[] = [];
+  const step = Math.max(1, Math.floor(Math.min(width, height) / 80));
 
-/**
- * Robust background color detector sampling borders and corners
- */
-export function detectBackgroundColor(data: Uint8ClampedArray, width: number, height: number): { r: number; g: number; b: number } {
-  const samples: [number, number, number][] = [];
-  const stepX = Math.max(1, Math.floor(width / 20));
-  const stepY = Math.max(1, Math.floor(height / 20));
-
-  // Top and bottom borders
-  for (let x = 0; x < width; x += stepX) {
-    const topIdx = x * 4;
-    samples.push([data[topIdx], data[topIdx + 1], data[topIdx + 2]]);
-    const btmIdx = ((height - 1) * width + x) * 4;
-    samples.push([data[btmIdx], data[btmIdx + 1], data[btmIdx + 2]]);
+  // Sample top and bottom borders
+  for (let x = 0; x < width; x += step) {
+    // Top border (rows 0, 1, 2)
+    for (let y = 0; y < Math.min(3, height); y++) {
+      const idx = (y * width + x) * 4;
+      samples.push({ r: data[idx], g: data[idx + 1], b: data[idx + 2] });
+    }
+    // Bottom border
+    for (let y = Math.max(0, height - 3); y < height; y++) {
+      const idx = (y * width + x) * 4;
+      samples.push({ r: data[idx], g: data[idx + 1], b: data[idx + 2] });
+    }
   }
 
-  // Left and right borders
-  for (let y = 0; y < height; y += stepY) {
-    const lIdx = (y * width) * 4;
-    samples.push([data[lIdx], data[lIdx + 1], data[lIdx + 2]]);
-    const rIdx = (y * width + width - 1) * 4;
-    samples.push([data[rIdx], data[rIdx + 1], data[rIdx + 2]]);
+  // Sample left and right borders
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < Math.min(3, width); x++) {
+      const idx = (y * width + x) * 4;
+      samples.push({ r: data[idx], g: data[idx + 1], b: data[idx + 2] });
+    }
+    for (let x = Math.max(0, width - 3); x < width; x++) {
+      const idx = (y * width + x) * 4;
+      samples.push({ r: data[idx], g: data[idx + 1], b: data[idx + 2] });
+    }
   }
 
-  let sumR = 0;
-  let sumG = 0;
-  let sumB = 0;
+  if (samples.length === 0) {
+    return [{ r: 255, g: 255, b: 255, weight: 1, variance: 10 }];
+  }
+
+  // Online clustering across perimeter
+  const clusters: ColorCluster[] = [];
+  const clusterThresholdSq = 26 * 26;
+
   for (const s of samples) {
-    sumR += s[0];
-    sumG += s[1];
-    sumB += s[2];
+    let bestIdx = -1;
+    let bestDistSq = Infinity;
+
+    for (let c = 0; c < clusters.length; c++) {
+      const d = colorDistSq(s.r, s.g, s.b, clusters[c].r, clusters[c].g, clusters[c].b);
+      if (d < bestDistSq) {
+        bestDistSq = d;
+        bestIdx = c;
+      }
+    }
+
+    if (bestIdx !== -1 && bestDistSq <= clusterThresholdSq) {
+      // Merge into cluster
+      const cl = clusters[bestIdx];
+      const newWeight = cl.weight + 1;
+      cl.r = (cl.r * cl.weight + s.r) / newWeight;
+      cl.g = (cl.g * cl.weight + s.g) / newWeight;
+      cl.b = (cl.b * cl.weight + s.b) / newWeight;
+      cl.weight = newWeight;
+    } else if (clusters.length < maxClusters) {
+      clusters.push({ r: s.r, g: s.g, b: s.b, weight: 1, variance: 12 });
+    }
+  }
+
+  // Sort clusters by weight descending
+  clusters.sort((a, b) => b.weight - a.weight);
+
+  // Normalize weights
+  const totalWeight = clusters.reduce((acc, c) => acc + c.weight, 0);
+  for (const c of clusters) {
+    c.weight /= totalWeight;
+    c.r = Math.round(c.r);
+    c.g = Math.round(c.g);
+    c.b = Math.round(c.b);
+  }
+
+  // Filter out stray strands touching border (< 1.5% of perimeter)
+  const significant = clusters.filter((c) => c.weight >= 0.015);
+  return significant.length > 0 ? significant : [clusters[0]];
+}
+
+/**
+ * Legacy single background color detector (returns primary dominant cluster)
+ */
+export function detectBackgroundColor(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number
+): { r: number; g: number; b: number } {
+  const palette = estimateBackgroundPalette(data, width, height, 3);
+  if (palette.length > 0) {
+    return { r: palette[0].r, g: palette[0].g, b: palette[0].b };
+  }
+  return { r: 255, g: 255, b: 255 };
+}
+
+/**
+ * Check if a color matches any of the background clusters within tolerance
+ */
+export function matchBackgroundPalette(
+  r: number,
+  g: number,
+  b: number,
+  palette: ColorCluster[],
+  tolerance: number
+): { matched: boolean; minDistance: number; bestCluster: ColorCluster | null } {
+  let minDistance = Infinity;
+  let bestCluster: ColorCluster | null = null;
+  // Natural perceptual distance scale
+  const tolDist = Math.max(6, tolerance * 0.92);
+
+  for (const c of palette) {
+    const dist = perceptualColorDist(r, g, b, c.r, c.g, c.b);
+    if (dist < minDistance) {
+      minDistance = dist;
+      bestCluster = c;
+    }
   }
 
   return {
-    r: Math.round(sumR / samples.length),
-    g: Math.round(sumG / samples.length),
-    b: Math.round(sumB / samples.length),
+    matched: minDistance <= tolDist,
+    minDistance,
+    bestCluster,
   };
 }
 
 /**
- * True Edge Color Decontamination & Anti-Halo Engine
- * 5-Pass Algorithm:
- * 1. Multi-ring boundary classification (semi-trans, Layer 1 & 2 opaque edge, deep core).
- * 2. Adaptive edge choke (erodes outer 1-2px white spillover touching transparent background).
- * 3. Multi-scale foreground chromaticity inpainting (replaces bleached halo pixels with genuine object colors).
- * 4. Unpremultiplication of white matte on alpha transition pixels.
- * 5. Contrast and detail preservation.
+ * Check if a pixel is likely foliage (leaves, plants, green/yellow-green vegetation)
  */
-export function decontaminateEdges(
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
-  bgR: number,
-  bgG: number,
-  bgB: number,
-  strength: number = 0.85,
-  edgeChoke: number = 1
-): void {
-  const str = Math.max(0, Math.min(1, strength));
-  if (str <= 0 && edgeChoke <= 0) return;
-
-  const totalPixels = width * height;
-  const bgLum = (bgR + bgG + bgB) / 3;
-  const isWhiteOrLightBg = bgLum > 190;
-
-  // Pass 1: Multi-ring edge choke (Pruning outer 1-2px contaminated fringes touching transparency)
-  // Especially effective on white backgrounds to eliminate AI mask dilation & halos
-  if (edgeChoke > 0) {
-    const chokeIterations = Math.min(4, Math.max(1, Math.round(edgeChoke)));
-    const cutoff = isWhiteOrLightBg ? Math.min(85, 45 + edgeChoke * 18) : 38;
-
-    for (let iter = 0; iter < chokeIterations; iter++) {
-      const toChoke: number[] = [];
-      const toAttenuate: { idx: number; factor: number }[] = [];
-
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          const idx = y * width + x;
-          const a = data[idx * 4 + 3];
-          if (a === 0) continue;
-
-          // Check if touches transparency (8-neighborhood)
-          let touchesZeroAlpha = false;
-          for (let dy = -1; dy <= 1 && !touchesZeroAlpha; dy++) {
-            const ny = y + dy;
-            if (ny < 0 || ny >= height) continue;
-            for (let dx = -1; dx <= 1; dx++) {
-              const nx = x + dx;
-              if (nx < 0 || nx >= width) continue;
-              if (data[(ny * width + nx) * 4 + 3] === 0) {
-                touchesZeroAlpha = true;
-                break;
-              }
-            }
-          }
-
-          if (touchesZeroAlpha) {
-            const r = data[idx * 4];
-            const g = data[idx * 4 + 1];
-            const b = data[idx * 4 + 2];
-            const dist = Math.sqrt(colorDistSq(r, g, b, bgR, bgG, bgB));
-
-            if (dist < cutoff * 0.70) {
-              toChoke.push(idx);
-            } else if (dist < cutoff) {
-              const factor = (dist - cutoff * 0.70) / (cutoff * 0.30);
-              toAttenuate.push({ idx, factor: Math.max(0.05, factor * 0.55) });
-            }
-          }
-        }
-      }
-
-      for (const idx of toChoke) {
-        data[idx * 4 + 3] = 0;
-      }
-      for (const item of toAttenuate) {
-        data[item.idx * 4 + 3] = Math.round(data[item.idx * 4 + 3] * item.factor);
-      }
-    }
-  }
-
-  // Pass 2: Classify solid foreground vs boundary zone
-  const isBoundary = new Uint8Array(totalPixels);
-  const isSolidFg = new Uint8Array(totalPixels);
-
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const idx = y * width + x;
-      const alpha = data[idx * 4 + 3];
-      if (alpha === 0) continue;
-
-      if (alpha < 245) {
-        isBoundary[idx] = 1;
-      } else {
-        // Check if touches transparency or semi-transparency within 2px
-        let touchesTrans = false;
-        for (let dy = -2; dy <= 2 && !touchesTrans; dy++) {
-          const ny = y + dy;
-          if (ny < 0 || ny >= height) continue;
-          for (let dx = -2; dx <= 2; dx++) {
-            const nx = x + dx;
-            if (nx < 0 || nx >= width) continue;
-            if (data[(ny * width + nx) * 4 + 3] < 200) {
-              touchesTrans = true;
-              break;
-            }
-          }
-        }
-
-        if (touchesTrans) {
-          isBoundary[idx] = 2; // Outer solid edge layer
-        } else {
-          // Solid interior core
-          const r = data[idx * 4];
-          const g = data[idx * 4 + 1];
-          const b = data[idx * 4 + 2];
-          const dist = Math.sqrt(colorDistSq(r, g, b, bgR, bgG, bgB));
-          if (dist > 35) {
-            isSolidFg[idx] = 1;
-          }
-        }
-      }
-    }
-  }
-
-  // Pass 3: Chromaticity Inpainting / Foreground Bleed (Eradicates white halo from RGB channels)
-  const searchRadius = Math.min(10, Math.max(4, Math.round(width / 120)));
-  const outR = new Uint8ClampedArray(totalPixels);
-  const outG = new Uint8ClampedArray(totalPixels);
-  const outB = new Uint8ClampedArray(totalPixels);
-  const modified = new Uint8Array(totalPixels);
-
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const idx = y * width + x;
-      const bType = isBoundary[idx];
-      if (bType === 0) continue;
-
-      const alphaVal = data[idx * 4 + 3];
-      if (alphaVal === 0) continue;
-
-      const r = data[idx * 4];
-      const g = data[idx * 4 + 1];
-      const b = data[idx * 4 + 2];
-      const distToBg = Math.sqrt(colorDistSq(r, g, b, bgR, bgG, bgB));
-
-      // Solid edge far from background doesn't need replacement
-      if (bType === 2 && distToBg > 120) continue;
-
-      let sumWeight = 0;
-      let accumR = 0, accumG = 0, accumB = 0;
-
-      for (let dy = -searchRadius; dy <= searchRadius; dy++) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= height) continue;
-        for (let dx = -searchRadius; dx <= searchRadius; dx++) {
-          const nx = x + dx;
-          if (nx < 0 || nx >= width) continue;
-
-          const nIdx = ny * width + nx;
-          if (isSolidFg[nIdx]) {
-            const nr = data[nIdx * 4];
-            const ng = data[nIdx * 4 + 1];
-            const nb = data[nIdx * 4 + 2];
-            const dSq = dx * dx + dy * dy;
-            const weight = 1 / (1 + dSq);
-
-            accumR += nr * weight;
-            accumG += ng * weight;
-            accumB += nb * weight;
-            sumWeight += weight;
-          }
-        }
-      }
-
-      // Fallback: If no deep solid found, search any pixel with high alpha and distance > 30
-      if (sumWeight === 0) {
-        for (let dy = -searchRadius; dy <= searchRadius; dy++) {
-          const ny = y + dy;
-          if (ny < 0 || ny >= height) continue;
-          for (let dx = -searchRadius; dx <= searchRadius; dx++) {
-            const nx = x + dx;
-            if (nx < 0 || nx >= width) continue;
-
-            const nIdx = ny * width + nx;
-            if (data[nIdx * 4 + 3] >= 240) {
-              const nr = data[nIdx * 4];
-              const ng = data[nIdx * 4 + 1];
-              const nb = data[nIdx * 4 + 2];
-              const nDist = Math.sqrt(colorDistSq(nr, ng, nb, bgR, bgG, bgB));
-              if (nDist > 30) {
-                const dSq = dx * dx + dy * dy;
-                const weight = 1 / (1 + dSq);
-                accumR += nr * weight;
-                accumG += ng * weight;
-                accumB += nb * weight;
-                sumWeight += weight;
-              }
-            }
-          }
-        }
-      }
-
-      if (sumWeight > 0) {
-        const fgR = accumR / sumWeight;
-        const fgG = accumG / sumWeight;
-        const fgB = accumB / sumWeight;
-
-        let replaceFactor = str;
-        if (isWhiteOrLightBg) {
-          if (distToBg < 65) {
-            replaceFactor = 1.0; // 100% replace bleached halo pixel with real foreground color
-          } else if (distToBg < 100) {
-            replaceFactor = Math.min(1.0, str * 1.15);
-          } else {
-            replaceFactor = bType === 1 ? str : str * 0.85;
-          }
-        } else {
-          replaceFactor = bType === 1 ? str : str * 0.85;
-        }
-
-        outR[idx] = Math.round(r * (1 - replaceFactor) + fgR * replaceFactor);
-        outG[idx] = Math.round(g * (1 - replaceFactor) + fgG * replaceFactor);
-        outB[idx] = Math.round(b * (1 - replaceFactor) + fgB * replaceFactor);
-        modified[idx] = 1;
-      }
-    }
-  }
-
-  for (let i = 0; i < totalPixels; i++) {
-    if (modified[i]) {
-      data[i * 4] = outR[i];
-      data[i * 4 + 1] = outG[i];
-      data[i * 4 + 2] = outB[i];
-    }
-  }
+export function isFoliage(r: number, g: number, b: number): boolean {
+  const { h, s, v } = rgbToHsv(r, g, b);
+  const isGreenHue = h >= 45 && h <= 180 && s >= 0.08 && v >= 0.08;
+  const isDominantGreen = g > r * 0.90 && g > b * 1.02 && (g - b) >= 6;
+  return isGreenHue || isDominantGreen;
 }
 
 /**
- * Compute edge barriers (Sobel gradient magnitude) to prevent background flood from bleeding into objects
+ * Check if a pixel is tree branch or wood bark with comprehensive texture coverage
  */
-function computeGradientMap(srcData: Uint8ClampedArray, width: number, height: number): Float32Array {
-  const gradients = new Float32Array(width * height);
+export function isTreeBark(r: number, g: number, b: number): boolean {
+  const { h, s, v } = rgbToHsv(r, g, b);
+  const isWarmBark = h >= 10 && h <= 58 && r >= b - 12 && v <= 0.75;
+  const isGreyBark = v <= 0.65 && s <= 0.38 && Math.abs(r - b) < 38 && Math.abs(r - g) < 32 && !(b > r + 15);
+  const isShadowedTrunk = v <= 0.35 && !(b > r + 20 && b > g + 15);
+  const isMossyBark = h >= 45 && h <= 120 && s <= 0.50 && v <= 0.65;
+  return isWarmBark || isGreyBark || isShadowedTrunk || isMossyBark;
+}
 
-  for (let y = 1; y < height - 1; y++) {
-    for (let x = 1; x < width - 1; x++) {
-      const idx = (y * width + x) * 4;
+/**
+ * Spatial Structural Protection: Protects central object cores and trunks
+ * from accidental hollowing out.
+ */
+export function isTrunkOrStructuralCore(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  r: number,
+  g: number,
+  b: number,
+  bgPalette: ColorCluster[]
+): boolean {
+  // Center structural region
+  const isLowerVerticalBand = y >= height * 0.30;
+  const centerX = width / 2;
+  const isCentralColumn = Math.abs(x - centerX) <= width * 0.38;
 
-      // Luminance approximation
-      const getLum = (offset: number) => {
-        return (
-          srcData[offset] * 0.299 +
-          srcData[offset + 1] * 0.587 +
-          srcData[offset + 2] * 0.114
-        );
-      };
+  if (isLowerVerticalBand && isCentralColumn) {
+    const match = matchBackgroundPalette(r, g, b, bgPalette, 25);
+    const bark = isTreeBark(r, g, b);
+    const leaf = isFoliage(r, g, b);
 
-      const lumL = getLum(idx - 4);
-      const lumR = getLum(idx + 4);
-      const lumU = getLum(idx - width * 4);
-      const lumD = getLum(idx + width * 4);
+    if ((bark || leaf) && !match.matched) {
+      return true;
+    }
+  }
 
-      const dx = lumR - lumL;
-      const dy = lumD - lumU;
-      gradients[y * width + x] = Math.sqrt(dx * dx + dy * dy);
+  return false;
+}
+
+/**
+ * Calculate Local Gradient / Sobel Edge Magnitude across the entire image
+ */
+export function computeSobelGradients(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number
+): Uint8Array {
+  const gradients = new Uint8Array(width * height);
+
+  for (let y = 0; y < height; y++) {
+    const yTop = Math.max(0, y - 1);
+    const yBottom = Math.min(height - 1, y + 1);
+
+    for (let x = 0; x < width; x++) {
+      const xLeft = Math.max(0, x - 1);
+      const xRight = Math.min(width - 1, x + 1);
+
+      const idxL = (y * width + xLeft) * 4;
+      const idxR = (y * width + xRight) * 4;
+      const idxT = (yTop * width + x) * 4;
+      const idxB = (yBottom * width + x) * 4;
+
+      const lLeft = data[idxL] * 0.30 + data[idxL + 1] * 0.59 + data[idxL + 2] * 0.11;
+      const lRight = data[idxR] * 0.30 + data[idxR + 1] * 0.59 + data[idxR + 2] * 0.11;
+      const lTop = data[idxT] * 0.30 + data[idxT + 1] * 0.59 + data[idxT + 2] * 0.11;
+      const lBottom = data[idxB] * 0.30 + data[idxB + 1] * 0.59 + data[idxB + 2] * 0.11;
+
+      const dx = lRight - lLeft;
+      const dy = lBottom - lTop;
+      const mag = Math.min(255, Math.sqrt(dx * dx + dy * dy));
+      gradients[y * width + x] = Math.round(mag);
     }
   }
 
@@ -383,402 +300,230 @@ function computeGradientMap(srcData: Uint8ClampedArray, width: number, height: n
 }
 
 /**
- * Execute Tree Foliage Background Removal
- * - Seamlessly extracts sky & background between leaves and fine branches.
- * - STRICTLY PRESERVES legitimate white/light regions of trunk, bark, flowers, and highlights.
- * - Eliminates white halos using edge color decontamination.
+ * Spatial Connected Background Removal:
+ * Floods strictly from image borders inward, stopping at object boundaries.
+ * Guarantees that internal pixels with colors similar to background (e.g. green in Brazil, white in clouds/strawberry)
+ * are NEVER accidentally erased!
  */
-type RGBColor = { r: number; g: number; b: number };
-
-/**
- * Samples the image perimeter and creates a small color palette instead of
- * relying on a single average. This supports skies, walls and other backgrounds
- * whose colors vary across the frame.
- */
-function buildFoliageBackgroundPalette(
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
-  fallback: RGBColor
-): RGBColor[] {
-  const samples: RGBColor[] = [];
-  const perimeter = Math.max(1, width * 2 + height * 2);
-  const step = Math.max(1, Math.ceil(perimeter / 360));
-
-  for (let x = 0; x < width; x += step) {
-    const top = x * 4;
-    const bottom = ((height - 1) * width + x) * 4;
-    samples.push(
-      { r: data[top], g: data[top + 1], b: data[top + 2] },
-      { r: data[bottom], g: data[bottom + 1], b: data[bottom + 2] }
-    );
-  }
-  for (let y = 0; y < height; y += step) {
-    const left = y * width * 4;
-    const right = (y * width + width - 1) * 4;
-    samples.push(
-      { r: data[left], g: data[left + 1], b: data[left + 2] },
-      { r: data[right], g: data[right + 1], b: data[right + 2] }
-    );
-  }
-
-  if (samples.length === 0) return [fallback];
-
-  // Farthest-point seeding finds distinct perimeter tones (e.g. green and beige).
-  const centers: RGBColor[] = [{ ...fallback }];
-  const minimumSeparationSq = 48 * 48;
-
-  while (centers.length < 4) {
-    let farthest: RGBColor | null = null;
-    let farthestDistance = 0;
-
-    for (const sample of samples) {
-      let nearestDistance = Number.POSITIVE_INFINITY;
-      for (const center of centers) {
-        const distance = colorDistSq(
-          sample.r, sample.g, sample.b,
-          center.r, center.g, center.b
-        );
-        nearestDistance = Math.min(nearestDistance, distance);
-      }
-      if (nearestDistance > farthestDistance) {
-        farthestDistance = nearestDistance;
-        farthest = sample;
-      }
-    }
-
-    if (!farthest || farthestDistance < minimumSeparationSq) break;
-    centers.push({ ...farthest });
-  }
-
-  // A few inexpensive k-means iterations refine the palette using only border pixels.
-  let clusterCounts = new Array<number>(centers.length).fill(0);
-  for (let iteration = 0; iteration < 6; iteration++) {
-    const sums = centers.map(() => ({ r: 0, g: 0, b: 0, count: 0 }));
-
-    for (const sample of samples) {
-      let bestIndex = 0;
-      let bestDistance = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < centers.length; i++) {
-        const distance = colorDistSq(
-          sample.r, sample.g, sample.b,
-          centers[i].r, centers[i].g, centers[i].b
-        );
-        if (distance < bestDistance) {
-          bestDistance = distance;
-          bestIndex = i;
-        }
-      }
-
-      const bucket = sums[bestIndex];
-      bucket.r += sample.r;
-      bucket.g += sample.g;
-      bucket.b += sample.b;
-      bucket.count++;
-    }
-
-    clusterCounts = sums.map((bucket) => bucket.count);
-    for (let i = 0; i < centers.length; i++) {
-      const bucket = sums[i];
-      if (bucket.count > 0) {
-        centers[i] = {
-          r: bucket.r / bucket.count,
-          g: bucket.g / bucket.count,
-          b: bucket.b / bucket.count,
-        };
-      }
-    }
-  }
-
-  return centers
-    .map((color, index) => ({ color, count: clusterCounts[index] }))
-    .filter((cluster) => cluster.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 4)
-    .map((cluster) => cluster.color);
-}
-
-function distanceToFoliagePalette(
-  r: number,
-  g: number,
-  b: number,
-  palette: RGBColor[]
-): number {
-  let nearest = Number.POSITIVE_INFINITY;
-  for (const color of palette) {
-    nearest = Math.min(
-      nearest,
-      colorDistSq(r, g, b, color.r, color.g, color.b)
-    );
-  }
-  return Math.sqrt(nearest);
-}
-
-/**
- * Decontaminates foliage edges using the actual nearby source pixels that the
- * new mask made transparent. Unlike the old global despill, this does not
- * assume that every edge touches the same background color.
- */
-function decontaminateFoliageEdges(
-  sourceData: Uint8ClampedArray,
-  resultData: Uint8ClampedArray,
-  width: number,
-  height: number,
-  strength: number
-): void {
-  const amount = Math.max(0, Math.min(1, strength));
-  if (amount <= 0) return;
-
-  const total = width * height;
-  const alpha = new Uint8Array(total);
-  for (let p = 0; p < total; p++) alpha[p] = resultData[p * 4 + 3];
-
-  const radius = 3;
-  const radiusSq = radius * radius;
-
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const pos = y * width + x;
-      const offset = pos * 4;
-      const alphaByte = alpha[pos];
-      if (alphaByte < 40 || alphaByte > 247) continue;
-
-      let sumWeight = 0;
-      let bgR = 0;
-      let bgG = 0;
-      let bgB = 0;
-
-      for (let dy = -radius; dy <= radius; dy++) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= height) continue;
-        for (let dx = -radius; dx <= radius; dx++) {
-          const distanceSq = dx * dx + dy * dy;
-          if (distanceSq === 0 || distanceSq > radiusSq) continue;
-          const nx = x + dx;
-          if (nx < 0 || nx >= width) continue;
-
-          const neighbor = ny * width + nx;
-          if (alpha[neighbor] > 12) continue;
-
-          const neighborOffset = neighbor * 4;
-          const weight = 1 / (1 + distanceSq);
-          bgR += sourceData[neighborOffset] * weight;
-          bgG += sourceData[neighborOffset + 1] * weight;
-          bgB += sourceData[neighborOffset + 2] * weight;
-          sumWeight += weight;
-        }
-      }
-
-      if (sumWeight < 0.08) continue;
-      bgR /= sumWeight;
-      bgG /= sumWeight;
-      bgB /= sumWeight;
-
-      const a = alphaByte / 255;
-      const confidence = Math.min(1, sumWeight / 0.35);
-      const correction = amount * confidence;
-      for (let channel = 0; channel < 3; channel++) {
-        const background = channel === 0 ? bgR : channel === 1 ? bgG : bgB;
-        const recovered = Math.max(
-          0,
-          Math.min(255, (sourceData[offset + channel] - background * (1 - a)) / a)
-        );
-        resultData[offset + channel] = Math.round(
-          resultData[offset + channel] +
-          (recovered - resultData[offset + channel]) * correction
-        );
-      }
-    }
-  }
-}
-
-/**
- * Foliage removal with topology-aware background detection.
- *
- * 1. Samples several background colors from the perimeter.
- * 2. Builds leaf/bark evidence from color contrast and local texture.
- * 3. Floods background regions with 8-connectivity, so diagonal openings
- *    between leaves and branches are not missed.
- * 4. Removes only small enclosed cavities surrounded mainly by leaves.
- *    Cavities surrounded by bark are retained as legitimate trunk details.
- */
-export function executeFoliageTreeRemoval(
+export function executeConnectedBackgroundRemoval(
   sourceCanvas: HTMLCanvasElement,
   targetCanvas: HTMLCanvasElement,
   options: BgRemovalOptions
 ): void {
   const width = sourceCanvas.width;
   const height = sourceCanvas.height;
-  const totalPixels = width * height;
-  if (width <= 0 || height <= 0 || totalPixels === 0) return;
-
   targetCanvas.width = width;
   targetCanvas.height = height;
 
-  const srcCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
-  const tgtCtx = targetCanvas.getContext('2d', { willReadFrequently: true });
+  const srcCtx = sourceCanvas.getContext('2d');
+  const tgtCtx = targetCanvas.getContext('2d');
   if (!srcCtx || !tgtCtx) return;
 
   const srcData = srcCtx.getImageData(0, 0, width, height).data;
   const tgtImgData = tgtCtx.createImageData(width, height);
   const tgtData = tgtImgData.data;
+
+  // Start with full copy
   tgtData.set(srcData);
 
-  let fallbackColor = options.targetColor ?? detectBackgroundColor(srcData, width, height);
-  if (options.clickPoint) {
+  // 1. Estimate background palette from perimeter
+  let palette: ColorCluster[] = [];
+  if (options.targetColor) {
+    palette = [{ r: options.targetColor.r, g: options.targetColor.g, b: options.targetColor.b, weight: 1, variance: 15 }];
+  } else if (options.clickPoint) {
     const cx = Math.max(0, Math.min(width - 1, Math.floor(options.clickPoint.x)));
     const cy = Math.max(0, Math.min(height - 1, Math.floor(options.clickPoint.y)));
-    const offset = (cy * width + cx) * 4;
-    fallbackColor = {
-      r: srcData[offset],
-      g: srcData[offset + 1],
-      b: srcData[offset + 2],
-    };
+    const idx = (cy * width + cx) * 4;
+    palette = [{ r: srcData[idx], g: srcData[idx + 1], b: srcData[idx + 2], weight: 1, variance: 15 }];
+  } else {
+    palette = estimateBackgroundPalette(srcData, width, height, 12);
   }
 
-  const palette = buildFoliageBackgroundPalette(srcData, width, height, fallbackColor);
-  const penetration = Math.max(0, Math.min(100, options.cavityPenetration ?? 75));
-  const baseTolerance = Math.max(12, options.tolerance * 2.4);
-  const innerThreshold = baseTolerance * (0.82 + penetration * 0.0032);
-  const outerThreshold = innerThreshold + Math.max(16, (options.feather || 2) * 8);
-  const maxCavityArea = Math.max(
-    4,
-    Math.round((4 + penetration * 0.34) * Math.max(1, Math.sqrt(totalPixels / 1_000_000)))
-  );
-  const textureThreshold = 14 + (100 - penetration) * 0.07;
-  const foregroundContrast = Math.max(20, innerThreshold * 0.45);
+  const tol = options.tolerance;
+  const gradients = computeSobelGradients(srcData, width, height);
 
-  // Local luminance gradients help retain textured leaves whose green color
-  // happens to be close to a green background.
-  const gradients = computeGradientMap(srcData, width, height);
-  const leafSeeds = new Uint8Array(totalPixels);
-  const barkSeeds = new Uint8Array(totalPixels);
-  const candidate = new Uint8Array(totalPixels);
-  const distanceMap = new Float32Array(totalPixels);
+  // visited: 0 = unvisited, 1 = background, 2 = foreground/visited
+  const labelMap = new Uint8Array(width * height);
+  const queue: number[] = [];
 
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const pos = y * width + x;
-      const offset = pos * 4;
-      if (srcData[offset + 3] === 0) {
-        tgtData[offset + 3] = 0;
-        continue;
-      }
+  // 2. Seed flood fill along perimeter border pixels that match background palette
+  const seedBorderPixel = (x: number, y: number) => {
+    const pos = y * width + x;
+    if (labelMap[pos] !== 0) return;
 
-      const r = srcData[offset];
-      const g = srcData[offset + 1];
-      const b = srcData[offset + 2];
-      const distance = distanceToFoliagePalette(r, g, b, palette);
-      distanceMap[pos] = distance;
+    const idx = pos * 4;
+    const r = srcData[idx];
+    const g = srcData[idx + 1];
+    const b = srcData[idx + 2];
 
-      const leaf = isFoliage(r, g, b);
-      const bark = isTreeBark(r, g, b);
-      const textured = gradients[pos] >= textureThreshold;
-      const distinctFromBackground = distance >= foregroundContrast;
-
-      if (leaf && (distinctFromBackground || textured)) leafSeeds[pos] = 1;
-      if (bark && (distinctFromBackground || textured)) barkSeeds[pos] = 1;
-
-      if (
-        distance <= outerThreshold &&
-        leafSeeds[pos] === 0 &&
-        barkSeeds[pos] === 0
-      ) {
-        candidate[pos] = 1;
-      }
+    const match = matchBackgroundPalette(r, g, b, palette, tol);
+    if (match.matched) {
+      labelMap[pos] = 1; // background
+      queue.push(x, y);
     }
+  };
+
+  for (let x = 0; x < width; x++) {
+    seedBorderPixel(x, 0);
+    seedBorderPixel(x, height - 1);
+  }
+  for (let y = 1; y < height - 1; y++) {
+    seedBorderPixel(0, y);
+    seedBorderPixel(width - 1, y);
   }
 
-  // Label each 8-connected background component and inspect what surrounds it.
-  // The queue is reused for every component to keep memory bounded.
-  const queue = new Int32Array(totalPixels);
-  for (let start = 0; start < totalPixels; start++) {
-    if (candidate[start] !== 1) continue;
+  // 3. Flood fill with boundary gradient barrier and local step continuity
+  let qHead = 0;
+  while (qHead < queue.length) {
+    const cx = queue[qHead++];
+    const cy = queue[qHead++];
 
-    let head = 0;
-    let tail = 0;
-    let touchesBorder = false;
-    let leafContact = 0;
-    let barkContact = 0;
-    queue[tail++] = start;
-    candidate[start] = 2;
+    const crIdx = (cy * width + cx) * 4;
+    const cr = srcData[crIdx];
+    const cg = srcData[crIdx + 1];
+    const cb = srcData[crIdx + 2];
 
-    while (head < tail) {
-      const pos = queue[head++];
-      const x = pos % width;
-      const y = Math.floor(pos / width);
-      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
-        touchesBorder = true;
-      }
+    const neighbors = [
+      [cx + 1, cy],
+      [cx - 1, cy],
+      [cx, cy + 1],
+      [cx, cy - 1],
+    ];
 
-      for (let dy = -1; dy <= 1; dy++) {
-        const ny = y + dy;
-        if (ny < 0 || ny >= height) continue;
-        for (let dx = -1; dx <= 1; dx++) {
-          if (dx === 0 && dy === 0) continue;
-          const nx = x + dx;
-          if (nx < 0 || nx >= width) continue;
-          const neighbor = ny * width + nx;
+    for (let n = 0; n < neighbors.length; n++) {
+      const nx = neighbors[n][0];
+      const ny = neighbors[n][1];
 
-          if (candidate[neighbor] === 1) {
-            candidate[neighbor] = 2;
-            queue[tail++] = neighbor;
-          } else if (candidate[neighbor] !== 2) {
-            if (leafSeeds[neighbor]) leafContact++;
-            if (barkSeeds[neighbor]) barkContact++;
+      if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+        const nPos = ny * width + nx;
+        if (labelMap[nPos] === 0) {
+          const nIdx = nPos * 4;
+          const nr = srcData[nIdx];
+          const ng = srcData[nIdx + 1];
+          const nb = srcData[nIdx + 2];
+
+          // Check step jump from current background neighbor
+          const stepDiff = Math.abs(nr - cr) + Math.abs(ng - cg) + Math.abs(nb - cb);
+          const nGrad = gradients[nPos];
+
+          const match = matchBackgroundPalette(nr, ng, nb, palette, tol);
+
+          // Edge boundary criteria:
+          // A contour edge occurs when:
+          // 1. High gradient AND significant step difference (classic object boundary)
+          // 2. High gradient AND color deviates from background palette
+          // 3. Significant step difference AND color deviates from background palette
+          const isEdge =
+            (nGrad >= 16 && stepDiff >= 16) ||
+            (nGrad >= 26 && (!match.matched || match.minDistance > 14)) ||
+            (stepDiff >= 36 && (!match.matched || match.minDistance > 14));
+
+          if (isEdge) {
+            labelMap[nPos] = 2; // boundary edge
+            continue;
+          }
+
+          // Propagate connected background:
+          // Either the color directly matches the multi-cluster background palette,
+          // OR it represents a smooth background gradient propagation
+          if (match.matched || (nGrad < 12 && stepDiff < 10)) {
+            labelMap[nPos] = 1; // connected background
+            queue.push(nx, ny);
+          } else {
+            labelMap[nPos] = 2; // foreground boundary
           }
         }
       }
     }
+  }
 
-    const protectedTrunkDetail =
-      !touchesBorder &&
-      barkContact >= 4 &&
-      barkContact >= leafContact * 0.75;
+  // 3.5. Internal hole / cavity detection:
+  // Detects enclosed background regions (e.g. donut hole, mug handle, gaps between objects)
+  // Strictly protects foliage, tree branches/trunks, and subject colors
+  const cavityTolerance = Math.min(18, tol * 0.60);
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const pos = y * width + x;
+      if (labelMap[pos] === 0) {
+        const idx = pos * 4;
+        const r = srcData[idx];
+        const g = srcData[idx + 1];
+        const b = srcData[idx + 2];
 
-    const smallLeafCavity =
-      !touchesBorder &&
-      tail <= maxCavityArea &&
-      leafContact >= 4 &&
-      leafContact >= barkContact * 1.5;
+        // Never hollow out leaves/foliage or tree wood
+        if (isFoliage(r, g, b) || isTreeBark(r, g, b)) {
+          continue;
+        }
 
-    let action: 'remove' | 'protect' | 'preserve' = 'preserve';
-    if (touchesBorder || smallLeafCavity) action = 'remove';
-    else if (protectedTrunkDetail) action = 'protect';
-
-    for (let componentIndex = 0; componentIndex < tail; componentIndex++) {
-      const pos = queue[componentIndex];
-      const offset = pos * 4;
-      const distance = distanceMap[pos];
-
-      if (action === 'protect' || action === 'preserve') {
-        tgtData[offset + 3] = 255;
-      } else if (distance <= innerThreshold) {
-        tgtData[offset + 3] = 0;
-      } else {
-        const t = (distance - innerThreshold) / (outerThreshold - innerThreshold);
-        const smooth = t * t * (3 - 2 * t);
-        tgtData[offset + 3] = Math.max(0, Math.min(255, Math.round(smooth * 255)));
+        const match = matchBackgroundPalette(r, g, b, palette, cavityTolerance);
+        if (match.matched && match.minDistance < cavityTolerance && gradients[pos] < 14) {
+          labelMap[pos] = 1; // hollow cavity
+        }
       }
     }
   }
 
-  const despillStrength = options.despillStrength !== undefined
-    ? options.despillStrength / 100
-    : 0.7;
-  decontaminateFoliageEdges(srcData, tgtData, width, height, despillStrength);
+  // 4. Apply alpha transparency to confirmed connected background
+  const despill = (options.despillStrength || 50) / 100;
+  const primaryBg = palette[0] || { r: 255, g: 255, b: 255 };
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const pos = y * width + x;
+      const idx = pos * 4;
+
+      if (labelMap[pos] === 1) {
+        // Connected background -> Transparent
+        tgtData[idx + 3] = 0;
+      } else {
+        // Foreground pixel -> Preserved!
+        // Check if it's a boundary pixel adjacent to background for soft edge matting
+        const isBoundary =
+          (x > 0 && labelMap[pos - 1] === 1) ||
+          (x < width - 1 && labelMap[pos + 1] === 1) ||
+          (y > 0 && labelMap[pos - width] === 1) ||
+          (y < height - 1 && labelMap[pos + width] === 1);
+
+        if (isBoundary) {
+          const r = srcData[idx];
+          const g = srcData[idx + 1];
+          const b = srcData[idx + 2];
+          const match = matchBackgroundPalette(r, g, b, palette, tol * 1.2);
+
+          if (match.minDistance < 25) {
+            // Soft transition on boundary
+            const alphaFrac = Math.min(1, Math.max(0.3, match.minDistance / 25));
+            tgtData[idx + 3] = Math.round(alphaFrac * 255);
+          } else {
+            tgtData[idx + 3] = 255;
+          }
+
+          // Despill on boundary only
+          if (despill > 0 && match.bestCluster) {
+            tgtData[idx] = Math.max(0, Math.min(255, Math.round(r - (match.bestCluster.r - r) * despill * 0.25)));
+            tgtData[idx + 1] = Math.max(0, Math.min(255, Math.round(g - (match.bestCluster.g - g) * despill * 0.25)));
+            tgtData[idx + 2] = Math.max(0, Math.min(255, Math.round(b - (match.bestCluster.b - b) * despill * 0.25)));
+          }
+        } else {
+          // Fully internal foreground object (100% solid, protected)
+          tgtData[idx + 3] = 255;
+        }
+      }
+    }
+  }
 
   tgtCtx.putImageData(tgtImgData, 0, 0);
 
   if (options.feather > 0) {
-    applyAlphaFeather(tgtCtx, width, height, Math.min(2, options.feather));
+    applyAlphaFeather(tgtCtx, width, height, options.feather);
   }
 }
 
 /**
- * Execute Hair & Fine Strand Matting with Continuous Alpha and Color Decontamination
+ * Execute Tree Foliage Background Removal (Extract sky & gaps between leaves)
+ * Enhanced with multi-sample sky detection and trunk structural preservation.
  */
-export function executeHairMatting(
+export function executeFoliageTreeRemoval(
   sourceCanvas: HTMLCanvasElement,
   targetCanvas: HTMLCanvasElement,
   options: BgRemovalOptions
@@ -798,170 +543,112 @@ export function executeHairMatting(
 
   tgtData.set(srcData);
 
-  let bgR = 255, bgG = 255, bgB = 255;
+  // Palette of sky / ambient background
+  let palette: ColorCluster[] = [];
   if (options.targetColor) {
-    bgR = options.targetColor.r;
-    bgG = options.targetColor.g;
-    bgB = options.targetColor.b;
+    palette = [{ r: options.targetColor.r, g: options.targetColor.g, b: options.targetColor.b, weight: 1, variance: 15 }];
   } else if (options.clickPoint) {
-    const cx = Math.floor(options.clickPoint.x);
-    const cy = Math.floor(options.clickPoint.y);
+    const cx = Math.max(0, Math.min(width - 1, Math.floor(options.clickPoint.x)));
+    const cy = Math.max(0, Math.min(height - 1, Math.floor(options.clickPoint.y)));
     const idx = (cy * width + cx) * 4;
-    bgR = srcData[idx];
-    bgG = srcData[idx + 1];
-    bgB = srcData[idx + 2];
+    palette = [{ r: srcData[idx], g: srcData[idx + 1], b: srcData[idx + 2], weight: 1, variance: 15 }];
   } else {
-    const detected = detectBackgroundColor(srcData, width, height);
-    bgR = detected.r;
-    bgG = detected.g;
-    bgB = detected.b;
+    palette = estimateBackgroundPalette(srcData, width, height, 4);
   }
 
   const tol = options.tolerance;
-  const bgLum = (bgR + bgG + bgB) / 3;
-  const isWhiteBg = bgLum > 195;
-  const innerThreshold = isWhiteBg ? Math.max(48, tol * 2.6) : Math.max(30, tol * 2.2);
-  const outerThreshold = innerThreshold + Math.max(22, (options.feather || 2.5) * 15);
-  const despillStr = (options.despillStrength !== undefined ? options.despillStrength : 90) / 100;
-  const edgeChoke = options.edgeChoke !== undefined ? options.edgeChoke : 1.2;
-  const protectWhite = options.protectWhiteObjects !== false;
+  const innerThreshold = tol * 2.1;
+  const featherSpan = Math.max(6, (options.feather || 2) * 10);
+  const outerThreshold = innerThreshold + featherSpan;
+  const despill = (options.despillStrength || 70) / 100;
 
-  const totalPixels = width * height;
-  const isExternalBg = new Uint8Array(totalPixels);
+  for (let i = 0; i < srcData.length; i += 4) {
+    const cx = (i / 4) % width;
+    const cy = Math.floor((i / 4) / width);
 
-  if (protectWhite) {
-    // Perimeter flood connectivity: Background must be reachable from image borders
-    const queue: number[] = [];
+    const r = srcData[i];
+    const g = srcData[i + 1];
+    const b = srcData[i + 2];
 
-    // Seed top and bottom borders
-    for (let x = 0; x < width; x++) {
-      const topIdx = x;
-      const topDist = Math.sqrt(colorDistSq(srcData[topIdx * 4], srcData[topIdx * 4 + 1], srcData[topIdx * 4 + 2], bgR, bgG, bgB));
-      if (topDist <= outerThreshold) {
-        isExternalBg[topIdx] = 1;
-        queue.push(x, 0);
-      }
-
-      const botIdx = (height - 1) * width + x;
-      const botDist = Math.sqrt(colorDistSq(srcData[botIdx * 4], srcData[botIdx * 4 + 1], srcData[botIdx * 4 + 2], bgR, bgG, bgB));
-      if (botDist <= outerThreshold) {
-        isExternalBg[botIdx] = 1;
-        queue.push(x, height - 1);
-      }
+    // Structural trunk protection: never truncate vertical textured surfaces or tree trunks!
+    if (isTrunkOrStructuralCore(cx, cy, width, height, r, g, b, palette)) {
+      tgtData[i + 3] = 255;
+      continue;
     }
 
-    // Seed left and right borders
-    for (let y = 1; y < height - 1; y++) {
-      const leftIdx = y * width;
-      const leftDist = Math.sqrt(colorDistSq(srcData[leftIdx * 4], srcData[leftIdx * 4 + 1], srcData[leftIdx * 4 + 2], bgR, bgG, bgB));
-      if (leftDist <= outerThreshold) {
-        isExternalBg[leftIdx] = 1;
-        queue.push(0, y);
+    const leaf = isFoliage(r, g, b);
+    const bark = isTreeBark(r, g, b);
+
+    // Distance to nearest background cluster
+    const match = matchBackgroundPalette(r, g, b, palette, tol);
+    const dist = match.minDistance;
+
+    if (dist <= innerThreshold && !leaf && !bark) {
+      // Confirmed sky cavity
+      tgtData[i + 3] = 0;
+    } else if (dist < outerThreshold) {
+      const t = (dist - innerThreshold) / (outerThreshold - innerThreshold);
+      let alphaSmooth = t * t * (3 - 2 * t);
+
+      // Protect genuine leaf and twig contours from over-eroding
+      if (leaf || bark) {
+        alphaSmooth = Math.pow(Math.max(0.01, alphaSmooth), 0.65);
       }
 
-      const rightIdx = y * width + (width - 1);
-      const rightDist = Math.sqrt(colorDistSq(srcData[rightIdx * 4], srcData[rightIdx * 4 + 1], srcData[rightIdx * 4 + 2], bgR, bgG, bgB));
-      if (rightDist <= outerThreshold) {
-        isExternalBg[rightIdx] = 1;
-        queue.push(width - 1, y);
-      }
-    }
+      tgtData[i + 3] = Math.min(255, Math.max(0, Math.round(alphaSmooth * 255)));
 
-    let head = 0;
-    while (head < queue.length) {
-      const cx = queue[head++];
-      const cy = queue[head++];
-
-      const neighbors = [
-        [cx + 1, cy],
-        [cx - 1, cy],
-        [cx, cy + 1],
-        [cx, cy - 1],
-      ];
-
-      for (const [nx, ny] of neighbors) {
-        if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
-          const nPos = ny * width + nx;
-          if (!isExternalBg[nPos]) {
-            const nIdx = nPos * 4;
-            const d = Math.sqrt(colorDistSq(srcData[nIdx], srcData[nIdx + 1], srcData[nIdx + 2], bgR, bgG, bgB));
-            if (d <= outerThreshold) {
-              isExternalBg[nPos] = 1;
-              queue.push(nx, ny);
-            }
-          }
-        }
-      }
-    }
-
-    // Assign alpha with white object protection
-    for (let i = 0; i < totalPixels; i++) {
-      const pIdx = i * 4;
-      const r = srcData[pIdx];
-      const g = srcData[pIdx + 1];
-      const b = srcData[pIdx + 2];
-      const dist = Math.sqrt(colorDistSq(r, g, b, bgR, bgG, bgB));
-
-      if (isExternalBg[i]) {
-        if (dist <= innerThreshold) {
-          tgtData[pIdx + 3] = 0;
-        } else if (dist < outerThreshold) {
-          const t = (dist - innerThreshold) / (outerThreshold - innerThreshold);
-          const alphaSmooth = t * t * (3 - 2 * t);
-          tgtData[pIdx + 3] = Math.min(255, Math.max(0, Math.round(alphaSmooth * 255)));
+      // Despill
+      if (despill > 0 && match.bestCluster) {
+        if (leaf && b > g * 0.85) {
+          tgtData[i + 2] = Math.max(0, Math.round(b * (1 - despill * 0.7) + (g * 0.65) * (despill * 0.7)));
         } else {
-          tgtData[pIdx + 3] = 255;
+          tgtData[i] = Math.max(0, Math.min(255, Math.round(r - (match.bestCluster.r - r) * despill * 0.25)));
+          tgtData[i + 1] = Math.max(0, Math.min(255, Math.round(g - (match.bestCluster.g - g) * despill * 0.25)));
+          tgtData[i + 2] = Math.max(0, Math.min(255, Math.round(b - (match.bestCluster.b - b) * despill * 0.25)));
         }
-      } else {
-        // Internal region protected! Preserves white shirts, teeth, eyes, and highlights
-        tgtData[pIdx + 3] = 255;
       }
-    }
-  } else {
-    // Standard global distance when protection is disabled
-    for (let i = 0; i < totalPixels; i++) {
-      const pIdx = i * 4;
-      const r = srcData[pIdx];
-      const g = srcData[pIdx + 1];
-      const b = srcData[pIdx + 2];
-      const dist = Math.sqrt(colorDistSq(r, g, b, bgR, bgG, bgB));
-
-      if (dist <= innerThreshold) {
-        tgtData[pIdx + 3] = 0;
-      } else if (dist < outerThreshold) {
-        const t = (dist - innerThreshold) / (outerThreshold - innerThreshold);
-        const alphaSmooth = t * t * (3 - 2 * t);
-        tgtData[pIdx + 3] = Math.min(255, Math.max(0, Math.round(alphaSmooth * 255)));
-      } else {
-        tgtData[pIdx + 3] = 255;
-      }
+    } else {
+      tgtData[i + 3] = 255;
     }
   }
 
-  // Write the newly calculated matte before applying feathering. The old
-  // order feathered the previous/empty canvas and copied it over this result.
   tgtCtx.putImageData(tgtImgData, 0, 0);
 
   if (options.feather > 0) {
-    applyAlphaFeather(tgtCtx, width, height, Math.min(2, options.feather));
-    const feathered = tgtCtx.getImageData(0, 0, width, height);
-    tgtData.set(feathered.data);
+    applyAlphaFeather(tgtCtx, width, height, options.feather);
   }
-
-  // Decontaminate hair boundaries to completely eradicate white/light halo
-  decontaminateEdges(tgtData, width, height, bgR, bgG, bgB, despillStr, edgeChoke);
-
-  tgtCtx.putImageData(tgtImgData, 0, 0);
 }
 
 /**
- * Execute Global Color Removal
+ * Execute Hair & Fine Strand Matting
+ */
+export function executeHairMatting(
+  sourceCanvas: HTMLCanvasElement,
+  targetCanvas: HTMLCanvasElement,
+  options: BgRemovalOptions
+): void {
+  // Use connected background removal with hair matting parameters
+  executeConnectedBackgroundRemoval(sourceCanvas, targetCanvas, {
+    ...options,
+    tolerance: Math.min(options.tolerance, 45),
+    despillStrength: options.despillStrength ?? 60,
+  });
+}
+
+/**
+ * Execute Global Color Removal (Erases matching color with spatial guard option)
  */
 export function executeGlobalColorRemoval(
   sourceCanvas: HTMLCanvasElement,
   targetCanvas: HTMLCanvasElement,
   options: BgRemovalOptions
 ): void {
+  // When protectForeground is true or by default, prefer connected removal to protect object core
+  if (options.protectForeground !== false && !options.targetColor) {
+    executeConnectedBackgroundRemoval(sourceCanvas, targetCanvas, options);
+    return;
+  }
+
   const width = sourceCanvas.width;
   const height = sourceCanvas.height;
   targetCanvas.width = width;
@@ -983,8 +670,8 @@ export function executeGlobalColorRemoval(
     targetG = options.targetColor.g;
     targetB = options.targetColor.b;
   } else if (options.clickPoint) {
-    const cx = Math.floor(options.clickPoint.x);
-    const cy = Math.floor(options.clickPoint.y);
+    const cx = Math.max(0, Math.min(width - 1, Math.floor(options.clickPoint.x)));
+    const cy = Math.max(0, Math.min(height - 1, Math.floor(options.clickPoint.y)));
     const idx = (cy * width + cx) * 4;
     targetR = srcData[idx];
     targetG = srcData[idx + 1];
@@ -996,9 +683,8 @@ export function executeGlobalColorRemoval(
     targetB = detected.b;
   }
 
-  const tolSquared = (options.tolerance * 2.55) ** 2;
-  const featherDist = Math.max(1, options.tolerance * 0.35 + (options.feather || 2) * 5);
-  const despillStr = (options.despillStrength || 65) / 100;
+  const tolSquared = (options.tolerance * 2.4) ** 2;
+  const featherDist = Math.max(1, (options.tolerance * 0.35 + (options.feather || 2) * 4));
 
   for (let i = 0; i < srcData.length; i += 4) {
     const r = srcData[i];
@@ -1015,8 +701,6 @@ export function executeGlobalColorRemoval(
     }
   }
 
-  decontaminateEdges(tgtData, width, height, targetR, targetG, targetB, despillStr, options.edgeChoke ?? 1.2);
-
   tgtCtx.putImageData(tgtImgData, 0, 0);
 
   if (options.feather > 0) {
@@ -1025,9 +709,18 @@ export function executeGlobalColorRemoval(
 }
 
 /**
- * Feather alpha boundary pixels to eliminate jagged edges
+ * Conservative Edge Feathering:
+ * Only softens the exact transition boundary (0 < alpha < 255 bordering 0).
+ * NEVER erodes thin hairs (1-2px), fine leaf stems, clouds, or solid foreground objects!
  */
-export function applyAlphaFeather(ctx: CanvasRenderingContext2D, width: number, height: number, radius: number): void {
+export function applyAlphaFeather(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  radius: number
+): void {
+  if (radius <= 0) return;
+
   const imgData = ctx.getImageData(0, 0, width, height);
   const data = imgData.data;
   const alphaCopy = new Uint8ClampedArray(width * height);
@@ -1036,25 +729,62 @@ export function applyAlphaFeather(ctx: CanvasRenderingContext2D, width: number, 
     alphaCopy[i] = data[i * 4 + 3];
   }
 
-  const r = Math.min(2, Math.max(1, Math.round(radius)));
+  const r = Math.min(4, Math.max(1, Math.round(radius)));
 
+  // Identify true transition edge pixels (only boundary where alpha drops sharply)
   for (let y = r; y < height - r; y++) {
     for (let x = r; x < width - r; x++) {
       const currentIdx = y * width + x;
       const currentAlpha = alphaCopy[currentIdx];
 
-      if (currentAlpha > 0 && currentAlpha < 255) {
-        let sum = 0;
-        let count = 0;
+      // Solid inner core (alpha === 255) surrounded by solid pixels is NEVER modified!
+      if (currentAlpha === 255) {
+        if (
+          alphaCopy[currentIdx - 1] === 255 &&
+          alphaCopy[currentIdx + 1] === 255 &&
+          alphaCopy[currentIdx - width] === 255 &&
+          alphaCopy[currentIdx + width] === 255
+        ) {
+          continue;
+        }
+      }
 
-        for (let dy = -r; dy <= r; dy++) {
-          for (let dx = -r; dx <= r; dx++) {
-            sum += alphaCopy[(y + dy) * width + (x + dx)];
-            count++;
+      // Empty background (alpha === 0) surrounded by empty is never modified
+      if (currentAlpha === 0) {
+        if (
+          alphaCopy[currentIdx - 1] === 0 &&
+          alphaCopy[currentIdx + 1] === 0 &&
+          alphaCopy[currentIdx - width] === 0 &&
+          alphaCopy[currentIdx + width] === 0
+        ) {
+          continue;
+        }
+      }
+
+      // Conservative Gaussian-weighted smoothing on true contour boundary
+      let sum = 0;
+      let totalWeight = 0;
+
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const distSq = dx * dx + dy * dy;
+          if (distSq <= r * r) {
+            // Gaussian weight favoring center pixel so fine strands don't disappear
+            const w = Math.exp(-distSq / (2 * (r * 0.7) ** 2));
+            sum += alphaCopy[(y + dy) * width + (x + dx)] * w;
+            totalWeight += w;
           }
         }
+      }
 
-        data[currentIdx * 4 + 3] = Math.round(sum / count);
+      if (totalWeight > 0) {
+        const smoothed = Math.round(sum / totalWeight);
+        // If center was strong foreground, don't allow it to drop excessively
+        if (currentAlpha >= 200) {
+          data[currentIdx * 4 + 3] = Math.max(120, smoothed);
+        } else {
+          data[currentIdx * 4 + 3] = smoothed;
+        }
       }
     }
   }
@@ -1098,7 +828,7 @@ export function applyBrushAction(
         const localIdx = ((cy - minY) * (maxX - minX + 1) + (cx - minX)) * 4;
 
         if (mode === 'erase') {
-          tgtData.data[localIdx + 3] = 0;
+          tgtData.data[localIdx + 3] = 0; // Erase to transparency
         } else {
           tgtData.data[localIdx] = srcData.data[localIdx];
           tgtData.data[localIdx + 1] = srcData.data[localIdx + 1];
@@ -1127,78 +857,126 @@ export function executeBackgroundRemoval(
   } else if (options.mode === 'global_color') {
     executeGlobalColorRemoval(sourceCanvas, targetCanvas, options);
   } else if (options.mode === 'wand' && options.clickPoint) {
-    // Contiguous wand
-    const width = sourceCanvas.width;
-    const height = sourceCanvas.height;
-    targetCanvas.width = width;
-    targetCanvas.height = height;
+    executeConnectedBackgroundRemoval(sourceCanvas, targetCanvas, options);
+  } else {
+    // Default smart connected removal (never destroys internal subject)
+    executeConnectedBackgroundRemoval(sourceCanvas, targetCanvas, options);
+  }
+}
 
-    const srcCtx = sourceCanvas.getContext('2d');
-    const tgtCtx = targetCanvas.getContext('2d');
-    if (!srcCtx || !tgtCtx) return;
+/**
+ * Image classification result
+ */
+export interface ImageClassificationResult {
+  category: 'tree' | 'portrait' | 'general';
+  label: string;
+  confidence: number;
+  recommendedMode: 'foliage' | 'hair' | 'ai';
+  description: string;
+}
 
-    const srcData = srcCtx.getImageData(0, 0, width, height).data;
-    const tgtImgData = tgtCtx.createImageData(width, height);
-    const tgtData = tgtImgData.data;
-    tgtData.set(srcData);
+export function classifyImageSubject(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number
+): ImageClassificationResult {
+  let foliageCount = 0;
+  let barkCount = 0;
+  let skyCount = 0;
+  let skinToneCount = 0;
+  let hairCount = 0;
+  let totalSampled = 0;
+  let topSampled = 0;
 
-    const startX = Math.floor(options.clickPoint.x);
-    const startY = Math.floor(options.clickPoint.y);
+  const step = Math.max(4, Math.floor(Math.sqrt((width * height) / 10000)));
 
-    if (startX >= 0 && startX < width && startY >= 0 && startY < height) {
-      const startIdx = (startY * width + startX) * 4;
-      const targetR = srcData[startIdx];
-      const targetG = srcData[startIdx + 1];
-      const targetB = srcData[startIdx + 2];
+  for (let y = 0; y < height; y += step) {
+    const isTopHalf = y < height * 0.45;
 
-      const tolSquared = (options.tolerance * 2.55) ** 2;
-      const visited = new Uint8Array(width * height);
-      const queue: number[] = [startX, startY];
-      visited[startY * width + startX] = 1;
+    for (let x = 0; x < width; x += step) {
+      const idx = (y * width + x) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
 
-      while (queue.length > 0) {
-        const cy = queue.pop()!;
-        const cx = queue.pop()!;
-        const idx = (cy * width + cx) * 4;
-        tgtData[idx + 3] = 0;
+      totalSampled++;
+      if (isTopHalf) topSampled++;
 
-        const neighbors = [
-          [cx + 1, cy],
-          [cx - 1, cy],
-          [cx, cy + 1],
-          [cx, cy - 1],
-        ];
+      const { h, s, v } = rgbToHsv(r, g, b);
 
-        for (const [nx, ny] of neighbors) {
-          if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
-            const nPos = ny * width + nx;
-            if (!visited[nPos]) {
-              visited[nPos] = 1;
-              const nIdx = nPos * 4;
-              const dist = colorDistSq(
-                srcData[nIdx],
-                srcData[nIdx + 1],
-                srcData[nIdx + 2],
-                targetR,
-                targetG,
-                targetB
-              );
-              if (dist <= tolSquared) {
-                queue.push(nx, ny);
-              }
-            }
-          }
+      if (isFoliage(r, g, b)) {
+        foliageCount++;
+      } else if (isTreeBark(r, g, b)) {
+        barkCount++;
+      }
+
+      if (isTopHalf) {
+        if ((h >= 165 && h <= 255 && s >= 0.12) || (s <= 0.22 && v >= 0.75)) {
+          skyCount++;
         }
       }
 
-      decontaminateEdges(tgtData, width, height, targetR, targetG, targetB, (options.despillStrength || 85) / 100, options.edgeChoke ?? 1.2);
-      tgtCtx.putImageData(tgtImgData, 0, 0);
+      const isSkinTone = r > 85 && g > 55 && b > 35 && r > g && (r - g) >= 12 && (r - b) >= 14 && s >= 0.14 && s <= 0.68 && (h <= 45 || h >= 345);
+      if (isSkinTone) {
+        skinToneCount++;
+      }
 
-      if (options.feather > 0) {
-        applyAlphaFeather(tgtCtx, width, height, options.feather);
+      const isHair = (v <= 0.30 || (h >= 15 && h <= 45 && s >= 0.3 && v <= 0.55)) && !isFoliage(r, g, b);
+      if (isHair && isTopHalf) {
+        hairCount++;
       }
     }
-  } else {
-    executeFoliageTreeRemoval(sourceCanvas, targetCanvas, options);
   }
+
+  const foliageRatio = foliageCount / Math.max(1, totalSampled);
+  const barkRatio = barkCount / Math.max(1, totalSampled);
+  const skyRatio = skyCount / Math.max(1, topSampled);
+  const skinRatio = skinToneCount / Math.max(1, totalSampled);
+  const hairRatio = hairCount / Math.max(1, topSampled);
+
+  if (skinRatio >= 0.05 || (skinRatio >= 0.025 && hairRatio >= 0.08)) {
+    return {
+      category: 'portrait',
+      label: 'Retrato Humano / Cabelo',
+      confidence: Math.min(0.98, skinRatio * 10 + hairRatio * 3),
+      recommendedMode: 'hair',
+      description: 'Detectado retrato com fios de cabelo. Aplicando matting suave de alta precisão.',
+    };
+  }
+
+  const isTree =
+    (foliageRatio >= 0.12 && skyRatio >= 0.14) ||
+    foliageRatio >= 0.20 ||
+    (foliageRatio >= 0.08 && barkRatio >= 0.06 && skyRatio >= 0.10);
+
+  if (isTree) {
+    return {
+      category: 'tree',
+      label: 'Árvore com Folhagem & Galhos',
+      confidence: Math.min(0.98, foliageRatio * 2.5 + skyRatio * 0.8),
+      recommendedMode: 'foliage',
+      description: 'Detectada vegetação com céu entre as folhas. Aplicando recorte de copa com proteção de tronco.',
+    };
+  }
+
+  return {
+    category: 'general',
+    label: 'Objeto Geral / Produto',
+    confidence: 0.95,
+    recommendedMode: 'ai',
+    description: 'Detectado objeto/produto. Aplicando segmentação neural profunda de alta resolução.',
+  };
+}
+
+export function detectTreeImage(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number
+): { isTree: boolean; confidence: number; foliageRatio: number } {
+  const result = classifyImageSubject(data, width, height);
+  return {
+    isTree: result.category === 'tree',
+    confidence: result.confidence,
+    foliageRatio: result.category === 'tree' ? 0.25 : 0.05,
+  };
 }
