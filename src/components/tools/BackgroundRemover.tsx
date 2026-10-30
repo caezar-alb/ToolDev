@@ -389,7 +389,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       setDespillStrength(70);
       setAiStatus({ stage: 'Vazar Folhas: Detectando frestas de céu e preservando tronco...', percent: 45 });
       setIsProcessing(true);
-      runRemoval('foliage', undefined, 2, { tolerance: 52, despillStrength: 70 });
+      runRemoval('foliage', undefined, 1, { tolerance: 62, despillStrength: 58, cavityPenetration: 100 });
     } else if (selectedMode === 'hair') {
       setTolerance(36);
       setFeather(2);
@@ -1412,7 +1412,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 <Crosshair className="h-3 w-3 text-[#00e676]" />
                 <span>
                   {mode === 'ai' && 'Modo IA Neural. Contornos calculados por rede neural.'}
-                  {mode === 'foliage' && 'Modo Vazar Folhas: clique no céu ou frestas para calibrar o corte da copa.'}
+                  {mode === 'foliage' && 'Vazar Folhas: remove o céu conectado e abre vãos internos; clique em uma área de céu que permaneceu para calibrar.'}
                   {mode === 'hair' && 'Modo Cabelos: clique no fundo perto dos fios para calibrar o matting.'}
                   {mode === 'brush' && (brushSubMode === 'erase' ? 'Borracha: arraste com o mouse para apagar (rastro vermelho).' : 'Restaurar: arraste com o mouse para recuperar (rastro verde).')}
                 </span>

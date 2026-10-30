@@ -92,6 +92,45 @@ function run(): void {
   assert(alphaAt(result, width, 24, 14) > 0, 'preserves textured green foliage against a similar green background');
   assert(alphaAt(result, width, 30, 18) === 0, 'removes a small enclosed opening surrounded by foliage');
 
+  // A large enclosed opening between dense leaves must be removed too.
+  const gapWidth = 80;
+  const gapHeight = 80;
+  const gapPixels = new Uint8ClampedArray(gapWidth * gapHeight * 4);
+  for (let i = 0; i < gapWidth * gapHeight; i++) {
+    gapPixels[i * 4] = 94;
+    gapPixels[i * 4 + 1] = 168;
+    gapPixels[i * 4 + 2] = 245;
+    gapPixels[i * 4 + 3] = 255;
+  }
+  // A dense green canopy ring around a 24x24 sky opening.
+  paintRect(gapPixels, gapWidth, 16, 16, 63, 63, [25, 105, 45]);
+  // Leave a large sky opening in the center.
+  paintRect(gapPixels, gapWidth, 28, 28, 51, 51, [94, 168, 245]);
+  // Add leaf-like texture around the opening, providing a reliable vegetation boundary.
+  for (let y = 18; y <= 61; y += 4) {
+    for (let x = 18; x <= 61; x += 4) {
+      if (x < 27 || x > 52 || y < 27 || y > 52) {
+        const i = (y * gapWidth + x) * 4;
+        gapPixels[i] = 65;
+        gapPixels[i + 1] = 175;
+        gapPixels[i + 2] = 75;
+      }
+    }
+  }
+
+  const gapInput = createCanvas(gapWidth, gapHeight, gapPixels);
+  const gapOutput = createCanvas(gapWidth, gapHeight, gapPixels);
+  executeFoliageTreeRemoval(gapInput.canvas, gapOutput.canvas, {
+    mode: 'foliage',
+    tolerance: 62,
+    feather: 0,
+    despillStrength: 0,
+    cavityPenetration: 100,
+  });
+  const gapResult = gapOutput.pixels();
+  assert(alphaAt(gapResult, gapWidth, 40, 40) === 0, 'removes a large enclosed sky opening between leaves');
+  assert(alphaAt(gapResult, gapWidth, 21, 21) === 255, 'preserves the textured leaves around a large opening');
+
   // The old central-column rule could mistakenly preserve background or
   // destroy a real trunk. A distinct trunk and white bark detail must survive.
   const trunkWidth = 48;
