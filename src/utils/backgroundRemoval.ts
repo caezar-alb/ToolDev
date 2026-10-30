@@ -548,9 +548,8 @@ export function executeFoliageTreeRemoval(
   const result = output.data;
   result.set(source);
 
-  // Keep the perimeter palette and add the user's clicked sample instead of
-  // replacing a multi-colour sky with one global colour.
-  const palette = estimateBackgroundPalette(source, width, height, 24);
+  // Sample several perimeter colours, but never rely on colour alone.
+  const palette = estimateBackgroundPalette(source, width, height, 36);
   const clickedPoint = options.clickPoint;
   const clickedColor = options.targetColor ?? (clickedPoint
     ? (() => {
@@ -565,9 +564,7 @@ export function executeFoliageTreeRemoval(
     const duplicate = palette.some((cluster) =>
       perceptualColorDist(clickedColor.r, clickedColor.g, clickedColor.b, cluster.r, cluster.g, cluster.b) < 8
     );
-    if (!duplicate) {
-      palette.unshift({ ...clickedColor, weight: 1, variance: 0 });
-    }
+    if (!duplicate) palette.unshift({ ...clickedColor, weight: 1, variance: 0 });
   }
 
   if (palette.length === 0) {
@@ -576,9 +573,7 @@ export function executeFoliageTreeRemoval(
   }
 
   const tolerance = Math.max(8, Math.min(85, options.tolerance));
-  // A slightly wider perceptual tolerance is safe here because it is followed
-  // by perimeter connectivity and structural barriers.
-  const backgroundTolerance = Math.min(112, tolerance * 1.48 + 10);
+  const backgroundTolerance = Math.min(108, tolerance * 1.35 + 8);
   const gradients = computeSobelGradients(source, width, height);
   const isLeaf = new Uint8Array(totalPixels);
   const isBark = new Uint8Array(totalPixels);
@@ -587,8 +582,8 @@ export function executeFoliageTreeRemoval(
   const removed = new Uint8Array(totalPixels);
   const localTexture = new Uint8Array(totalPixels);
 
-  // Estimate local texture from luminance variation in a 3x3 neighbourhood.
-  // This helps distinguish textured leaves and bark from a smooth green/grey sky.
+  // Estimate texture and structural detail independently of background colour.
+  // This protects actual leaves and branches even when their colours resemble the sky.
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const pos = y * width + x;
@@ -631,54 +626,43 @@ export function executeFoliageTreeRemoval(
 
       const match = matchBackgroundPalette(r, g, b, palette, backgroundTolerance);
       const isVegetation = isLeaf[pos] === 1 || isBark[pos] === 1;
-      // Vegetation moderately similar to the sampled background is kept as
-      // foreground. Near-exact flat green background still enters the flood.
-      if (match.matched && (!isVegetation || match.minDistance <= backgroundTolerance * 0.42)) {
+      if (match.matched && (!isVegetation || match.minDistance <= backgroundTolerance * 0.72)) {
         isCandidate[pos] = 1;
       }
+
+      const leafHasDetail = isLeaf[pos] === 1 && (gradients[pos] >= 18 || localTexture[pos] >= 24);
+      const barkHasDetail = isBark[pos] === 1 && (gradients[pos] >= 22 || localTexture[pos] >= 30);
+      if (leafHasDetail || barkHasDetail) isStructural[pos] = 1;
     }
   }
 
-  // Mark only convincing textured foliage/bark boundaries as barriers. A green
-  // pixel is not protected merely because it is green: it must also carry
-  // local edge/texture evidence. This prevents a flat green background from
-  // being mistaken for a leaf canopy.
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const pos = y * width + x;
-      if (!isCandidate[pos]) continue;
-      const hasVegetationColour = isLeaf[pos] === 1 || isBark[pos] === 1;
-      if (!hasVegetationColour) continue;
-
-      const edgeEvidence = gradients[pos] >= 12;
-      const textureEvidence = localTexture[pos] >= 18;
-      if (edgeEvidence || textureEvidence) {
-        isStructural[pos] = 1;
-      }
-    }
-  }
-
-  // Use a compact typed queue storing one linear pixel index per entry.
-  // Eight-connectivity is important for narrow diagonal openings between leaves.
+  // Eight-connected flood fill opens diagonal gaps between leaves.
   const queue = new Int32Array(totalPixels);
   let head = 0;
   let tail = 0;
 
-  const seed = (pos: number) => {
-    if (removed[pos] || !isCandidate[pos]) return;
-    // Border pixels are authoritative background samples. If an object itself
-    // touches the frame, users can crop it or use the manual brush to protect it.
+  const enqueue = (pos: number, allowNonCandidate = false) => {
+    if (removed[pos] || isStructural[pos] || source[pos * 4 + 3] === 0) return;
+    if (!allowNonCandidate && !isCandidate[pos]) return;
     removed[pos] = 1;
     queue[tail++] = pos;
   };
 
   for (let x = 0; x < width; x++) {
-    seed(x);
-    seed((height - 1) * width + x);
+    enqueue(x);
+    enqueue((height - 1) * width + x);
   }
   for (let y = 1; y < height - 1; y++) {
-    seed(y * width);
-    seed(y * width + width - 1);
+    enqueue(y * width);
+    enqueue(y * width + width - 1);
+  }
+
+  // IMPORTANT: a clicked sky sample must actually start a flood fill.
+  // Previously it was only added to the palette and never used as a seed.
+  if (clickedPoint) {
+    const x = Math.max(0, Math.min(width - 1, Math.floor(clickedPoint.x)));
+    const y = Math.max(0, Math.min(height - 1, Math.floor(clickedPoint.y)));
+    enqueue(y * width + x, true);
   }
 
   const visitNeighbours = (pos: number, visit: (next: number) => void) => {
@@ -696,24 +680,44 @@ export function executeFoliageTreeRemoval(
     }
   };
 
+  // Grow through matching background and locally smooth sky gradients.
+  // Strong textured foliage/branches remain barriers, even if green or brown.
   while (head < tail) {
     const current = queue[head++];
+    const currentOffset = current * 4;
+
     visitNeighbours(current, (next) => {
-      if (removed[next] || !isCandidate[next] || isStructural[next]) return;
-      removed[next] = 1;
-      queue[tail++] = next;
+      if (removed[next] || isStructural[next] || source[next * 4 + 3] === 0) return;
+
+      const nextOffset = next * 4;
+      const stepDistance = perceptualColorDist(
+        source[currentOffset], source[currentOffset + 1], source[currentOffset + 2],
+        source[nextOffset], source[nextOffset + 1], source[nextOffset + 2]
+      );
+
+      const isDetailedVegetation =
+        (isLeaf[next] === 1 && (gradients[next] >= 18 || localTexture[next] >= 24)) ||
+        (isBark[next] === 1 && (gradients[next] >= 22 || localTexture[next] >= 30));
+
+      const smoothBackgroundBridge =
+        !isDetailedVegetation &&
+        gradients[next] < 48 &&
+        localTexture[next] < 31 &&
+        stepDistance <= Math.max(18, tolerance * 0.82);
+
+      if (isCandidate[next] || smoothBackgroundBridge) {
+        removed[next] = 1;
+        queue[tail++] = next;
+      }
     });
   }
 
-  // Inspect enclosed candidate components. Only small cavities surrounded
-  // predominantly by textured leaves are removed; cavities in trunks/bark,
-  // flowers and other solid structures remain visible.
+  // Classify enclosed sky pockets. The previous 12%-of-image cap was too small
+  // for many real canopy openings, so penetration now controls a wider range.
   const penetration = Math.max(0, Math.min(100, options.cavityPenetration ?? 75));
-  // Canopy openings can be much larger than tiny pinholes. Scale the allowed
-  // enclosed component by the user's penetration setting, up to ~12% of the image.
   const maxCavityArea = Math.max(
     24,
-    Math.round(totalPixels * (0.025 + penetration * 0.00095))
+    Math.round(totalPixels * Math.min(0.50, 0.06 + penetration * 0.0044))
   );
 
   for (let start = 0; start < totalPixels; start++) {
@@ -724,19 +728,12 @@ export function executeFoliageTreeRemoval(
     let leafContacts = 0;
     let barkContacts = 0;
     let otherContacts = 0;
-    let touchesFrame = false;
 
     queue[tail++] = start;
-    removed[start] = 2; // visited enclosed candidate; not yet confirmed as background
+    removed[start] = 2;
 
     while (head < tail) {
       const current = queue[head++];
-      const x = current % width;
-      const y = Math.floor(current / width);
-      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
-        touchesFrame = true;
-      }
-
       visitNeighbours(current, (next) => {
         if (isCandidate[next] && !removed[next] && !isStructural[next]) {
           removed[next] = 2;
@@ -752,33 +749,32 @@ export function executeFoliageTreeRemoval(
     const boundaryContacts = leafContacts + barkContacts + otherContacts;
     const leafBoundaryRatio = leafContacts / Math.max(1, boundaryContacts);
     const isFoliageOpening =
-      !touchesFrame &&
       tail <= maxCavityArea &&
-      leafContacts >= 8 &&
-      leafBoundaryRatio >= 0.42 &&
-      barkContacts <= Math.max(2, leafContacts * 0.85);
+      leafContacts >= 6 &&
+      leafBoundaryRatio >= 0.36 &&
+      barkContacts <= Math.max(3, leafContacts * 0.9);
 
     for (let i = 0; i < tail; i++) {
-      const pos = queue[i];
-      removed[pos] = isFoliageOpening ? 1 : 0;
+      removed[queue[i]] = isFoliageOpening ? 1 : 0;
     }
   }
 
-  // Build the final alpha mask. Background is transparent only when its
-  // connectivity/cavity evidence is sufficient; all other pixels are kept.
+  // Create the binary base mask first.
   for (let pos = 0; pos < totalPixels; pos++) {
     const offset = pos * 4;
-    if (source[offset + 3] === 0) {
+    if (source[offset + 3] === 0 || removed[pos] === 1) {
       result[offset + 3] = 0;
-      continue;
+    } else {
+      result[offset + 3] = 255;
     }
-    result[offset + 3] = removed[pos] === 1 ? 0 : 255;
   }
 
-  // Remove the coloured one-pixel background fringe instead of leaving a
-  // semi-transparent "margin" around the canopy. Only smooth, non-structural
-  // pixels that still match the sampled background are expanded into transparency.
-  const edgeBackground = new Uint8Array(totalPixels);
+  // Refine the one-pixel contour: decontaminate background colour and create
+  // a narrow partial-alpha transition instead of leaving a hard coloured rim.
+  const despill = Math.max(0, Math.min(100, options.despillStrength ?? 55)) / 100;
+  const edgeAlpha = new Uint8ClampedArray(totalPixels);
+  const edgeRgb = new Uint8ClampedArray(totalPixels * 3);
+
   for (let pos = 0; pos < totalPixels; pos++) {
     if (removed[pos] === 1 || source[pos * 4 + 3] === 0) continue;
 
@@ -789,37 +785,46 @@ export function executeFoliageTreeRemoval(
     if (!touchesRemoved) continue;
 
     const offset = pos * 4;
-    const match = matchBackgroundPalette(
-      source[offset], source[offset + 1], source[offset + 2],
-      palette, backgroundTolerance * 1.18
+    const r = source[offset];
+    const g = source[offset + 1];
+    const b = source[offset + 2];
+    const match = matchBackgroundPalette(r, g, b, palette, backgroundTolerance * 1.5);
+    if (!match.bestCluster || match.minDistance > backgroundTolerance * 1.5) continue;
+
+    const isDetailedVegetation =
+      (isLeaf[pos] === 1 && (gradients[pos] >= 18 || localTexture[pos] >= 24)) ||
+      (isBark[pos] === 1 && (gradients[pos] >= 22 || localTexture[pos] >= 30));
+
+    const similarityToBackground = Math.max(
+      0,
+      Math.min(1, 1 - match.minDistance / (backgroundTolerance * 1.5))
     );
+    const spillAmount = despill * similarityToBackground * 0.45;
 
-    const vegetationHasStructure =
-      (isLeaf[pos] === 1 || isBark[pos] === 1) &&
-      (isStructural[pos] === 1 || gradients[pos] >= 12 || localTexture[pos] >= 18);
+    // Push contaminated edge RGB away from the sampled background colour.
+    const rgbOffset = pos * 3;
+    edgeRgb[rgbOffset] = Math.max(0, Math.min(255, Math.round(r + (r - match.bestCluster.r) * spillAmount)));
+    edgeRgb[rgbOffset + 1] = Math.max(0, Math.min(255, Math.round(g + (g - match.bestCluster.g) * spillAmount)));
+    edgeRgb[rgbOffset + 2] = Math.max(0, Math.min(255, Math.round(b + (b - match.bestCluster.b) * spillAmount)));
 
-    if (
-      !vegetationHasStructure &&
-      match.minDistance <= backgroundTolerance * 0.88 &&
-      gradients[pos] < 30 &&
-      localTexture[pos] < 28
-    ) {
-      edgeBackground[pos] = 1;
-    }
+    // Keep detailed leaf tips and twigs, but antialias smooth fringe pixels.
+    const alphaReduction = similarityToBackground * (isDetailedVegetation ? 0.14 : 0.28);
+    edgeAlpha[pos] = Math.max(175, Math.round(255 * (1 - alphaReduction)));
   }
 
   for (let pos = 0; pos < totalPixels; pos++) {
-    if (edgeBackground[pos] === 1) {
-      removed[pos] = 1;
-      result[pos * 4 + 3] = 0;
-    }
+    if (edgeAlpha[pos] === 0) continue;
+    const offset = pos * 4;
+    const rgbOffset = pos * 3;
+    result[offset] = edgeRgb[rgbOffset];
+    result[offset + 1] = edgeRgb[rgbOffset + 1];
+    result[offset + 2] = edgeRgb[rgbOffset + 2];
+    result[offset + 3] = edgeAlpha[pos];
   }
 
-  // Do not synthesize a semi-transparent fringe: it leaves a visible outline
-  // composed of original sky pixels. Keep actual leaf/trunk pixels opaque.
   tgtCtx.putImageData(output, 0, 0);
   if (options.feather > 0) {
-    applyAlphaFeather(tgtCtx, width, height, Math.min(3, options.feather));
+    applyAlphaFeather(tgtCtx, width, height, Math.min(2, options.feather));
   }
 }
 

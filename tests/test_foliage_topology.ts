@@ -161,4 +161,69 @@ function run(): void {
   assert(alphaAt(trunkResult, trunkWidth, 2, 2) === 0, 'removes the external sky around the trunk');
 }
 
+
+  // A clicked sky pocket whose colour is absent from the image perimeter.
+  // The click must seed a flood fill instead of merely changing the palette.
+  const clickedWidth = 64;
+  const clickedHeight = 64;
+  const clickedPixels = new Uint8ClampedArray(clickedWidth * clickedHeight * 4);
+  for (let i = 0; i < clickedWidth * clickedHeight; i++) {
+    clickedPixels[i * 4] = 220;
+    clickedPixels[i * 4 + 1] = 190;
+    clickedPixels[i * 4 + 2] = 145;
+    clickedPixels[i * 4 + 3] = 255;
+  }
+  paintRect(clickedPixels, clickedWidth, 16, 16, 47, 47, [24, 95, 40]);
+  for (let y = 18; y <= 45; y += 3) {
+    for (let x = 18; x <= 45; x += 3) {
+      const i = (y * clickedWidth + x) * 4;
+      clickedPixels[i] = 58;
+      clickedPixels[i + 1] = 165;
+      clickedPixels[i + 2] = 68;
+    }
+  }
+  paintRect(clickedPixels, clickedWidth, 28, 28, 35, 35, [45, 115, 205]);
+  const clickedInput = createCanvas(clickedWidth, clickedHeight, clickedPixels);
+  const clickedOutput = createCanvas(clickedWidth, clickedHeight, clickedPixels);
+  executeFoliageTreeRemoval(clickedInput.canvas, clickedOutput.canvas, {
+    mode: 'foliage',
+    tolerance: 48,
+    feather: 0,
+    despillStrength: 0,
+    cavityPenetration: 100,
+    clickPoint: { x: 31, y: 31 },
+    targetColor: { r: 45, g: 115, b: 205 },
+  });
+  const clickedResult = clickedOutput.pixels();
+  assert(alphaAt(clickedResult, clickedWidth, 31, 31) === 0, 'clicked internal sky sample starts removal even when absent from perimeter colours');
+  assert(alphaAt(clickedResult, clickedWidth, 20, 20) === 255, 'clicked sky flood stops at textured foliage');
+
+  // Edge pixels should be decontaminated and receive a narrow alpha transition.
+  const edgeWidth = 32;
+  const edgeHeight = 32;
+  const edgePixels = new Uint8ClampedArray(edgeWidth * edgeHeight * 4);
+  for (let y = 0; y < edgeHeight; y++) {
+    for (let x = 0; x < edgeWidth; x++) {
+      const i = (y * edgeWidth + x) * 4;
+      const foreground = x >= 12 && x <= 19 && y >= 10 && y <= 21;
+      const colour = foreground ? [70, 135, 100] : [120, 165, 220];
+      edgePixels[i] = colour[0];
+      edgePixels[i + 1] = colour[1];
+      edgePixels[i + 2] = colour[2];
+      edgePixels[i + 3] = 255;
+    }
+  }
+  const edgeInput = createCanvas(edgeWidth, edgeHeight, edgePixels);
+  const edgeOutput = createCanvas(edgeWidth, edgeHeight, edgePixels);
+  executeFoliageTreeRemoval(edgeInput.canvas, edgeOutput.canvas, {
+    mode: 'foliage',
+    tolerance: 52,
+    feather: 0,
+    despillStrength: 80,
+  });
+  const edgeResult = edgeOutput.pixels();
+  const edgeIndex = (15 * edgeWidth + 12) * 4;
+  assert(edgeResult[edgeIndex] < 70 && edgeResult[edgeIndex + 2] < 100, 'reduces sampled sky colour spill on a foliage edge');
+  assert(edgeResult[edgeIndex + 3] > 0 && edgeResult[edgeIndex + 3] < 255, 'creates a partial-alpha contour transition');
+
 run();
