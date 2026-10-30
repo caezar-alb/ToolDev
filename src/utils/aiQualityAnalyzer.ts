@@ -323,28 +323,28 @@ export function analyzeImageQuality(
 
 function createDefaultAnalysis(params: { tolerance: number; feather: number; despillStrength: number }): QualityAnalysisResult {
   return {
-    overallScore: 95,
-    qualityTier: 'excelente',
-    summary: 'Modo Fio de Cabelo ativo: matting contínuo calibrado para máxima retenção de detalhes.',
+    overallScore: 0,
+    qualityTier: 'precisa_ajuste',
+    summary: 'Não há pixels visíveis suficientes para avaliar o recorte. Tente processar novamente ou escolha outro modo.',
     detectedObject: {
-      category: 'cabelos_fios',
-      label: 'Objeto em Fio de Cabelo',
-      areaPercent: 50,
-      boundingBox: { x: 0, y: 0, width: 100, height: 100 },
-      hasFineDetails: true,
+      category: 'objeto_geral',
+      label: 'Objeto não identificado',
+      areaPercent: 0,
+      boundingBox: { x: 0, y: 0, width: 0, height: 0 },
+      hasFineDetails: false,
     },
     metrics: {
-      haloResidual: 4,
-      fineDetailScore: 94,
-      backgroundCleanness: 98,
-      edgeNaturalness: 92,
-      interiorIntegrity: 99,
+      haloResidual: 0,
+      fineDetailScore: 0,
+      backgroundCleanness: 0,
+      edgeNaturalness: 0,
+      interiorIntegrity: 0,
     },
     recommendations: {
       suggestedTolerance: params.tolerance,
       suggestedFeather: params.feather,
       suggestedDespill: params.despillStrength,
-      message: 'Parâmetros otimizados para alta fidelidade.',
+      message: 'O diagnóstico não encontrou conteúdo suficiente para sugerir ajustes automáticos.',
       canAutoOptimize: false,
     },
   };

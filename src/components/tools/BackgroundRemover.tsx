@@ -495,6 +495,14 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
   const handleApplyAiOptimization = () => {
     if (!analysisResult) return;
     const { suggestedTolerance, suggestedFeather, suggestedDespill, suggestedEdgeChoke } = analysisResult.recommendations;
+
+    // The neural model owns the alpha mask; only edge color refinement is adjustable here.
+    if (mode === 'ai') {
+      setDespillStrength(suggestedDespill);
+      processImage({ mode: 'ai', despillStrength: suggestedDespill });
+      return;
+    }
+
     setTolerance(suggestedTolerance);
     setFeather(suggestedFeather);
     setDespillStrength(suggestedDespill);
@@ -908,7 +916,9 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
 
           {/* Detailed Parameter Sliders */}
           <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${mode === 'ai' ? 'lg:grid-cols-1 max-w-sm' : 'lg:grid-cols-4'}`}>
+              {mode !== 'ai' && (
+                <>
               {/* Tolerance */}
               <div className="space-y-1.5">
                 <div className="flex justify-between text-slate-300">
@@ -952,6 +962,8 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 <p className="text-[10px] text-slate-500">Transição gradual contínua para mechas finas e contornos.</p>
               </div>
 
+                </>
+              )}
               {/* Despill / Anti-Halo */}
               <div className="space-y-1.5">
                 <div className="flex justify-between text-slate-300">
@@ -970,9 +982,11 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                   }}
                   className="w-full accent-emerald-500"
                 />
-                <p className="text-[10px] text-slate-500">Substitui 100% dos reflexos brancos da borda pela cor do objeto.</p>
+                <p className="text-[10px] text-slate-500">Corrige a contaminação de cor nas bordas sem alterar a transparência do objeto.</p>
               </div>
 
+              {mode !== 'ai' && (
+                <>
               {/* Edge Choke (Anti-White Border) */}
               <div className="space-y-1.5">
                 <div className="flex justify-between text-slate-300">
@@ -994,8 +1008,18 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 />
                 <p className="text-[10px] text-slate-500">Retrai a máscara externa e anula qualquer borda branca restante.</p>
               </div>
+                </>
+              )}
             </div>
 
+            {mode === 'ai' && (
+              <p className="text-[10px] text-slate-500">
+                No modo IA, a transparência vem do modelo neural. Tolerância, suavização, recorte de borda e proteção de áreas claras ficam disponíveis nos modos manuais.
+              </p>
+            )}
+
+            {mode !== 'ai' && (
+              <>
             {/* Protect White Objects Toggle & Quick Preset Bar */}
             <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
@@ -1050,6 +1074,8 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 <span>Zero Borda Branca</span>
               </button>
             </div>
+              </>
+            )}
 
             {mode === 'foliage' && (
               <div className="pt-2 border-t border-slate-800">
