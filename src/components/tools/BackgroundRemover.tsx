@@ -73,10 +73,20 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
   const containerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const activeProcessingIdRef = useRef<number>(0);
+
   // Brush drag tracking
   const isPaintingRef = useRef<boolean>(false);
   const lastCoordsRef = useRef<{ x: number; y: number } | null>(null);
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number; visible: boolean }>({ x: 0, y: 0, visible: false });
+
+
+  useEffect(() => {
+    return () => {
+      if (filePreviewUrl) URL.revokeObjectURL(filePreviewUrl);
+    };
+  }, [filePreviewUrl]);
+
 
   // Save current targetCanvas state into undo history
   const saveUndoSnapshot = useCallback(() => {
@@ -88,7 +98,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
     try {
       const snapshot = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
       undoStackRef.current.push(snapshot);
-      if (undoStackRef.current.length > 25) {
+      if (undoStackRef.current.length > 6) {
         undoStackRef.current.shift();
       }
       redoStackRef.current = [];
@@ -167,64 +177,82 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       }
     }
 
-    await new Promise<void>((resolve) => {
+    await new Promise<void>((resolve, reject) => {
       const img = new Image();
       const url = URL.createObjectURL(blob);
       let done = false;
-      const finish = () => {
-        if (!done) {
-          done = true;
-          URL.revokeObjectURL(url);
-          resolve();
-        }
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (error?: Error) => {
+        if (done) return;
+        done = true;
+        if (timer !== undefined) clearTimeout(timer);
+        URL.revokeObjectURL(url);
+        if (error) reject(error);
+        else resolve();
       };
       img.onload = () => {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        finish();
+        try {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          finish();
+        } catch (error) {
+          finish(error instanceof Error ? error : new Error('Falha ao desenhar o resultado da IA.'));
+        }
       };
-      img.onerror = () => {
-        console.error('Falha ao decodificar imagem gerada');
-        finish();
-      };
-      setTimeout(finish, 3000);
+      img.onerror = () => finish(new Error('Não foi possível decodificar a imagem retornada pela IA.'));
+      timer = setTimeout(() => finish(new Error('Tempo limite ao abrir o resultado da IA.')), 15000);
       img.src = url;
     });
   };
 
   // Algorithmic background removal runner with default feather applied
   const runRemoval = useCallback(
-    (currentMode = mode, clickPoint?: { x: number; y: number }, activeFeather = feather) => {
+    (
+      currentMode = mode,
+      clickPoint?: { x: number; y: number },
+      activeFeather = feather,
+      overrides: Partial<BgRemovalOptions> = {}
+    ) => {
       const srcCanvas = sourceCanvasRef.current;
       const tgtCanvas = targetCanvasRef.current;
       if (!srcCanvas || !tgtCanvas) return;
 
+      const requestId = ++activeProcessingIdRef.current;
+      const options: BgRemovalOptions = {
+        tolerance,
+        feather: 0,
+        targetColor,
+        mode: currentMode === 'brush' ? 'ai' : currentMode,
+        clickPoint,
+        despillStrength,
+        ...overrides,
+      };
+
       saveUndoSnapshot();
       setIsProcessing(true);
+      setAiError(null);
 
-      setTimeout(() => {
-        const options: BgRemovalOptions = {
-          tolerance,
-          feather: 0, // Generate base unfeathered cutout first
-          targetColor,
-          mode: currentMode === 'brush' ? 'ai' : currentMode,
-          clickPoint,
-          despillStrength,
-        };
-        executeBackgroundRemoval(srcCanvas, tgtCanvas, options);
+      window.setTimeout(() => {
+        if (requestId !== activeProcessingIdRef.current) return;
+        try {
+          executeBackgroundRemoval(srcCanvas, tgtCanvas, options);
 
-        const tgtCtx = tgtCanvas.getContext('2d');
-        if (tgtCtx) {
-          // Store base unfeathered image data so feather slider can be changed dynamically anytime
-          baseUnfeatheredImageDataRef.current = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
-          // Apply edge softness by default (default 2px)
-          if (activeFeather > 0) {
-            applyAlphaFeather(tgtCtx, tgtCanvas.width, tgtCanvas.height, activeFeather);
+          const tgtCtx = tgtCanvas.getContext('2d');
+          if (tgtCtx) {
+            baseUnfeatheredImageDataRef.current = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
+            if (activeFeather > 0) {
+              applyAlphaFeather(tgtCtx, tgtCanvas.width, tgtCanvas.height, activeFeather);
+            }
           }
-        }
 
-        setIsProcessing(false);
-        setHasFirstResult(true);
+          setHasFirstResult(true);
+        } catch (error) {
+          console.error('Falha no recorte local:', error);
+          setAiError(error instanceof Error ? error.message : 'Não foi possível concluir o recorte local.');
+        } finally {
+          setAiStatus(null);
+          setIsProcessing(false);
+        }
       }, 15);
     },
     [mode, tolerance, feather, targetColor, despillStrength, saveUndoSnapshot]
@@ -252,43 +280,48 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
   // Neural network removal runner with default feather applied
   const handleExecuteAI = async (imgFile = file) => {
     if (!imgFile) return;
+    const requestId = ++activeProcessingIdRef.current;
     saveUndoSnapshot();
     setIsProcessing(true);
     setAiError(null);
-    setAiStatus({ stage: 'Iniciando rede neural local...', percent: 20 });
+    setAiStatus({ stage: 'Iniciando rede neural local...', percent: 8 });
 
     try {
       const resultBlob = await removeBackgroundWithAI(imgFile, (status) => {
-        setAiStatus(status);
+        if (requestId === activeProcessingIdRef.current) setAiStatus(status);
       });
+
+      if (requestId !== activeProcessingIdRef.current) return;
 
       const tgtCanvas = targetCanvasRef.current;
       if (tgtCanvas) {
         await drawBlobToCanvas(resultBlob, tgtCanvas);
+        if (requestId !== activeProcessingIdRef.current) return;
+
         const tgtCtx = tgtCanvas.getContext('2d');
         if (tgtCtx) {
-          // Store base unfeathered cutout
           baseUnfeatheredImageDataRef.current = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
-          // Apply edge softness by default (default 2px)
           if (feather > 0) {
             applyAlphaFeather(tgtCtx, tgtCanvas.width, tgtCanvas.height, feather);
           }
         }
       }
 
+      if (requestId !== activeProcessingIdRef.current) return;
       setAiStatus({ stage: 'Recorte concluído com sucesso!', percent: 100 });
-      setTimeout(() => {
+      window.setTimeout(() => {
+        if (requestId !== activeProcessingIdRef.current) return;
         setHasFirstResult(true);
         setAiStatus(null);
         setIsProcessing(false);
       }, 300);
-    } catch (err: any) {
+    } catch (err) {
+      if (requestId !== activeProcessingIdRef.current) return;
       console.warn('Fallback para recorte local:', err);
-      setAiError('Acelerador neural em fallback local. Recorte de alta precisão aplicado.');
+      const message = err instanceof Error ? err.message : 'Falha desconhecida na IA neural.';
+      setAiError(`A IA neural não ficou disponível (${message}). Foi aplicado um recorte local por conectividade de cores; revise o resultado antes de exportar.`);
       setAiStatus(null);
-      runRemoval('ai');
-      setHasFirstResult(true);
-      setIsProcessing(false);
+      runRemoval('ai', undefined, feather);
     }
   };
 
@@ -356,25 +389,16 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       setDespillStrength(70);
       setAiStatus({ stage: 'Vazar Folhas: Detectando frestas de céu e preservando tronco...', percent: 45 });
       setIsProcessing(true);
-      setTimeout(() => {
-        runRemoval('foliage', undefined, 2);
-        setAiStatus(null);
-        setIsProcessing(false);
-        setHasFirstResult(true);
-      }, 80);
+      runRemoval('foliage', undefined, 2, { tolerance: 52, despillStrength: 70 });
     } else if (selectedMode === 'hair') {
       setTolerance(36);
       setFeather(2);
       setDespillStrength(65);
       setAiStatus({ stage: 'Cabelos Finos: Calculando matting suave para fios e pelos...', percent: 45 });
       setIsProcessing(true);
-      setTimeout(() => {
-        runRemoval('hair', undefined, 2);
-        setAiStatus(null);
-        setIsProcessing(false);
-        setHasFirstResult(true);
-      }, 80);
+      runRemoval('hair', undefined, 2, { tolerance: 36, despillStrength: 65 });
     } else if (selectedMode === 'brush') {
+      activeProcessingIdRef.current += 1;
       setIsProcessing(false);
       setAiStatus(null);
       setHasFirstResult(true);
@@ -437,6 +461,8 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
   // File selection entry point
   const handleFileSelected = (newFile: File, preferredMode?: 'ai' | 'foliage' | 'hair' | 'brush') => {
     if (!newFile.type.startsWith('image/')) return;
+    activeProcessingIdRef.current += 1;
+    setHasFirstResult(false);
     setFile(newFile);
     setTargetColor(null);
     setAiError(null);
@@ -532,8 +558,9 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       const srcCtx = srcCanvas?.getContext('2d');
       if (srcCtx) {
         const pixel = srcCtx.getImageData(Math.floor(coords.x), Math.floor(coords.y), 1, 1).data;
-        setTargetColor({ r: pixel[0], g: pixel[1], b: pixel[2] });
-        runRemoval(mode, coords);
+        const clickedColor = { r: pixel[0], g: pixel[1], b: pixel[2] };
+        setTargetColor(clickedColor);
+        runRemoval(mode, coords, feather, { targetColor: clickedColor });
       }
       return;
     }

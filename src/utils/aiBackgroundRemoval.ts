@@ -18,115 +18,81 @@ export async function removeBackgroundWithAI(
   onProgress?: (status: AIProgressStatus) => void,
   preferredModel: AIModelType = 'isnet_fp16'
 ): Promise<Blob> {
-  let currentPercent = 10;
-  let currentStage = 'Iniciando rede neural local...';
-  let isDone = false;
-
+  let currentPercent = 8;
   const emitProgress = (stage: string, percent: number) => {
-    currentStage = stage;
-    currentPercent = Math.max(currentPercent, percent);
-    onProgress?.({ stage: currentStage, percent: currentPercent });
+    currentPercent = Math.max(currentPercent, Math.min(99, percent));
+    onProgress?.({ stage, percent: currentPercent });
   };
 
-  emitProgress('Carregando modelo de inteligência artificial de alta precisão...', 12);
-
-  // Active smooth ticker that advances the percentage during WASM compilation and inference
-  const ticker = setInterval(() => {
-    if (isDone) return;
-
-    if (currentPercent < 38) {
-      currentPercent += 2;
-      emitProgress('Carregando tensores e pesos neurais...', currentPercent);
-    } else if (currentPercent < 62) {
-      currentPercent += 2;
-      emitProgress('Inicializando acelerador e preparando camadas...', currentPercent);
-    } else if (currentPercent < 80) {
-      currentPercent += 1;
-      emitProgress('Segmentando primeiro plano e preservando detalhes...', currentPercent);
-    } else if (currentPercent < 92) {
-      currentPercent += 1;
-      emitProgress('Calculando mapa de transparência contínua...', currentPercent);
-    } else if (currentPercent < 97) {
-      currentPercent += 1;
-      emitProgress('Finalizando máscara de alta resolução...', currentPercent);
-    }
-  }, 220);
-
   const makeConfig = (modelName: AIModelType): Config => ({
-    // CDN synchronized with installed @imgly/background-removal@1.7.0
     publicPath: 'https://staticimgly.com/@imgly/background-removal-data/1.7.0/dist/',
     model: modelName,
-    output: {
-      format: 'image/png',
-      quality: 1.0,
-    },
+    output: { format: 'image/png', quality: 1.0 },
     rescale: true,
     progress: (key: string, current: number, total: number) => {
-      if (isDone) return;
-      const subPct = total > 0 ? Math.min(1, Math.max(0, current / total)) : 0;
+      const progress = total > 0 ? Math.min(1, Math.max(0, current / total)) : 0;
       const lowerKey = key.toLowerCase();
 
       if (lowerKey.includes('fetch') || lowerKey.includes('download')) {
-        const pct = Math.round(15 + subPct * 35); // 15% to 50%
         emitProgress(
-          subPct >= 0.99
-            ? 'Pesos carregados. Compilando aceleração WebAssembly...'
-            : `Baixando modelo neural (${Math.round(subPct * 100)}%)...`,
-          pct
+          progress >= 0.99 ? 'Modelo carregado. Preparando inferência...' : 'Baixando os componentes do modelo neural...',
+          10 + Math.round(progress * 48)
         );
       } else if (lowerKey.includes('inference') || lowerKey.includes('compute')) {
-        const pct = Math.round(52 + subPct * 35); // 52% to 87%
-        emitProgress('Processando segmentação semântica e contornos...', pct);
+        emitProgress('Segmentando o objeto e calculando a transparência...', 60 + Math.round(progress * 36));
+      } else if (lowerKey.includes('post')) {
+        emitProgress('Finalizando o recorte e a máscara alfa...', 96);
       }
     },
   });
 
-  const runWithTimeout = async (model: AIModelType, timeoutMs = 55000): Promise<Blob> => {
-    let timeoutHandle: any;
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timeoutHandle = setTimeout(() => {
-        reject(new Error(`Tempo limite excedido (${timeoutMs / 1000}s) no modelo ${model}.`));
-      }, timeoutMs);
-    });
-
+  const runWithTimeout = async (model: AIModelType, timeoutMs: number): Promise<Blob> => {
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    const operation = removeBackground(imageSource, makeConfig(model));
     try {
-      const config = makeConfig(model);
-      const removalPromise = removeBackground(imageSource, config);
-      const res = await Promise.race([removalPromise, timeoutPromise]);
-      clearTimeout(timeoutHandle);
-      return res;
-    } catch (e) {
-      clearTimeout(timeoutHandle);
-      throw e;
+      return await Promise.race([
+        operation,
+        new Promise<never>((_, reject) => {
+          timeoutHandle = setTimeout(
+            () => reject(new Error('MODEL_TIMEOUT: O processamento neural excedeu o tempo limite.')),
+            timeoutMs
+          );
+        }),
+      ]);
+    } finally {
+      if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
     }
   };
 
-  try {
-    // 1. Try high-precision isnet_fp16 first
-    const blob = await runWithTimeout(preferredModel, 55000);
-    isDone = true;
-    clearInterval(ticker);
-    emitProgress('Recorte concluído com sucesso!', 100);
-    return blob;
-  } catch (primaryErr: any) {
-    console.warn(`Tentativa com ${preferredModel} falhou:`, primaryErr?.message || primaryErr);
+  emitProgress('Carregando o modelo neural de alta precisão...', 8);
 
-    // 2. If isnet_fp16 failed and it wasn't already quint8, try isnet_quint8 as fallback
+  try {
+    const result = await runWithTimeout(preferredModel, 120000);
+    onProgress?.({ stage: 'Recorte concluído com sucesso!', percent: 100 });
+    return result;
+  } catch (primaryError) {
+    const message = primaryError instanceof Error ? primaryError.message : String(primaryError);
+    console.warn(`Falha ao executar o modelo ${preferredModel}:`, message);
+
+    // removeBackground does not expose cancellation for an in-flight inference.
+    // Do not start a second model after a timeout: it could run concurrently and
+    // double the memory/CPU load on the user's browser.
+    if (message.startsWith('MODEL_TIMEOUT:')) {
+      throw new Error('A IA demorou mais de 120 segundos. Tente uma imagem menor ou execute novamente.');
+    }
+
     if (preferredModel !== 'isnet_quint8') {
+      emitProgress('O modelo principal falhou. Tentando uma variante mais leve...', Math.max(12, currentPercent));
       try {
-        emitProgress('Reconfigurando para modelo quantizado leve (isnet_quint8)...', 45);
-        const fallbackBlob = await runWithTimeout('isnet_quint8', 45000);
-        isDone = true;
-        clearInterval(ticker);
-        emitProgress('Recorte concluído com sucesso!', 100);
-        return fallbackBlob;
-      } catch (secondaryErr) {
-        console.warn('Fallback quint8 também falhou:', secondaryErr);
+        const fallback = await runWithTimeout('isnet_quint8', 120000);
+        onProgress?.({ stage: 'Recorte concluído com o modelo leve!', percent: 100 });
+        return fallback;
+      } catch (fallbackError) {
+        const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+        throw new Error(`Não foi possível executar a IA. Modelo principal: ${message}. Modelo leve: ${fallbackMessage}.`);
       }
     }
 
-    isDone = true;
-    clearInterval(ticker);
-    throw primaryErr;
+    throw primaryError;
   }
 }
