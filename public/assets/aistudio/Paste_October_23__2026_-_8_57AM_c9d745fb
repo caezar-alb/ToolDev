@@ -1,0 +1,1008 @@
+# PROJETO: SISTEMA PROFISSIONAL DE REMOÇÃO DE FUNDOS COM INTELIGÊNCIA ARTIFICIAL
+
+## 1. MISSÃO PRINCIPAL
+
+Você é uma equipe de engenharia especializada em visão computacional, inteligência artificial, processamento digital de imagens, desenvolvimento de software e experiência do usuário.
+
+Sua missão é projetar e desenvolver do zero um sistema profissional de remoção de fundos de imagens, capaz de competir em qualidade com ferramentas como remove.bg.
+
+O sistema deverá ser executado localmente no computador do usuário, sem depender de APIs pagas, serviços externos de inferência, créditos, assinaturas ou servidores de processamento remoto.
+
+O objetivo é alcançar a melhor qualidade possível de recorte utilizando modelos de IA, algoritmos de refinamento de bordas, estimativa de transparência e ferramentas de edição.
+
+Não desenvolva apenas um protótipo. Construa uma aplicação funcional, modular, testável e preparada para evolução contínua.
+
+### Requisitos inegociáveis
+
+- Processamento de imagens local.
+- Nenhum envio de imagens para servidores externos.
+- Nenhuma API paga ou serviço de inferência na nuvem.
+- Nenhum limite artificial de imagens processadas.
+- Nenhuma marca-d'água.
+- Exportação gratuita em resolução original.
+- Suporte a imagens de alta resolução.
+- Interface profissional, responsiva e intuitiva.
+- Modelos de IA com licenças compatíveis com a finalidade do projeto.
+- Funcionamento sem internet depois da instalação e do download inicial dos modelos.
+- Tratamento adequado de erros, memória, desempenho e arquivos grandes.
+- Nenhuma funcionalidade meramente ilustrativa: todos os controles devem funcionar.
+
+A qualidade visual do resultado é a prioridade número um.
+
+Não prometa perfeição matemática. Implemente mecanismos que permitam identificar, medir e corrigir os erros de segmentação.
+
+---
+
+# 2. ARQUITETURA GERAL
+
+Desenvolva o projeto utilizando uma arquitetura modular com separação entre interface, processamento de imagens, modelos de IA e gerenciamento de arquivos.
+
+## 2.1. Tecnologias sugeridas
+
+### Frontend
+- React.
+- TypeScript.
+- Vite.
+- CSS moderno.
+- Canvas API para visualização e ferramentas de edição.
+- Web Workers para tarefas de interface que possam bloquear a renderização.
+- Biblioteca de componentes acessíveis, se realmente necessária.
+
+### Backend local
+- Python.
+- FastAPI.
+- Pydantic para validação.
+- Pillow para operações de imagem.
+- OpenCV para processamento digital.
+- NumPy para operações matriciais.
+- PyTorch para inferência dos modelos, quando necessário.
+
+### Aceleração
+- CUDA quando houver GPU NVIDIA compatível.
+- ONNX Runtime com provedores de execução adequados ao hardware.
+- CPU como alternativa universal.
+- Outros backends somente quando oferecerem benefícios comprovados.
+
+Não presuma que o usuário possui uma GPU dedicada.
+
+A aplicação deve detectar o hardware disponível e escolher uma configuração adequada automaticamente.
+
+### Comunicação
+
+O frontend deverá se comunicar com um backend executado exclusivamente no computador do usuário.
+
+O backend será responsável por carregar os modelos, executar a inferência, refinar as máscaras e produzir os arquivos finais.
+
+A interface deverá continuar responsiva durante o processamento.
+
+Não crie uma dependência obrigatória de serviços externos.
+
+## 2.2. Organização do projeto
+
+Estruture o repositório de maneira semelhante à seguinte:
+
+background-remover/
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── hooks/
+│   │   ├── services/
+│   │   ├── workers/
+│   │   ├── editor/
+│   │   ├── state/
+│   │   └── styles/
+│   ├── public/
+│   └── package.json
+│
+├── backend/
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── models/
+│   │   ├── inference/
+│   │   ├── segmentation/
+│   │   ├── matting/
+│   │   ├── refinement/
+│   │   ├── compositing/
+│   │   ├── image_io/
+│   │   ├── processing/
+│   │   ├── jobs/
+│   │   └── utils/
+│   ├── tests/
+│   └── requirements.txt
+│
+├── models/
+│   ├── manifests/
+│   └── README.md
+│
+├── scripts/
+├── benchmarks/
+├── docs/
+├── tests/
+├── .gitignore
+├── README.md
+└── LICENSE
+
+Adapte a estrutura se houver uma justificativa técnica, mas preserve a separação de responsabilidades.
+
+Não coloque toda a lógica em um único arquivo.
+
+Não misture processamento de imagens com componentes visuais.
+
+Os pesos dos modelos devem ficar fora do controle de versão e ser baixados ou instalados separadamente.
+
+---
+
+# 3. MOTOR DE INTELIGÊNCIA ARTIFICIAL
+
+Este é o componente mais importante do projeto.
+
+Não implemente um removedor baseado exclusivamente em JavaScript, remoção de cores semelhantes, chroma key ou limiares de brilho.
+
+Essas técnicas podem ajudar em casos específicos, mas não substituem uma segmentação semântica de qualidade.
+
+O sistema deve reconhecer visualmente o objeto principal e estimar quais pixels pertencem a ele.
+
+## 3.1. Camada de abstração dos modelos
+
+Crie uma interface comum para todos os modelos de segmentação.
+
+Cada modelo deverá implementar operações equivalentes a:
+
+- Carregar o modelo.
+- Verificar a disponibilidade dos pesos.
+- Detectar o dispositivo de execução.
+- Pré-processar uma imagem.
+- Executar a inferência.
+- Produzir uma máscara.
+- Liberar recursos.
+- Informar erros e limitações.
+- Registrar métricas de desempenho.
+
+O restante do sistema não deverá depender diretamente de um único modelo.
+
+Isso permitirá substituir, comparar ou combinar modelos sem reescrever a aplicação.
+
+## 3.2. Avaliação e seleção dos modelos
+
+Investigue modelos disponíveis para execução local, incluindo:
+
+- BiRefNet e suas variantes apropriadas.
+- BEN2, verificando a versão e os requisitos de uso.
+- Outros modelos de segmentação de primeiro plano com pesos disponíveis.
+- Modelos específicos de image matting, quando forem adequados.
+
+Não escolha um modelo apenas porque ele é popular ou apresenta bons resultados em uma demonstração.
+
+Avalie os seguintes critérios:
+
+1. Qualidade da segmentação.
+2. Preservação de detalhes finos.
+3. Qualidade do canal alfa.
+4. Comportamento em imagens complexas.
+5. Tempo de inferência.
+6. Uso de memória RAM e VRAM.
+7. Desempenho em CPU.
+8. Resolução máxima prática.
+9. Facilidade de distribuição local.
+10. Licença dos pesos e do código.
+
+Crie um benchmark para comparar os modelos nas mesmas imagens.
+
+Escolha um modelo principal com base nos resultados medidos e mantenha uma arquitetura que permita adicionar outros modelos.
+
+Não presuma que executar vários modelos simultaneamente produzirá automaticamente resultados melhores.
+
+## 3.3. Licenciamento
+
+O projeto deverá permanecer gratuito para o usuário e não poderá depender de uma licença comercial paga para funcionar.
+
+Antes de integrar cada modelo, verifique separadamente as licenças do código, dos pesos, das dependências e dos dados de treinamento quando aplicável.
+
+Não trate código aberto, pesos disponíveis publicamente e uso comercial gratuito como conceitos equivalentes.
+
+Por exemplo, o BRIA RMBG 2.0 possui restrições de uso não comercial na licença pública apresentada pelo projeto. Portanto, não o utilize em uma distribuição comercial sem obter a autorização necessária.
+
+Documente a licença de cada modelo selecionado e ofereça uma alternativa compatível quando necessário.
+
+Referência oficial para análise:
+https://github.com/Bria-AI/RMBG-2.0
+
+---
+
+# 4. PIPELINE PROFISSIONAL DE PROCESSAMENTO
+
+Implemente um pipeline dividido em etapas independentes.
+
+A ordem poderá ser ajustada conforme os resultados dos testes, mas cada etapa deverá ter uma finalidade técnica definida.
+
+## ETAPA 1 — Leitura e validação
+
+Ao receber uma imagem:
+
+- Validar o formato.
+- Detectar dimensões.
+- Identificar o perfil de cores.
+- Corrigir a orientação EXIF.
+- Preservar a proporção.
+- Preservar o canal alfa original, quando existir.
+- Detectar arquivos corrompidos.
+- Identificar imagens excessivamente grandes.
+- Validar os limites de memória.
+
+Formatos prioritários:
+
+- PNG.
+- JPEG.
+- WebP.
+- TIFF, quando suportado de maneira segura.
+- BMP.
+
+Implemente limites configuráveis e mensagens claras para arquivos que não possam ser processados.
+
+Não carregue cópias desnecessárias de imagens grandes na memória.
+
+## ETAPA 2 — Preparação para inferência
+
+O modelo pode exigir uma resolução específica para a entrada.
+
+Implemente um pré-processamento que:
+
+- Redimensione a imagem conforme os requisitos do modelo.
+- Preserve a proporção.
+- Utilize padding quando necessário.
+- Registre os parâmetros utilizados.
+- Evite deformações geométricas.
+- Mantenha os dados necessários para reconstruir a máscara na resolução original.
+
+Não confunda a resolução de entrada do modelo com a resolução do arquivo final.
+
+O usuário deverá poder exportar a imagem original com sua resolução preservada, mesmo quando a inferência ocorrer em uma resolução menor.
+
+## ETAPA 3 — Segmentação principal
+
+Execute o modelo selecionado para estimar o primeiro plano.
+
+O resultado deverá ser uma máscara espacial compatível com as dimensões da imagem.
+
+Sempre que possível, preserve uma estimativa contínua de confiança ou probabilidade por pixel, em vez de converter imediatamente tudo para preto e branco.
+
+Essa informação será importante para o refinamento das bordas.
+
+## ETAPA 4 — Reconstrução da máscara
+
+Reconstrua a máscara para as dimensões originais.
+
+Utilize um método de interpolação adequado e evite introduzir halos ou bordas artificiais.
+
+Avalie o resultado antes de aplicar filtros adicionais.
+
+Não aplique automaticamente operações morfológicas agressivas.
+
+Erosão, dilatação e desfoque podem destruir cabelos, pelos, folhas e outras estruturas finas.
+
+## ETAPA 5 — Detecção de regiões críticas
+
+Implemente um sistema para identificar áreas que merecem atenção especial.
+
+Considere:
+
+- Cabelos.
+- Pelos.
+- Folhagens.
+- Fios e estruturas finas.
+- Bordas de objetos.
+- Objetos translúcidos.
+- Vidro.
+- Véus.
+- Tecidos finos.
+- Sombras próximas ao objeto.
+- Regiões de baixo contraste.
+- Partes do objeto que tenham cor semelhante à do fundo.
+
+Utilize indicadores de incerteza e análise da máscara para identificar regiões potencialmente problemáticas.
+
+Não afirme que um algoritmo detecta corretamente todas essas categorias sem testes.
+
+Quando não houver confiança suficiente, permita que o usuário refine a região manualmente.
+
+## ETAPA 6 — Refinamento de bordas
+
+Desenvolva um módulo de refinamento que possa ser ativado de acordo com a necessidade.
+
+Investigue técnicas de image matting, refinamento guiado por imagem, análise de bordas e modelos especializados.
+
+O objetivo é estimar com mais precisão a transparência dos pixels que se encontram nas fronteiras entre objeto e fundo.
+
+O sistema deverá distinguir três regiões:
+
+1. Primeiro plano definido.
+2. Fundo definido.
+3. Região de transição incerta.
+
+Pixels da região de transição não devem ser tratados automaticamente como totalmente opacos ou totalmente transparentes.
+
+Utilize informações da imagem original e da máscara inicial para melhorar a estimativa do canal alfa.
+
+Não aplique simplesmente um desfoque em toda a máscara para tentar suavizar o recorte.
+
+Um resultado suave não é necessariamente um resultado correto.
+
+---
+
+# 5. ELIMINAÇÃO DE HALOS E CONTAMINAÇÃO DO FUNDO
+
+Este requisito é especialmente importante.
+
+O sistema deverá ser desenvolvido para evitar o problema de halos brancos ao redor dos objetos, inclusive em imagens com fundo claro.
+
+Também deverá evitar remover partes legítimas do objeto.
+
+## 5.1. Preservação de detalhes
+
+Não remova pixels simplesmente porque são brancos, pretos ou semelhantes à cor do fundo.
+
+A decisão de manter um pixel deverá considerar a segmentação e o contexto espacial.
+
+Uma árvore com tronco branco, uma camisa branca ou um objeto preto contra um fundo escuro precisa continuar preservado.
+
+## 5.2. Canal alfa
+
+Utilize uma máscara de transparência com valores contínuos.
+
+O canal alfa deverá representar a opacidade estimada de cada pixel.
+
+Em termos conceituais:
+
+- Alfa próximo de zero: região transparente.
+- Alfa próximo de um: região opaca.
+- Alfa intermediário: região parcialmente transparente.
+
+Não confunda transparência com pixels brancos.
+
+Uma imagem RGBA pode conter pixels RGB brancos e completamente transparentes, sem que isso represente um fundo branco visível.
+
+## 5.3. Contaminação de cores
+
+Investigue técnicas de descontaminação de bordas e estimativa de cores do primeiro plano.
+
+Em imagens com fundo branco, alguns pixels da borda podem conter uma mistura da cor do objeto com a cor do fundo original.
+
+Ao tornar esses pixels transparentes, a mistura pode produzir um halo branco sobre fundos escuros.
+
+Desenvolva um módulo opcional para corrigir essa contaminação.
+
+Requisitos:
+
+- Não alterar indiscriminadamente as cores do objeto.
+- Não escurecer todas as bordas.
+- Não gerar contornos artificiais.
+- Preservar fios de cabelo.
+- Preservar bordas semitransparentes.
+- Permitir comparação antes e depois.
+- Permitir desfazer a operação.
+
+Não existe uma solução universal de descontaminação que funcione perfeitamente em todas as imagens.
+
+Portanto, a correção deverá ser conservadora e reversível.
+
+---
+
+# 6. SISTEMA DE EDIÇÃO MANUAL
+
+O usuário deverá conseguir corrigir erros da IA sem precisar utilizar outro programa.
+
+Implemente um editor integrado ao resultado da segmentação.
+
+## Ferramentas obrigatórias
+
+### Pincel para manter
+
+Permite marcar regiões que pertencem ao objeto.
+
+### Pincel para remover
+
+Permite marcar regiões que pertencem ao fundo.
+
+### Pincel para refinar bordas
+
+Permite trabalhar em áreas de transição sem apagar completamente os detalhes.
+
+### Borracha
+
+Remove correções manuais feitas anteriormente.
+
+### Controles do pincel
+
+- Tamanho.
+- Dureza.
+- Opacidade da intervenção, quando aplicável.
+- Zoom.
+- Deslocamento da imagem.
+
+### Outras funções
+
+- Desfazer.
+- Refazer.
+- Comparar original e resultado.
+- Alternar visualização da máscara.
+- Visualizar a transparência.
+- Mostrar fundo branco.
+- Mostrar fundo preto.
+- Mostrar fundo cinza.
+- Mostrar fundo quadriculado.
+- Aplicar correções em regiões específicas.
+- Restaurar a máscara original.
+
+As correções deverão modificar a máscara ou os parâmetros de refinamento, sem destruir a imagem original.
+
+Implemente histórico de alterações.
+
+Não exija que o usuário processe novamente a imagem inteira sempre que fizer um pequeno ajuste manual.
+
+---
+
+# 7. INTERFACE PROFISSIONAL
+
+Crie uma interface moderna, minimalista e funcional.
+
+O design deverá transmitir a qualidade de um editor profissional de imagens.
+
+Evite uma interface excessivamente colorida, cheia de cartões, gradientes ou elementos decorativos desnecessários.
+
+## Tela principal
+
+A tela deverá conter:
+
+- Área para arrastar e soltar imagens.
+- Botão para selecionar arquivos.
+- Botão para processar.
+- Indicador de carregamento do modelo.
+- Indicador de progresso do processamento.
+- Pré-visualização do resultado.
+- Comparação antes e depois.
+- Botão para editar o recorte.
+- Botão para baixar a imagem.
+- Opções de exportação.
+
+A experiência deverá ser simples para iniciantes, mas suficientemente completa para usuários avançados.
+
+## Área de comparação
+
+Implemente um visualizador com controle deslizante horizontal ou vertical.
+
+O usuário deverá conseguir comparar o original e o resultado com precisão.
+
+Inclua zoom e movimentação sincronizados entre as duas visualizações.
+
+## Painel de ajustes
+
+Organize os ajustes em grupos:
+
+1. Recorte.
+2. Refinamento.
+3. Bordas.
+4. Fundo.
+5. Exportação.
+
+Exiba apenas os controles relevantes para cada operação.
+
+Não coloque dezenas de parâmetros técnicos na tela inicial.
+
+## Experiência durante o processamento
+
+Mostre estados reais do sistema:
+
+- Preparando imagem.
+- Carregando modelo.
+- Executando segmentação.
+- Refinando bordas.
+- Preparando resultado.
+- Concluído.
+
+Não invente porcentagens de progresso.
+
+Se não for possível medir o progresso interno de uma operação, apresente um estado de processamento sem percentual falso.
+
+---
+
+# 8. EXPORTAÇÃO
+
+O sistema não deverá reduzir artificialmente a qualidade dos arquivos exportados.
+
+## PNG
+
+Formato principal.
+
+- Transparência real.
+- Canal alfa preservado.
+- Dimensões originais.
+- Sem marca-d'água.
+- Sem conversão involuntária para RGB sem transparência.
+
+## WebP
+
+Permitir exportação com transparência quando suportada pela configuração escolhida.
+
+## JPEG
+
+Como JPEG não oferece transparência, disponibilize a opção de preencher o fundo com uma cor ou imagem.
+
+## Resolução
+
+A exportação deverá preservar as dimensões originais sempre que o processamento tiver sido concluído com sucesso.
+
+Não amplie artificialmente uma imagem pequena e apresente isso como recuperação de detalhes perdidos.
+
+Implemente validação do arquivo final.
+
+Após a exportação, verifique:
+
+- Dimensões.
+- Formato.
+- Presença do canal alfa.
+- Integridade do arquivo.
+- Ausência de corrupção.
+- Correspondência entre o resultado exibido e o resultado exportado.
+
+Permita exportar sem login e sem cobrança.
+
+---
+
+# 9. PROCESSAMENTO EM LOTE
+
+Implemente suporte a múltiplas imagens.
+
+O usuário deverá poder selecionar várias imagens e iniciar o processamento em lote.
+
+Funcionalidades:
+
+- Fila de processamento.
+- Estado individual de cada imagem.
+- Progresso geral.
+- Cancelamento de trabalhos pendentes.
+- Repetição de operações que falharam.
+- Download individual.
+- Exportação em ZIP.
+- Relatório de erros.
+- Limpeza dos arquivos temporários.
+
+O processamento deverá respeitar os recursos disponíveis no computador.
+
+Não execute simultaneamente tantas inferências que a memória do sistema seja esgotada.
+
+Implemente uma fila com concorrência configurável.
+
+O sistema deverá recuperar-se de uma falha individual sem perder desnecessariamente os resultados já concluídos.
+
+---
+
+# 10. DESEMPENHO E USO DE RECURSOS
+
+O sistema deverá funcionar em diferentes configurações de hardware.
+
+Implemente perfis de execução.
+
+### Perfil econômico
+
+Prioriza menor consumo de memória e compatibilidade.
+
+Indicado para computadores com CPU e pouca memória disponível.
+
+### Perfil equilibrado
+
+Busca um equilíbrio entre velocidade e qualidade.
+
+### Perfil de alta qualidade
+
+Utiliza recursos adicionais quando o hardware permitir.
+
+Poderá habilitar modelos ou refinamentos mais caros computacionalmente.
+
+Não associe automaticamente alta qualidade a processamento múltiplo.
+
+A qualidade deverá ser determinada por testes objetivos.
+
+## Gerenciamento de memória
+
+- Evitar cópias redundantes.
+- Liberar tensores e buffers temporários.
+- Gerenciar a memória da GPU.
+- Processar imagens grandes de forma controlada.
+- Evitar vazamentos de memória.
+- Limitar a quantidade de imagens abertas simultaneamente.
+- Informar quando o hardware não suportar determinada operação.
+
+Se for necessário utilizar processamento por blocos, garanta que a segmentação mantenha consistência nas bordas dos blocos.
+
+Não divida uma imagem em pedaços independentes de maneira ingênua, pois isso pode prejudicar a compreensão do contexto e gerar costuras no resultado.
+
+---
+
+# 11. SEGURANÇA E PRIVACIDADE
+
+O processamento deverá ocorrer integralmente no computador do usuário.
+
+Implemente:
+
+- Backend vinculado ao endereço local apropriado.
+- Validação de arquivos.
+- Proteção contra caminhos de arquivos maliciosos.
+- Limites de tamanho.
+- Limpeza de arquivos temporários.
+- Tratamento seguro de nomes de arquivos.
+- Ausência de execução de conteúdo enviado como imagem.
+- Ausência de telemetria obrigatória.
+- Ausência de upload automático.
+- Nenhuma dependência de autenticação externa.
+
+O sistema deverá funcionar sem conexão com a internet após a instalação e a obtenção dos modelos.
+
+Não implemente comunicação remota oculta.
+
+Se houver uma funcionalidade opcional de atualização, ela deverá ser claramente identificada e nunca enviar imagens do usuário.
+
+Documente que as imagens e os resultados permanecem locais e explique eventuais exceções de forma transparente.
+
+---
+
+# 12. TESTES DE QUALIDADE
+
+Não considere o projeto concluído apenas porque ele consegue remover o fundo de uma imagem simples.
+
+Crie um conjunto de testes que represente situações reais.
+
+## Categorias obrigatórias
+
+### Pessoas
+
+- Retratos.
+- Cabelos lisos.
+- Cabelos cacheados.
+- Cabelos crespos.
+- Barbas.
+- Óculos.
+- Roupas claras.
+- Roupas escuras.
+- Pessoas em movimento.
+
+### Natureza
+
+- Árvores.
+- Folhas.
+- Galhos.
+- Grama.
+- Flores.
+- Animais com pelos.
+- Penas.
+
+### Produtos
+
+- Eletrônicos.
+- Garrafas.
+- Objetos com bordas complexas.
+- Produtos brancos em fundo branco.
+- Produtos pretos em fundo escuro.
+- Objetos brilhantes.
+
+### Materiais transparentes
+
+- Vidro.
+- Copos.
+- Plástico translúcido.
+- Véus.
+- Tecidos finos.
+
+### Situações adversas
+
+- Fundo com a mesma cor do objeto.
+- Fundo muito detalhado.
+- Baixo contraste.
+- Iluminação irregular.
+- Sombras próximas ao objeto.
+- Imagens com ruído.
+- Imagens de baixa resolução.
+- Imagens de alta resolução.
+
+Utilize imagens de teste com permissões adequadas.
+
+Quando possível, utilize conjuntos de avaliação com máscaras de referência ou mattes de referência confiáveis.
+
+Não use imagens aleatórias como se tivessem máscaras corretas conhecidas.
+
+---
+
+# 13. MÉTRICAS DE AVALIAÇÃO
+
+Crie um sistema de benchmark automatizado.
+
+Meça, quando houver referências adequadas:
+
+- Intersection over Union (IoU).
+- F1 ou Dice.
+- Erro absoluto médio do canal alfa.
+- SAD, quando apropriado para avaliação de matting.
+- Erros de contorno.
+- Qualidade de regiões finas.
+- Tempo de inferência.
+- Tempo total de processamento.
+- Pico de uso de memória.
+- Taxa de falhas.
+
+Não dependa exclusivamente de métricas globais.
+
+Uma máscara pode obter uma pontuação global alta e ainda apresentar cabelos destruídos ou um halo visualmente evidente.
+
+Avalie separadamente as regiões de borda e os casos difíceis.
+
+Implemente testes de comparação visual com:
+
+- Fundo branco.
+- Fundo preto.
+- Fundo cinza.
+- Fundo colorido.
+- Fundo quadriculado.
+
+A aprovação deverá considerar tanto métricas quanto inspeção visual.
+
+Não invente resultados de benchmark.
+
+---
+
+# 14. PROTOCOLO PARA CORREÇÃO DE ERROS
+
+Quando um problema for identificado, não tente resolvê-lo adicionando filtros aleatórios.
+
+Siga este procedimento:
+
+1. Reproduzir o problema com uma imagem de teste.
+2. Registrar a configuração utilizada.
+3. Identificar em qual etapa o erro surgiu.
+4. Verificar se o problema está na segmentação, no redimensionamento, na máscara, no matting ou na exportação.
+5. Implementar uma correção específica.
+6. Criar um teste de regressão.
+7. Comparar o resultado anterior com o novo.
+8. Verificar se a correção prejudicou outros tipos de imagem.
+
+Exemplo de problema: halo branco ao redor de uma árvore.
+
+Investigue:
+
+- Se a máscara contém pixels de fundo indevidamente classificados.
+- Se a interpolação produziu valores inadequados.
+- Se houve contaminação da cor do primeiro plano.
+- Se a descontaminação alterou incorretamente os pixels.
+- Se o arquivo exportado preserva o canal alfa.
+- Se o problema aparece apenas sobre determinados fundos.
+
+Exemplo de problema: partes brancas do tronco desapareceram.
+
+Investigue:
+
+- Se o modelo confundiu o objeto com o fundo.
+- Se algum filtro removeu pixels pela cor.
+- Se a máscara foi excessivamente erodida.
+- Se o limiar de transparência está muito agressivo.
+
+Não corrija esses problemas apenas aumentando ou diminuindo a opacidade global.
+
+---
+
+# 15. INSTALAÇÃO E DISTRIBUIÇÃO
+
+A aplicação deverá ser simples de instalar e executar.
+
+Crie:
+
+- Instruções para Windows.
+- Instruções para Linux, se viável.
+- Arquivo de dependências.
+- Script de inicialização.
+- Verificação de dependências.
+- Verificação do hardware.
+- Download e verificação dos pesos dos modelos.
+- Mensagens de erro compreensíveis.
+- Instruções de solução de problemas.
+
+Sempre que possível, ofereça uma versão empacotada para desktop.
+
+Considere Tauri ou outra solução apropriada para distribuir a interface junto do motor local.
+
+Não empacote dezenas de gigabytes de dependências desnecessárias.
+
+Documente os requisitos reais de armazenamento, memória e processamento.
+
+A instalação inicial poderá precisar de internet para baixar os modelos e as dependências. Depois disso, o processamento deverá funcionar offline.
+
+Não esconda essa limitação do usuário.
+
+---
+
+# 16. ARQUITETURA PARA EVOLUÇÃO FUTURA
+
+O sistema deverá ser preparado para receber melhorias sem precisar ser reescrito.
+
+Crie módulos independentes para:
+
+- Novos modelos de segmentação.
+- Modelos especializados em cabelos.
+- Modelos de image matting.
+- Aprimoramento de bordas.
+- Remoção de halos.
+- Correção manual.
+- Processamento em lote.
+- Novos formatos de imagem.
+- Novos mecanismos de aceleração.
+
+Implemente uma configuração central para controlar os parâmetros do pipeline.
+
+Não espalhe valores mágicos por todo o código.
+
+Registre a versão dos modelos utilizados em cada processamento, para permitir a reprodução de resultados.
+
+Não baixe modelos alternativos silenciosamente.
+
+O usuário deverá saber quais modelos estão instalados e quais são utilizados.
+
+---
+
+# 17. CRITÉRIOS DE ACEITAÇÃO
+
+O sistema somente poderá ser considerado funcional quando atender aos seguintes requisitos:
+
+[ ] A aplicação inicia corretamente.
+
+[ ] O modelo é carregado localmente.
+
+[ ] Uma imagem pode ser importada.
+
+[ ] O fundo é removido por inferência real de IA.
+
+[ ] O resultado preserva as dimensões originais.
+
+[ ] A transparência é representada corretamente.
+
+[ ] O PNG exportado mantém o canal alfa.
+
+[ ] A aplicação funciona sem uma API externa.
+
+[ ] A aplicação funciona offline após a instalação.
+
+[ ] Não existe limite artificial de downloads.
+
+[ ] Não existe marca-d'água.
+
+[ ] É possível comparar o original com o resultado.
+
+[ ] É possível corrigir a máscara manualmente.
+
+[ ] Existe uma ferramenta para manter regiões do objeto.
+
+[ ] Existe uma ferramenta para remover regiões do fundo.
+
+[ ] A interface continua responsiva durante o processamento.
+
+[ ] Erros são apresentados de maneira compreensível.
+
+[ ] A aplicação não elimina objetos simplesmente pela cor branca ou preta.
+
+[ ] Os resultados são testados sobre fundos claros e escuros.
+
+[ ] Existe um benchmark reproduzível.
+
+[ ] As licenças dos modelos e das dependências estão documentadas.
+
+[ ] Os principais módulos possuem testes automatizados.
+
+[ ] A instalação e a execução estão documentadas.
+
+Não marque um requisito como concluído sem verificar seu funcionamento.
+
+---
+
+# 18. PLANO DE EXECUÇÃO
+
+Desenvolva o projeto em fases.
+
+## Fase 1 — Fundação
+
+- Examinar o ambiente.
+- Definir a arquitetura.
+- Verificar as licenças.
+- Escolher um modelo inicial.
+- Criar o backend local.
+- Criar a interface inicial.
+- Processar uma imagem de ponta a ponta.
+
+## Fase 2 — Qualidade do recorte
+
+- Avaliar a máscara.
+- Corrigir erros de reconstrução.
+- Implementar refinamento de bordas.
+- Investigar halos.
+- Validar a preservação de detalhes.
+
+## Fase 3 — Editor
+
+- Criar a comparação antes e depois.
+- Implementar pincéis.
+- Adicionar desfazer e refazer.
+- Implementar diferentes fundos de visualização.
+
+## Fase 4 — Exportação e lote
+
+- Implementar os formatos.
+- Preservar a resolução.
+- Criar fila de processamento.
+- Adicionar exportação ZIP.
+- Validar arquivos gerados.
+
+## Fase 5 — Desempenho
+
+- Testar CPU e GPU.
+- Medir consumo de memória.
+- Otimizar o carregamento dos modelos.
+- Testar imagens grandes.
+- Corrigir gargalos.
+
+## Fase 6 — Validação
+
+- Executar os testes.
+- Comparar modelos.
+- Corrigir problemas identificados.
+- Documentar resultados.
+- Preparar a distribuição.
+
+Ao final de cada fase, apresente o que foi implementado, os testes executados, os problemas encontrados e o que ainda falta fazer.
+
+Não avance ignorando erros críticos das fases anteriores.
+
+---
+
+# 19. REGRAS DE ENGENHARIA
+
+1. Não invente funcionalidades que não foram implementadas.
+2. Não utilize imagens de demonstração como se fossem resultados reais.
+3. Não substitua inferência por uma máscara fictícia.
+4. Não utilize APIs pagas como solução principal ou alternativa obrigatória.
+5. Não reduza a resolução original na exportação sem autorização.
+6. Não utilize filtros destrutivos para esconder erros de segmentação.
+7. Não ignore as licenças dos modelos.
+8. Não reescreva módulos funcionais sem necessidade.
+9. Não elimine testes para fazer o projeto parecer aprovado.
+10. Não deixe botões sem funcionalidade.
+11. Não entregue somente exemplos de código.
+12. Não considere uma interface bonita como prova de qualidade técnica.
+13. Não considere um modelo instalado como prova de que o pipeline está correto.
+14. Não declare o sistema superior ao remove.bg sem avaliação comparativa confiável.
+
+Priorize soluções simples quando forem suficientes, mas não sacrifique a qualidade do resultado para reduzir a complexidade artificialmente.
+
+---
+
+# 20. PRIMEIRA TAREFA DA IA
+
+Antes de escrever todo o código, analise o ambiente e apresente:
+
+1. A arquitetura proposta.
+2. A lista de tecnologias.
+3. Os modelos candidatos.
+4. A licença de cada modelo candidato.
+5. O modelo recomendado para o primeiro protótipo.
+6. As limitações conhecidas.
+7. O plano de testes.
+8. A estrutura inicial dos arquivos.
+
+Em seguida, comece a implementação da Fase 1.
+
+Se estiver trabalhando em um repositório existente, examine os arquivos antes de modificar qualquer coisa.
+
+Preserve funcionalidades existentes que não precisem ser alteradas.
+
+Implemente código executável, instale as dependências necessárias, execute os testes disponíveis e corrija os erros encontrados.
+
+Não encerre o trabalho apenas com um planejamento ou uma resposta explicativa.
+
+O objetivo final é entregar um removedor de fundo profissional, local, gratuito para o usuário e tecnicamente preparado para competir com ferramentas comerciais.

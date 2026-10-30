@@ -3,6 +3,68 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function() {
+        try {
+          var realFetch = window.fetch ? window.fetch.bind(window) : null;
+          var customFetch = realFetch;
+
+          Object.defineProperty(window, 'fetch', {
+            get: function() {
+              return customFetch || realFetch;
+            },
+            set: function(fn) {
+              customFetch = fn;
+            },
+            configurable: true,
+            enumerable: true
+          });
+        } catch (e) {}
+
+        try {
+          var proto = window.Window ? window.Window.prototype : null;
+          if (proto && Object.prototype.hasOwnProperty.call(proto, 'fetch')) {
+            var protoDesc = Object.getOwnPropertyDescriptor(proto, 'fetch');
+            if (protoDesc && !protoDesc.set && protoDesc.configurable) {
+              Object.defineProperty(proto, 'fetch', {
+                get: function() { return customFetch || realFetch; },
+                set: function(fn) { customFetch = fn; },
+                configurable: true,
+                enumerable: true
+              });
+            }
+          }
+        } catch (e) {}
+
+        window.addEventListener('error', function(event) {
+          var source = (event.filename || '') + (event.error && event.error.stack ? event.error.stack : '');
+          var message = event.message || '';
+          if (
+            source.indexOf('chrome-extension://') !== -1 ||
+            source.indexOf('moz-extension://') !== -1 ||
+            message.indexOf('Cannot set property fetch') !== -1
+          ) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return true;
+          }
+        }, true);
+
+        window.addEventListener('unhandledrejection', function(event) {
+          var reason = event.reason;
+          var stack = (reason && reason.stack) || '';
+          var message = (reason && reason.message) || String(reason || '');
+          if (
+            stack.indexOf('chrome-extension://') !== -1 ||
+            stack.indexOf('moz-extension://') !== -1 ||
+            message.indexOf('Cannot set property fetch') !== -1
+          ) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        }, true);
+      })();
+    </script>
     <title>ToolDev — Ferramentas para Desenvolvedores</title>
     <meta name="description" content="Plataforma de ferramentas para desenvolvedores: organize, renomeie em lote, converta, comprima e exporte assets de projetos com processamento 100% local no navegador." />
     <meta property="og:title" content="ToolDev — Ferramentas para Desenvolvedores" />
@@ -14,7 +76,7 @@
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23059669' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='12 2 2 7 12 12 22 7 12 2'></polygon><polyline points='2 17 12 22 22 17'></polyline><polyline points='2 12 12 17 22 12'></polyline></svg>" />
   </head>
-  <body class="bg-slate-950 text-slate-100 antialiased font-sans selection:bg-emerald-500/20 selection:text-emerald-300">
+  <body class="bg-[#111111] text-neutral-100 antialiased font-sans selection:bg-[#00e676]/20 selection:text-[#00e676]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

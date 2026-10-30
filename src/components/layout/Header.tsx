@@ -1,121 +1,60 @@
-import React, { useState } from 'react';
-import { Layers, Menu, X, ArrowUpRight, Kanban } from 'lucide-react';
+import React from 'react';
 
 interface HeaderProps {
   currentTab: string;
   onSelectTab: (tab: string) => void;
-  onOpenRpmCalculator: () => void;
+  isGlowActive?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   currentTab,
   onSelectTab,
-  onOpenRpmCalculator,
+  isGlowActive = true,
 }) => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const navLinks = [
-    { id: 'organizer', label: 'Asset Organizer' },
-    { id: 'kanban', label: 'Kanban & To-Do' },
-    { id: 'converter', label: 'Conversor' },
-    { id: 'remover', label: 'Removedor de Fundo' },
-    { id: 'workspace', label: 'Dev Workspace' },
-    { id: 'utilities', label: 'Utilidades' },
-  ];
-
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-slate-800 bg-slate-950/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
-        {/* Zone 1: Brand Wordmark (Single text element) */}
-        <a
-          href="#home"
-          onClick={(e) => {
-            e.preventDefault();
-            onSelectTab('organizer');
-          }}
-          className="flex items-center gap-2.5 text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 hover:text-emerald-400 transition-colors"
-        >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
-            <Layers className="h-4 w-4" />
-          </div>
-          <span>ToolDev</span>
-        </a>
-
-        {/* Zone 2: Exactly 5 Clean single-line text navigation links */}
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
-          {navLinks.map((link) => {
-            const isActive = currentTab === link.id;
-            return (
-              <button
-                key={link.id}
-                onClick={() => onSelectTab(link.id)}
-                className={`transition-colors whitespace-nowrap shrink-0 hover:text-white ${
-                  isActive
-                    ? 'text-emerald-400 font-semibold'
-                    : 'text-slate-300'
-                }`}
-              >
-                {link.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Zone 3: 1 Primary Action */}
-        <div className="hidden sm:flex items-center gap-3 shrink-0">
+    <header className="relative w-full border-b border-[#222222] bg-[#111111]/95 backdrop-blur-md z-40 transition-colors duration-300">
+      <div className="w-full max-w-7xl mx-auto px-6 sm:px-10 h-20 sm:h-24 flex items-center justify-between relative">
+        {/* Left: ForgeDev Wordmark matching user screenshot */}
+        <div className="flex items-center gap-4">
           <button
-            onClick={onOpenRpmCalculator}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-slate-200 bg-slate-900 border border-slate-700/80 rounded-lg hover:bg-slate-800 hover:text-white transition-colors whitespace-nowrap shrink-0"
+            onClick={() => onSelectTab('dashboard')}
+            className="flex items-center text-3xl sm:text-4xl font-black tracking-tight hover:opacity-90 transition-opacity focus:outline-none text-white"
+            title="ForgeDev - Voltar ao Painel"
           >
-            <span>Simulador RPM</span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
+            <span>Forge</span>
+            <span className="text-[#00e676]">Dev</span>
           </button>
         </div>
 
-        {/* Mobile menu trigger */}
-        <div className="flex md:hidden">
+        {/* Center: Centered Hammer Asset straddling the header and hero divider line */}
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/3 pointer-events-auto">
           <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 text-slate-400 hover:text-white focus:outline-none"
-            aria-label="Toggle navigation menu"
+            onClick={() => onSelectTab('dashboard')}
+            className="group block focus:outline-none"
+            title="ForgeDev Home"
           >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            <img
+              src="/assets/aistudio/ForgeDev__1_-removebg-preview_24620fc2.png"
+              alt="ForgeDev Hammer"
+              className={`w-24 sm:w-28 md:w-32 h-auto object-contain transform group-hover:scale-105 group-hover:rotate-[-42deg] transition-all duration-300 ${
+                isGlowActive
+                  ? 'drop-shadow-[0_0_22px_rgba(0,230,118,0.45)]'
+                  : 'drop-shadow-[0_0_12px_rgba(0,0,0,0.8)]'
+              }`}
+            />
           </button>
+        </div>
+
+        {/* Right: Clean minimal status/placeholder without sun icon */}
+        <div className="flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#181818] border border-[#262626] text-[11px] font-mono text-neutral-400">
+            <span className="w-2 h-2 rounded-full bg-[#00e676] animate-pulse" />
+            <span className="font-semibold text-neutral-300">ForgeDev</span>
+            <span className="text-neutral-500">•</span>
+            <span>Online</span>
+          </div>
         </div>
       </div>
-
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="md:hidden border-b border-slate-800 bg-slate-950 px-4 py-4 space-y-2">
-          {navLinks.map((link) => (
-            <button
-              key={link.id}
-              onClick={() => {
-                onSelectTab(link.id);
-                setMobileMenuOpen(false);
-              }}
-              className={`block w-full text-left px-3 py-2 text-sm rounded-md transition-colors ${
-                currentTab === link.id
-                  ? 'bg-emerald-500/10 text-emerald-400 font-medium'
-                  : 'text-slate-300 hover:bg-slate-900 hover:text-white'
-              }`}
-            >
-              {link.label}
-            </button>
-          ))}
-          <div className="pt-2 border-t border-slate-800">
-            <button
-              onClick={() => {
-                onOpenRpmCalculator();
-                setMobileMenuOpen(false);
-              }}
-              className="w-full text-left px-3 py-2 text-xs font-medium text-emerald-400 hover:bg-slate-900 rounded-md"
-            >
-              Simulador de Receita & RPM
-            </button>
-          </div>
-        </div>
-      )}
     </header>
   );
 };

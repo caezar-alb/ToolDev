@@ -12,15 +12,41 @@ import { BackgroundRemover } from './components/tools/BackgroundRemover.tsx';
 import { DevWorkspace } from './components/workspace/DevWorkspace.tsx';
 import { DevTaskList } from './components/workspace/DevTaskList.tsx';
 import { DevUtilitiesHub } from './components/tools/DevUtilitiesHub.tsx';
+import { QrGenerator } from './components/tools/QrGenerator.tsx';
+import { ErrorExplainer } from './components/tools/ErrorExplainer.tsx';
+import { ForgeDashboard } from './components/dashboard/ForgeDashboard.tsx';
 import { SeoArticleSection } from './components/seo/SeoArticleSection.tsx';
 import { RpmCalculatorModal } from './components/monetization/RpmCalculatorModal.tsx';
 import { AdBlockGuard } from './components/adblock/AdBlockGuard.tsx';
-import { ShieldCheck, Kanban, Split } from 'lucide-react';
+import { ShieldCheck, Kanban, Split, Home } from 'lucide-react';
 
 export default function App() {
-  const [currentTab, setCurrentTab] = useState<string>('organizer');
+  const [currentTab, setCurrentTab] = useState<string>('dashboard');
   const [isRpmModalOpen, setIsRpmModalOpen] = useState<boolean>(false);
   const [sharedFileForOrganizer, setSharedFileForOrganizer] = useState<File | null>(null);
+  const [sharedFileForRemover, setSharedFileForRemover] = useState<File | null>(null);
+
+  // Atmospheric Neon Glow State (without color inversion)
+  const [isGlowActive, setIsGlowActive] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('forgedev_glow');
+      return saved !== 'false';
+    } catch {
+      return true;
+    }
+  });
+
+  const handleToggleGlow = () => {
+    setIsGlowActive((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('forgedev_glow', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const handleSelectTab = (tab: string) => {
     setCurrentTab(tab);
@@ -32,63 +58,95 @@ export default function App() {
     setCurrentTab('organizer');
   };
 
+  const handleSendFileToRemover = (file: File) => {
+    setSharedFileForRemover(file);
+    setCurrentTab('remover');
+  };
+
   return (
     <AdBlockGuard>
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-emerald-500/20 selection:text-emerald-300">
-        {/* Top Bar Navigation (Strict 3-zone Top Bar Contract) */}
+      <div className="min-h-screen relative flex flex-col bg-[#111111] text-neutral-100 selection:bg-[#00e676]/20 selection:text-[#00e676] transition-colors duration-300">
+        {/* Atmospheric Depth Gradients in #111111 and Charcoal Gray */}
+        <div className="absolute inset-0 pointer-events-none -z-10 overflow-hidden">
+          {/* Top-center radial illumination providing spatial 3D depth */}
+          <div
+            className={`absolute top-0 left-1/2 -translate-x-1/2 w-[1100px] h-[550px] blur-[60px] transition-all duration-500 ${
+              isGlowActive
+                ? 'bg-[radial-gradient(ellipse_at_top,rgba(0,230,118,0.08)_0%,rgba(26,26,26,0.6)_50%,transparent_80%)] opacity-100'
+                : 'bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.03)_0%,rgba(26,26,26,0.4)_50%,transparent_80%)] opacity-70'
+            }`}
+          />
+          {/* Top-right atmospheric aura matching ForgeDev artwork */}
+          <div
+            className={`absolute top-0 right-0 w-[600px] h-[600px] rounded-full blur-[110px] transition-all duration-500 ${
+              isGlowActive
+                ? 'bg-[radial-gradient(circle,rgba(0,230,118,0.06)_0%,transparent_75%)] opacity-100'
+                : 'opacity-0'
+            }`}
+          />
+          {/* Bottom subtle grounding vignette for dark depth */}
+          <div className="absolute bottom-0 inset-x-0 h-96 bg-gradient-to-t from-[#0a0a0a] via-[#111111]/60 to-transparent" />
+        </div>
+
+        {/* Top Header matching exact screenshot (ForgeDev + Centered Hammer) */}
         <Header
           currentTab={currentTab}
           onSelectTab={handleSelectTab}
-          onOpenRpmCalculator={() => setIsRpmModalOpen(true)}
+          isGlowActive={isGlowActive}
         />
 
-        {/* Sleek Minimal Ribbon */}
-        <div className="bg-slate-900/40 border-b border-slate-800/60 py-1.5 px-4">
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-slate-400 text-xs">
-            <div className="flex items-center gap-1.5 text-slate-300">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              <span>Processamento 100% local no seu navegador • Seguro e privado</span>
-            </div>
-            <div className="flex items-center gap-3 text-xs">
-              <button
-                onClick={() => handleSelectTab('kanban')}
-                className="hover:text-emerald-400 text-slate-300 transition-colors flex items-center gap-1"
-              >
-                <Kanban className="h-3.5 w-3.5 text-emerald-400" />
-                <span>Kanban</span>
-              </button>
-              <span className="text-slate-700">•</span>
-              <button
-                onClick={() => handleSelectTab('workspace')}
-                className="hover:text-emerald-400 text-slate-300 transition-colors flex items-center gap-1"
-              >
-                <Split className="h-3.5 w-3.5 text-slate-400" />
-                <span>Tela Dividida</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
         {/* Main Content Viewport */}
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-          {currentTab === 'organizer' && (
-            <AssetOrganizer externalFile={sharedFileForOrganizer} />
+        <main className="flex-1 w-full mx-auto relative z-10">
+          {currentTab === 'dashboard' && (
+            <ForgeDashboard onSelectTab={handleSelectTab} isGlowActive={isGlowActive} />
           )}
 
-          {currentTab === 'kanban' && <DevTaskList />}
+          {currentTab !== 'dashboard' && (
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+              {/* Single Back-to-Dashboard Navigation Link */}
+              <div className="mb-6 flex items-center justify-between border-b border-[#242424] pb-3">
+                <button
+                  onClick={() => handleSelectTab('dashboard')}
+                  className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider transition-colors group text-neutral-400 hover:text-[#00e676]"
+                >
+                  <span className="text-base group-hover:-translate-x-1 transition-transform">←</span>
+                  <span>Voltar para o Painel</span>
+                </button>
+                <div className="text-[11px] font-mono uppercase tracking-widest font-semibold flex items-center gap-1.5 text-[#00e676]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#00e676] animate-pulse" />
+                  ForgeDev / {currentTab}
+                </div>
+              </div>
 
-          {currentTab === 'converter' && <ImageConverter />}
+              {currentTab === 'remover' && (
+                <BackgroundRemover
+                  onSendToOrganizer={handleSendFileToOrganizer}
+                  initialFile={sharedFileForRemover}
+                />
+              )}
 
-          {currentTab === 'remover' && (
-            <BackgroundRemover onSendToOrganizer={handleSendFileToOrganizer} />
+              {currentTab === 'qr' && <QrGenerator />}
+
+              {currentTab === 'errors' && <ErrorExplainer />}
+
+              {currentTab === 'organizer' && (
+                <AssetOrganizer externalFile={sharedFileForOrganizer} />
+              )}
+
+              {currentTab === 'kanban' && <DevTaskList />}
+
+              {currentTab === 'converter' && <ImageConverter />}
+
+              {currentTab === 'workspace' && <DevWorkspace />}
+
+              {currentTab === 'utilities' && <DevUtilitiesHub />}
+            </div>
           )}
-
-          {currentTab === 'workspace' && <DevWorkspace />}
-
-          {currentTab === 'utilities' && <DevUtilitiesHub />}
 
           {/* Rich SEO Content, Guidelines & FAQ */}
-          <SeoArticleSection activeTool={currentTab} onSelectTab={handleSelectTab} />
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <SeoArticleSection activeTool={currentTab} onSelectTab={handleSelectTab} />
+          </div>
         </main>
 
         {/* Footer */}
