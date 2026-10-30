@@ -57,9 +57,10 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
   const [zoom, setZoom] = useState<number>(1);
   const [sentSuccess, setSentSuccess] = useState<boolean>(false);
   const [hasProcessed, setHasProcessed] = useState<boolean>(false);
+  const [processingError, setProcessingError] = useState<string | null>(null);
 
-  // Core Matting Parameters (Permanent default: 'hair' / Fio de Cabelo)
-  const [mode, setMode] = useState<RemovalMode>('hair');
+  // Neural segmentation is the default; color-based modes remain available for manual fine-tuning.
+  const [mode, setMode] = useState<RemovalMode>('ai');
   const [tolerance, setTolerance] = useState<number>(30);
   const [feather, setFeather] = useState<number>(3.0);
   const [despillStrength, setDespillStrength] = useState<number>(90);
@@ -174,11 +175,13 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
   // Process image using client-side background removal algorithms
   const processImage = useCallback(
     async (
-      overrideOptions?: Partial<BgRemovalOptions & { mode: RemovalMode }>
+      overrideOptions?: Partial<BgRemovalOptions & { mode: RemovalMode }>,
+      sourceFile?: File
     ) => {
       const srcCanvas = sourceCanvasRef.current;
       const tgtCanvas = targetCanvasRef.current;
-      if (!srcCanvas || !tgtCanvas || !file) return;
+      const activeFile = sourceFile ?? file;
+      if (!srcCanvas || !tgtCanvas || !activeFile) return;
 
       const currentMode = overrideOptions?.mode ?? mode;
       const currentTol = overrideOptions?.tolerance ?? tolerance;
@@ -191,13 +194,14 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       const currentClickPoint = overrideOptions?.clickPoint !== undefined ? overrideOptions.clickPoint : clickPoint;
 
       setIsProcessing(true);
+      setProcessingError(null);
       setHasProcessed(false);
 
       try {
         if (currentMode === 'ai') {
-          setProgressStatus({ stage: 'Iniciando IA local...', percent: 15 });
+          setProgressStatus({ stage: 'Iniciando IA local...', percent: 5 });
           const resultBlob = await removeBackgroundWithAI(
-            file,
+            activeFile,
             (status) => setProgressStatus(status),
             currentDespill / 100,
             currentChoke,
@@ -256,6 +260,11 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
         setAnalysisResult(analysis);
       } catch (err) {
         console.error('Falha no processamento:', err);
+        setProcessingError(
+          err instanceof Error
+            ? err.message
+            : 'Não foi possível remover o fundo. Tente novamente ou escolha outro modo.'
+        );
       } finally {
         setIsProcessing(false);
         setProgressStatus(null);
@@ -268,6 +277,8 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
   const handleFileSelected = (newFile: File) => {
     if (!newFile.type.startsWith('image/')) return;
     setFile(newFile);
+    setMode('ai');
+    setProcessingError(null);
     setZoom(1);
     setRetouchActive(false);
     setPickColorActive(false);
@@ -299,33 +310,18 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
           const detected = detectBackgroundColor(srcData, img.naturalWidth, img.naturalHeight);
           setTargetColor(detected);
 
-          // Trigger processing immediately in 'hair' (fio de cabelo) mode by default
+          // Run neural segmentation automatically for every new image.
+          // Pass the File explicitly because React state updates asynchronously.
           setTimeout(() => {
-            const options: BgRemovalOptions = {
-              mode: 'hair',
-              tolerance,
-              feather,
-              despillStrength,
-              edgeChoke,
-              cavityPenetration,
-              protectWhiteObjects,
-              targetColor: detected,
-            };
-            executeBackgroundRemoval(srcCanvas, tgtCanvas, options);
-            syncOverlayDimensions();
-            setHasProcessed(true);
-
-            // Execute AI Quality Inspector
-            const analysis = analyzeImageQuality(srcCanvas, tgtCanvas, {
-              tolerance,
-              feather,
-              despillStrength,
-            });
-            setAnalysisResult(analysis);
+            void processImage({ mode: 'ai' }, newFile);
           }, 50);
         }
       }
       URL.revokeObjectURL(url);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setProcessingError('Não foi possível abrir esta imagem. Tente outro arquivo.');
     };
     img.src = url;
   };
@@ -567,11 +563,11 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
             <span>Removedor de Fundo</span>
             <span className="text-[10px] font-mono uppercase bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
               <Sparkles className="h-3 w-3" />
-              Modo Fio de Cabelo (Padrão)
+              IA Neural Local (Padrão)
             </span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Preservação de fios de cabelo finos, folhas e contornos naturais com eliminação analítica de halos brancos.
+            Segmentação neural local para objetos, pessoas e produtos, com refinamento de cores nas bordas e preservação do alfa.
           </p>
         </div>
 
@@ -620,10 +616,10 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
             <Scissors className="h-7 w-7" />
           </div>
           <h3 className="text-base font-semibold text-white">
-            Selecione uma imagem para remover o fundo com o Modo Fio de Cabelo
+            Selecione uma imagem para remover o fundo com IA Neural Local
           </h3>
           <p className="text-xs text-slate-400 mt-1.5 max-w-md">
-            Ativo por padrão: algoritmo com matting contínuo, preservação de pelos e fios translúcidos e zero halo de luz.
+            Ativo por padrão: modelo neural executado no navegador, com refinamento local de bordas e sem apagar pixels por comparação global de cores.
           </p>
 
           <div className="mt-6">
@@ -744,6 +740,9 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
               >
                 <Cpu className="h-3.5 w-3.5" />
                 <span>IA Neural</span>
+                <span className="text-[10px] px-1 py-0.2 rounded bg-emerald-400/20 text-emerald-200 font-mono">
+                  Padrão
+                </span>
               </button>
             </div>
 
@@ -1265,6 +1264,13 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 />
                 <span className="font-mono text-slate-300 w-8">{brushSize}px</span>
               </div>
+            </div>
+          )}
+
+          {processingError && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+              <strong className="block mb-1">Não foi possível processar a imagem</strong>
+              {processingError}
             </div>
           )}
 

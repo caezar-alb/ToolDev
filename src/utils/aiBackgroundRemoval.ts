@@ -1,21 +1,49 @@
 import { removeBackground, type Config } from '@imgly/background-removal';
-import { decontaminateEdges, detectBackgroundColor } from './backgroundRemoval.ts';
+import { decontaminateLocalMatteEdges } from './matteRefinement.ts';
 
 export interface AIProgressStatus {
   stage: string;
   percent: number;
 }
 
+type ImageSource = File | Blob | HTMLImageElement | string;
+
+async function loadImage(source: ImageSource): Promise<HTMLImageElement> {
+  if (typeof HTMLImageElement !== 'undefined' && source instanceof HTMLImageElement) {
+    return source;
+  }
+
+  const objectUrl = typeof source === 'string' ? null : URL.createObjectURL(source);
+  const url = objectUrl ?? (source as string);
+  const image = new Image();
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error('Não foi possível carregar a imagem para refinar o recorte.'));
+      image.src = url;
+    });
+    return image;
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
 /**
- * Remove background using local Deep Learning / U-Net neural network (100% Client-Side)
- * Enhanced with post-inference edge color decontamination to eliminate halos.
+ * Runs the local neural segmentation model and refines only the RGB color of
+ * semi-transparent edge pixels. The model's alpha mask is preserved exactly.
+ *
+ * edgeChoke and targetBgColor remain in the signature for compatibility with
+ * existing callers; they are intentionally not applied to AI mattes because
+ * a global color-based erosion can remove real object pixels in multi-color
+ * scenes.
  */
 export async function removeBackgroundWithAI(
-  imageSource: File | Blob | HTMLImageElement | string,
+  imageSource: ImageSource,
   onProgress?: (status: AIProgressStatus) => void,
-  decontaminateStrength: number = 0.95,
-  edgeChoke: number = 1.5,
-  targetBgColor?: { r: number; g: number; b: number }
+  decontaminateStrength: number = 0.85,
+  _edgeChoke: number = 0,
+  _targetBgColor?: { r: number; g: number; b: number }
 ): Promise<Blob> {
   const config: Config = {
     model: 'isnet_fp16',
@@ -28,102 +56,84 @@ export async function removeBackgroundWithAI(
       let stage = 'Processando com Inteligência Artificial...';
 
       if (key.includes('fetch:model') || key.includes('download')) {
-        stage = `Carregando pesos do modelo de IA (${pct}%)...`;
+        stage = `Carregando modelo de IA local (${pct}%)...`;
       } else if (key.includes('compute:inference') || key.includes('inference')) {
-        stage = `Segmentando primeiro plano e contornos (${pct}%)...`;
+        stage = `Identificando o objeto e seus detalhes (${pct}%)...`;
       } else if (key.includes('post-process')) {
-        stage = `Refinando alfa e suavizando bordas (${pct}%)...`;
+        stage = `Refinando a máscara de transparência (${pct}%)...`;
       }
 
       onProgress?.({ stage, percent: Math.min(90, pct) });
     },
   };
 
+  onProgress?.({ stage: 'Iniciando segmentação neural local...', percent: 5 });
+  const rawBlob = await removeBackground(imageSource, config);
+
   try {
-    onProgress?.({ stage: 'Iniciando rede neural local...', percent: 5 });
-    const rawBlob = await removeBackground(imageSource, config);
+    onProgress?.({ stage: 'Preservando detalhes e corrigindo cores das bordas...', percent: 95 });
 
-    // Apply color decontamination and edge choke on the AI output to eliminate any remaining white halo
-    if (decontaminateStrength > 0 || edgeChoke > 0) {
-      onProgress?.({ stage: 'Descontaminando bordas e eliminando halo branco...', percent: 95 });
+    const [sourceImage, matteImage] = await Promise.all([
+      loadImage(imageSource),
+      loadImage(rawBlob),
+    ]);
 
-      let bgR = targetBgColor?.r;
-      let bgG = targetBgColor?.g;
-      let bgB = targetBgColor?.b;
+    const width = matteImage.naturalWidth || matteImage.width;
+    const height = matteImage.naturalHeight || matteImage.height;
+    if (!width || !height) throw new Error('O modelo retornou uma máscara vazia.');
 
-      // If background color wasn't provided, detect it from the original image corners
-      if (bgR === undefined || bgG === undefined || bgB === undefined) {
-        try {
-          const origImg = new Image();
-          const origUrl = typeof imageSource === 'string' ? imageSource : URL.createObjectURL(imageSource as Blob);
-          await new Promise((res, rej) => {
-            origImg.onload = res;
-            origImg.onerror = rej;
-            origImg.src = origUrl;
-          });
-          if (typeof imageSource !== 'string') {
-            URL.revokeObjectURL(origUrl);
-          }
+    const sourceCanvas = document.createElement('canvas');
+    const resultCanvas = document.createElement('canvas');
+    sourceCanvas.width = resultCanvas.width = width;
+    sourceCanvas.height = resultCanvas.height = height;
 
-          const sampleCanvas = document.createElement('canvas');
-          sampleCanvas.width = origImg.naturalWidth;
-          sampleCanvas.height = origImg.naturalHeight;
-          const sCtx = sampleCanvas.getContext('2d');
-          if (sCtx) {
-            sCtx.drawImage(origImg, 0, 0);
-            const sData = sCtx.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
-            const detected = detectBackgroundColor(sData, sampleCanvas.width, sampleCanvas.height);
-            bgR = detected.r;
-            bgG = detected.g;
-            bgB = detected.b;
-          }
-        } catch {
-          bgR = 255;
-          bgG = 255;
-          bgB = 255;
-        }
-      }
+    const sourceContext = sourceCanvas.getContext('2d', { willReadFrequently: true });
+    const resultContext = resultCanvas.getContext('2d', { willReadFrequently: true });
+    if (!sourceContext || !resultContext) {
+      throw new Error('Não foi possível inicializar o refinamento de bordas.');
+    }
 
-      const img = new Image();
-      const url = URL.createObjectURL(rawBlob);
-      await new Promise((res, rej) => {
-        img.onload = res;
-        img.onerror = rej;
-        img.src = url;
-      });
-      URL.revokeObjectURL(url);
+    sourceContext.imageSmoothingEnabled = true;
+    sourceContext.imageSmoothingQuality = 'high';
+    sourceContext.drawImage(sourceImage, 0, 0, width, height);
+    resultContext.drawImage(matteImage, 0, 0, width, height);
 
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(img, 0, 0);
-        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        decontaminateEdges(
-          imgData.data,
-          canvas.width,
-          canvas.height,
-          bgR ?? 255,
-          bgG ?? 255,
-          bgB ?? 255,
-          decontaminateStrength,
-          edgeChoke
-        );
-        ctx.putImageData(imgData, 0, 0);
+    const sourcePixels = sourceContext.getImageData(0, 0, width, height).data;
+    const resultImageData = resultContext.getImageData(0, 0, width, height);
 
-        const decontaminatedBlob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));
-        if (decontaminatedBlob) {
-          onProgress?.({ stage: 'Concluído com sucesso (Zero Halo Branco)!', percent: 100 });
-          return decontaminatedBlob;
-        }
+    // Restore original RGB values before local decontamination. Only the
+    // alpha channel comes from the neural network's segmentation result.
+    for (let i = 0; i < resultImageData.data.length; i += 4) {
+      if (resultImageData.data[i + 3] > 0) {
+        resultImageData.data[i] = sourcePixels[i];
+        resultImageData.data[i + 1] = sourcePixels[i + 1];
+        resultImageData.data[i + 2] = sourcePixels[i + 2];
       }
     }
 
-    onProgress?.({ stage: 'Concluído com sucesso!', percent: 100 });
-    return rawBlob;
+    decontaminateLocalMatteEdges(
+      sourcePixels,
+      resultImageData.data,
+      width,
+      height,
+      decontaminateStrength
+    );
+
+    resultContext.putImageData(resultImageData, 0, 0);
+    const refinedBlob = await new Promise<Blob | null>((resolve) => {
+      resultCanvas.toBlob(resolve, 'image/png');
+    });
+
+    if (refinedBlob) {
+      onProgress?.({ stage: 'Recorte concluído com bordas refinadas!', percent: 100 });
+      return refinedBlob;
+    }
   } catch (error) {
-    console.error('Falha no modelo neural local imgly:', error);
-    throw error;
+    // A valid neural mask is still preferable to failing the whole operation
+    // if browser canvas refinement is unavailable.
+    console.warn('Refinamento local das bordas indisponível; usando máscara neural original.', error);
   }
+
+  onProgress?.({ stage: 'Recorte concluído pela IA local.', percent: 100 });
+  return rawBlob;
 }

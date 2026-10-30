@@ -692,7 +692,10 @@ export function executeHairMatting(
     }
   }
 
-  // Smooth transitions slightly if requested
+  // Write the newly calculated matte before applying feathering. The old
+  // order feathered the previous/empty canvas and copied it over this result.
+  tgtCtx.putImageData(tgtImgData, 0, 0);
+
   if (options.feather > 0) {
     applyAlphaFeather(tgtCtx, width, height, Math.min(2, options.feather));
     const feathered = tgtCtx.getImageData(0, 0, width, height);
