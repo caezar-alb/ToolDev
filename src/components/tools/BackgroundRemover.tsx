@@ -1096,7 +1096,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                     }}
                     className="w-full accent-emerald-500"
                   />
-                  <p className="text-[10px] text-slate-500">Penetração em micro-espaços de galhos e copas.</p>
+                  <p className="text-[10px] text-slate-500">Controla a remoção de pequenos vãos entre folhas e galhos, preservando detalhes do tronco.</p>
                 </div>
               </div>
             )}
