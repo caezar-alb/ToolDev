@@ -31,6 +31,45 @@ function readString(value: unknown, maximum = 4000): string {
   return typeof value === "string" ? value.trim().slice(0, maximum) : "";
 }
 
+function decodeHtmlEntities(value: string): string {
+  const namedEntities: Record<string, string> = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    nbsp: " ",
+  };
+
+  return value.replace(/&(#(?:x[0-9a-f]+|\\d+)|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code: string) => {
+    if (code[0] !== "#") return namedEntities[code.toLowerCase()] ?? entity;
+
+    const numeric = code[1]?.toLowerCase() === "x"
+      ? Number.parseInt(code.slice(2), 16)
+      : Number.parseInt(code.slice(1), 10);
+
+    if (!Number.isInteger(numeric) || numeric < 0 || numeric > 0x10ffff || (numeric >= 0xd800 && numeric <= 0xdfff)) {
+      return entity;
+    }
+
+    return String.fromCodePoint(numeric);
+  });
+}
+
+function readDisplayString(value: unknown, maximum = 4000): string {
+  return decodeHtmlEntities(readString(value, maximum));
+}
+
+function normalizeTextList(value: unknown, maximumItems = 5, maximumLength = 600): string[] {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    .slice(0, maximumItems)
+    .map((item) => readDisplayString(item, maximumLength).replace(/^\\s*(?:[•●▪◦]\\s*)+/, "").trim())
+    .filter(Boolean);
+}
+
 function findAmbiguousMillisecondValues(text: string): string[] {
   const matches = text.match(/\b\d{1,3}(?:[.,]\d{3})+\s*ms\b/gi) || [];
   return [...new Set(matches.map((value) => value.replace(/\s+/g, "")))];
@@ -55,23 +94,21 @@ function normalizeAnalysis(value: unknown, ambiguousTimeouts: string[] = []): Js
     category: readString(value.category, 120) || "Diagnóstico de desenvolvimento",
     runtime: readString(value.runtime, 120) || "Não identificado",
     errorName: readString(value.errorName, 240) || "Erro informado",
-    summary: readString(value.summary, 1200),
-    cause: readString(value.cause, 1800),
-    whyItHappens: readString(value.whyItHappens, 1800),
+    summary: readDisplayString(value.summary, 1200),
+    cause: readDisplayString(value.cause, 1800),
+    whyItHappens: readDisplayString(value.whyItHappens, 1800),
     solutionSteps,
     codeBefore: readString(value.codeBefore, 5000),
     codeAfter: readString(value.codeAfter, 5000),
-    preventionTip: readString(value.preventionTip, 1000),
-    evidence: Array.isArray(value.evidence) ? value.evidence.filter((item): item is string => typeof item === "string").slice(0, 5) : [],
-    reportedContext: Array.isArray(value.reportedContext) ? value.reportedContext.filter((item): item is string => typeof item === "string").slice(0, 5) : [],
-    hypotheses: Array.isArray(value.hypotheses) ? value.hypotheses.filter((item): item is string => typeof item === "string").slice(0, 5) : [],
-    missingEvidence: Array.isArray(value.missingEvidence) ? value.missingEvidence.filter((item): item is string => typeof item === "string").slice(0, 5) : [],
+    preventionTip: readDisplayString(value.preventionTip, 1000),
+    evidence: normalizeTextList(value.evidence, 5, 1000),
+    reportedContext: normalizeTextList(value.reportedContext, 5, 1000),
+    hypotheses: normalizeTextList(value.hypotheses, 5, 1000),
+    missingEvidence: normalizeTextList(value.missingEvidence, 5, 1000),
     confidence: value.confidence === "high" || value.confidence === "medium" ? value.confidence : "low",
     needsClarification: value.needsClarification === true,
-    clarifyingQuestions: Array.isArray(value.clarifyingQuestions)
-      ? value.clarifyingQuestions.filter((item): item is string => typeof item === "string").slice(0, 4)
-      : [],
-    codeNote: readString(value.codeNote, 500),
+    clarifyingQuestions: normalizeTextList(value.clarifyingQuestions, 4, 500),
+    codeNote: readDisplayString(value.codeNote, 500),
     severity,
   };
 
