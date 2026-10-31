@@ -743,7 +743,7 @@ export const ErrorExplainer: React.FC = () => {
                     {analysis.runtime}
                   </span>
                   <span className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-400 border border-rose-500/30">
-                    Severidade: {analysis.severity === 'high' ? 'Alta / Crítico' : 'Média'}
+                    Severidade: {analysis.severity === 'high' ? 'Alta' : analysis.severity === 'low' ? 'Baixa' : 'Média'}
                   </span>
                 </div>
 
@@ -763,7 +763,7 @@ export const ErrorExplainer: React.FC = () => {
                   <div>
                     <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">
                       <AlertTriangle className="w-4 h-4" />
-                      <span>Causa Raiz Identificada</span>
+                      <span>Causa mais provável</span>
                     </div>
                     <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
                       {analysis.cause}
