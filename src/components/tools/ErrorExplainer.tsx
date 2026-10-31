@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { validateErrorInput } from '../../utils/errorInputValidation';
 import {
   Bug,
   Sparkles,
@@ -11,13 +12,8 @@ import {
   FileCode,
   Terminal,
   HelpCircle,
-  Lightbulb,
-  Bot,
-  Send,
   MessageSquare,
   Cpu,
-  Layers,
-  ArrowRight,
 } from 'lucide-react';
 
 interface ErrorExplanation {
@@ -42,13 +38,6 @@ interface ErrorExplanation {
   severity: 'high' | 'medium' | 'low';
 }
 
-interface ChatMessage {
-  id: string;
-  sender: 'user' | 'ai';
-  text: string;
-  timestamp: string;
-  codeSnippet?: string;
-}
 
 const PRESET_ERRORS = [
   {
@@ -93,75 +82,7 @@ const PRESET_ERRORS = [
   },
 ];
 
-// Comprehensive Offline AI Knowledge Engine (Zero external API, runs 100% in browser)
-function generateOfflineAiResponse(prompt: string, contextError?: string): { text: string; codeSnippet?: string } {
-  const query = (prompt + ' ' + (contextError || '')).toLowerCase();
-
-  // 1. net::ERR_BLOCKED_BY_CLIENT / AdBlock
-  if (query.includes('err_blocked_by_client') || query.includes('adblock') || query.includes('bloqueador')) {
-    return {
-      text: `O erro **net::ERR_BLOCKED_BY_CLIENT** ocorre exclusivamente no navegador do usuário quando uma extensão de proteção ou bloqueador de anúncios (como **uBlock Origin, AdGuard, Brave Shields, Pi-hole ou AdBlock Plus**) intercepta e cancela a requisição de rede antes mesmo dela sair do computador.\n\n### Causas Principais:\n1. A URL requisitada bate com uma lista negra de filtros (ex: EasyList, Peter Lowe's List).\n2. Scripts com palavras como \`ads\`, \`track\`, \`analytics\`, \`telemetry\` ou \`banner\` são barrados por padrão.\n\n### Como Resolver:\n- **No Cliente/Usuário:** Pause a extensão no site ou adicione o domínio à Whitelist.\n- **No Desenvolvimento do seu App:** Se você precisa disparar requisições para métricas ou APIs internas, evite usar palavras-chave de ads nas URLs (prefira \`/api/events\` ou rotas proxy pelo seu backend).`,
-      codeSnippet: `// ❌ URL bloqueada por filtros de adblockers:\nfetch('https://meusite.com/track/ad-metrics.js');\n\n// ✅ Corrigido: Endpoint interno via proxy sem palavras-gatilho:\nfetch('/api/v1/telemetry/event', {\n  method: 'POST',\n  body: JSON.stringify({ type: 'pageview' })\n});`,
-    };
-  }
-
-  // 2. Too many re-renders
-  if (query.includes('too many re-renders') || query.includes('infinite loop') || query.includes('react limits the number')) {
-    return {
-      text: `O erro **Too many re-renders** ocorre no React quando uma função de atualização de estado (\`setEstado(...)\`) é invocada **diretamente durante a renderização** do componente, sem estar envolvida em uma função de callback (\`onClick={() => ...}\`) ou dentro de um \`useEffect\` com dependências corretas.\n\n### Por que quebra?\nO React renderiza o componente -> o código chama \`setEstado()\` -> o estado muda -> o React agenda nova renderização imediatamente -> entra em loop infinito e o React aborta para evitar congelar o navegador.`,
-      codeSnippet: `// ❌ Incorreto: A função é executada imediatamente na montagem!\n<button onClick={setContador(contador + 1)}>Clique</button>\n\n// ✅ Corrigido: Passar uma função anônima que só roda no clique:\n<button onClick={() => setContador(c => c + 1)}>Clique</button>`,
-    };
-  }
-
-  // 3. Cannot read properties of undefined / null
-  if (query.includes('cannot read properties') || query.includes('reading \'map\'') || query.includes('reading \'filter\'') || query.includes('is not defined')) {
-    return {
-      text: `O erro **TypeError: Cannot read properties of undefined/null** é o erro mais comum em JavaScript/TypeScript. Significa que você tentou acessar uma propriedade (\`.algo\`) ou chamar um método (\`.map()\`) em uma variável cujo valor atual é \`undefined\` ou \`null\`.\n\n### Causa Clássica no React:\nDados vindos de chamadas assíncronas (\`fetch\` / \`axios\`). O componente renderiza imediatamente com o estado inicial antes da API responder. Se o estado inicial for vazio (\`undefined\`), \`dados.map(...)\` dispara erro fatal.\n\n### Boas Práticas:\n1. Use **Optional Chaining** (\`?\`): \`dados?.map(...)\`.\n2. Inicialize o estado com um array vazio: \`useState([])\`.\n3. Adicione checagem de carregamento (\`if (!dados) return <Carregando />\`).`,
-      codeSnippet: `// ✅ Padrão Seguro com TypeScript e React:\nconst [usuarios, setUsuarios] = useState<User[]>([]);\n\nif (loading) return <div>Carregando...</div>;\n\nreturn (\n  <ul>\n    {usuarios?.map(u => (\n      <li key={u.id}>{u?.nome ?? 'Sem nome'}</li>\n    ))}\n  </ul>\n);`,
-    };
-  }
-
-  // 4. CORS
-  if (query.includes('cors') || query.includes('access-control-allow-origin')) {
-    return {
-      text: `O erro **CORS (Cross-Origin Resource Sharing)** é uma restrição de segurança executada estritamente pelo **navegador**. Ela impede que um frontend em \`http://localhost:3000\` leia a resposta de um backend em \`http://api.com:8080\` a menos que o backend envie explicitamente o cabeçalho \`Access-Control-Allow-Origin\`.\n\n### Como Resolver:\n1. **No seu Backend Express/Node:** Habilite o pacote \`cors\`.\n2. **No Vite (Desenvolvimento):** Configure um proxy em \`vite.config.ts\` redirecionando chamadas \`/api\` para o backend. Assim, a origem fica unificada e o navegador não aplica CORS.`,
-      codeSnippet: `// No vite.config.ts (Resolve CORS sem mexer no backend durante dev):\nexport default defineConfig({\n  server: {\n    proxy: {\n      '/api': {\n        target: 'http://localhost:8080',\n        changeOrigin: true,\n        secure: false,\n      }\n    }\n  }\n});`,
-    };
-  }
-
-  // 5. EADDRINUSE (Port occupied)
-  if (query.includes('eaddrinuse') || query.includes('address already in use')) {
-    return {
-      text: `O erro **EADDRINUSE** indica que a porta de rede que seu servidor (Vite, Express, Nest, etc.) tentou escutar já está ocupada por outro processo em execução no seu sistema operacional.\n\n### Soluções Rápidas pelo Terminal:\n- **No Linux / macOS:**\n  \`lsof -i :3000\` (mostra o processo) -> \`kill -9 <PID>\`\n  ou \`npx kill-port 3000\`\n- **No Windows (PowerShell):**\n  \`npx kill-port 3000\` ou \`Stop-Process -Id (Get-NetTCPConnection -LocalPort 3000).OwningProcess -Force\`\n- **Ou troque a porta:** Inicie com \`PORT=3001 npm run dev\`.`,
-      codeSnippet: `# Matar o processo ocupando a porta com 1 comando:\n$ npx kill-port 3000\n\n# Em seguida, reinicie:\n$ npm run dev`,
-    };
-  }
-
-  // 6. React Hydration Mismatch
-  if (query.includes('hydration') || query.includes('initial ui does not match')) {
-    return {
-      text: `O erro de **Hydration Failed** ocorre em frameworks com Server-Side Rendering (Next.js, Remix, Astro) quando a estrutura HTML gerada no servidor difere da primeira árvore renderizada no cliente pelo React.\n\n### Causas Comuns:\n- Uso de \`localStorage\`, \`window.innerWidth\` ou \`navigator\` no corpo do componente.\n- Tags HTML inválidas (ex: \`<div>\` dentro de \`<p>\` ou \`<tr>\` fora de \`<tbody>\`).\n- Datas formatadas com fuso horário local (\`new Date().toLocaleTimeString()\`).\n\n### Solução:\nMova leituras exclusivas do cliente para dentro de um \`useEffect\`.`,
-      codeSnippet: `// ✅ Padrão de Hidratação Segura:\nconst [isClient, setIsClient] = useState(false);\n\nuseEffect(() => {\n  setIsClient(true);\n}, []);\n\nif (!isClient) return null;\nreturn <div>{localStorage.getItem('tema')}</div>;`,
-    };
-  }
-
-  // 7. Git Conflicts
-  if (query.includes('git') || query.includes('overwritten by merge') || query.includes('conflict')) {
-    return {
-      text: `O Git impede a mesclagem (\`merge\` ou \`pull\`) para proteger alterações locais não salvas que seriam sobrescritas pelos commits remotos.\n\n### Fluxo Recomendado de Resolução:\n1. Guarde suas edições locais temporariamente: \`git stash\`\n2. Puxe as atualizações remotas: \`git pull origin main\`\n3. Reaplique suas modificações: \`git stash pop\`\n4. Se houver marcadores de conflito (\`<<<<<<< HEAD\`), revise e salve no VS Code, depois faça \`git add .\` e \`git commit\`.`,
-      codeSnippet: `# Sequência Segura no Terminal Git:\n$ git stash\n$ git pull origin main\n$ git stash pop\n$ git status`,
-    };
-  }
-
-  // 8. General AI Fallback / Custom queries
-  return {
-    text: `Análise da IA Local ForgeDev:\n\nIdentifiquei a consulta sobre **${prompt.slice(0, 60)}**.\n\n### Diagnóstico Sugerido:\n1. **Inspeção de Sintaxe e Tipos:** Verifique se as variáveis invocadas estão devidamente declaradas e possuem valores válidos no momento da execução.\n2. **Isolamento do Escopo:** Utilize blocos \`try/catch\` para encapsular operações arriscadas (chamadas assíncronas, parsers JSON, manipulação de arquivos) e evitar que o runtime aborte a execução.\n3. **Logs Estratégicos:** Adicione um \`console.log('Valor recebido:', variavel)\` antes da linha indicada pelo stack trace para validar o formato dos dados em tempo real.\n4. **Verificação de Pacotes:** Execute \`npm list\` ou \`npx tsc --noEmit\` no terminal para checar a compatibilidade estática do projeto.`,
-    codeSnippet: `// ✅ Padrão Defensivo Recomendado:\ntry {\n  const resultado = executarOperacao();\n  console.log('Sucesso:', resultado);\n} catch (erro: any) {\n  console.error('Falha capturada:', erro?.message || erro);\n}`,
-  };
-}
-
 export const ErrorExplainer: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'explainer' | 'chat'>('explainer');
   const [errorInput, setErrorInput] = useState('');
   const [contextInput, setContextInput] = useState('');
   const [copiedType, setCopiedType] = useState<string | null>(null);
@@ -170,25 +91,6 @@ export const ErrorExplainer: React.FC = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const analysisControllerRef = useRef<AbortController | null>(null);
-
-  // Chat with Offline AI State
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-    {
-      id: 'init',
-      sender: 'ai',
-      text: 'Olá! Sou a IA de diagnóstico do ToolDev. Posso explicar erros e ajudar com React, Vite, Node.js, TypeScript, APIs e outras ferramentas de desenvolvimento.',
-      timestamp: 'Agora',
-    },
-  ]);
-  const [chatInput, setChatInput] = useState('');
-  const [chatIsTyping, setChatIsTyping] = useState(false);
-  const chatBottomRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (activeTab === 'chat') {
-      chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [chatMessages, activeTab]);
 
   // A análise só é iniciada quando o usuário solicita explicitamente.
   const invalidateAnalysis = () => {
@@ -203,11 +105,11 @@ export const ErrorExplainer: React.FC = () => {
   const handleAnalyze = async () => {
     const currentError = errorInput.trim();
     const currentContext = contextInput.trim();
+    const validation = validateErrorInput(currentError);
 
-    if (currentError.length < 8 || isAnalyzing) {
-      if (currentError.length < 8) {
-        setAnalysisError('Cole uma mensagem de erro com pelo menos 8 caracteres.');
-      }
+    if (isAnalyzing) return;
+    if (!validation.valid) {
+      setAnalysisError(validation.message || 'Cole uma mensagem de erro técnico válida.');
       return;
     }
 
@@ -285,7 +187,7 @@ export const ErrorExplainer: React.FC = () => {
 
   // Structured Error Analysis Engine (100% Local / Zero API)
   const localAnalysis: ErrorExplanation | null = useMemo(() => {
-    if (!errorInput.trim()) return null;
+    if (!validateErrorInput(errorInput).valid) return null;
 
     const raw = errorInput.toLowerCase();
 
@@ -499,57 +401,6 @@ export const ErrorExplainer: React.FC = () => {
 
   const analysis = aiAnalysis ?? (isAnalyzing ? null : localAnalysis);
 
-  // Envia perguntas do chat para a mesma API segura do Cloudflare Pages.
-  const handleSendChat = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!chatInput.trim() || chatIsTyping) return;
-
-    const userText = chatInput.trim();
-    const userMsg: ChatMessage = {
-      id: String(Date.now()),
-      sender: 'user',
-      text: userText,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-
-    setChatMessages((prev) => [...prev, userMsg]);
-    setChatInput('');
-    setChatIsTyping(true);
-
-    let answer = '';
-    try {
-      const response = await fetch('/api/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'chat',
-          message: userText,
-          context: errorInput,
-        }),
-      });
-      const data = (await response.json()) as { reply?: string; error?: string };
-
-      if (!response.ok || !data.reply) {
-        throw new Error(data.error || 'Não foi possível consultar a IA agora.');
-      }
-      answer = data.reply;
-    } catch (error) {
-      answer = error instanceof Error
-        ? error.message
-        : 'Não foi possível conectar à IA Groq. Tente novamente.';
-    } finally {
-      setChatIsTyping(false);
-    }
-
-    const aiMsg: ChatMessage = {
-      id: String(Date.now() + 1),
-      sender: 'ai',
-      text: answer,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-    setChatMessages((prev) => [...prev, aiMsg]);
-  };
-
   return (
     <div className="w-full max-w-5xl mx-auto space-y-6 animate-fade-in text-neutral-100">
       {/* Header with Title and Mode Switcher */}
@@ -569,42 +420,16 @@ export const ErrorExplainer: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-                Cole um erro, adicione contexto se desejar e peça à IA para explicar a causa e sugerir uma correção.
+                Cole uma mensagem de erro técnico. Textos comuns e perguntas não são enviados à IA.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Tab Switcher */}
-        <div className="flex items-center gap-1.5 p-1 bg-[#161616] border border-[#2a2a2a] rounded-xl self-start sm:self-auto">
-          <button
-            onClick={() => setActiveTab('explainer')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'explainer'
-                ? 'bg-[#00e676] text-black shadow-md shadow-[#00e676]/20'
-                : 'text-neutral-400 hover:text-white'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Diagnóstico do Erro</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('chat')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'chat'
-                ? 'bg-[#00e676] text-black shadow-md shadow-[#00e676]/20'
-                : 'text-neutral-400 hover:text-white'
-            }`}
-          >
-            <Bot className="w-3.5 h-3.5" />
-            <span>Chat com IA</span>
-          </button>
-        </div>
       </div>
 
       {/* TAB 1: STRUCTURED ERROR EXPLAINER */}
-      {activeTab === 'explainer' && (
-        <div className="space-y-6">
+      <div className="space-y-6">
           {/* Preset Error Pills */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-bold text-neutral-400 uppercase tracking-wider">
@@ -671,6 +496,12 @@ export const ErrorExplainer: React.FC = () => {
               rows={5}
               className="w-full bg-[#111111] border border-[#2e2e2e] focus:border-[#00e676] rounded-xl p-4 text-white font-mono text-xs sm:text-sm placeholder-neutral-600 focus:outline-none focus:ring-2 focus:ring-[#00e676]/20 transition-all resize-y"
             />
+            {errorInput.trim() && !validateErrorInput(errorInput).valid && (
+              <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs leading-relaxed text-amber-200">
+                <span className="font-bold">Entrada não reconhecida como erro.</span>{' '}
+                {validateErrorInput(errorInput).message}
+              </div>
+            )}
 
             <div className="mt-4">
               <div className="flex items-center justify-between gap-3 mb-2">
@@ -708,11 +539,8 @@ export const ErrorExplainer: React.FC = () => {
                 <button
                   onClick={() => {
                     void handleAnalyze();
-                    if (errorInput) {
-                      setChatInput(`Explique em detalhes como corrigir este erro: ${errorInput.slice(0, 100)}`);
-                    }
                   }}
-                  disabled={!errorInput.trim() || isAnalyzing}
+                  disabled={!validateErrorInput(errorInput).valid || isAnalyzing}
                   className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-[#00e676] hover:bg-[#00c853] text-black shadow-lg shadow-[#00e676]/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
                 >
                   <Sparkles className="w-4 h-4" />
@@ -929,165 +757,8 @@ export const ErrorExplainer: React.FC = () => {
             </div>
           )}
         </div>
-      )}
 
-      {/* TAB 2: INTERACTIVE OFFLINE AI CHAT */}
-      {activeTab === 'chat' && (
-        <div className="bg-[#181818] border border-[#262626] rounded-2xl flex flex-col h-[600px] shadow-2xl overflow-hidden">
-          {/* Chat Top Banner */}
-          <div className="p-4 border-b border-[#242424] bg-[#141414] flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-xl bg-[#00e676]/10 text-[#00e676] flex items-center justify-center border border-[#00e676]/30">
-                <Bot className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-                  <span>ForgeDev AI</span>
-                  <span className="w-2 h-2 rounded-full bg-[#00e676] animate-pulse" />
-                </h3>
-                <p className="text-[11px] text-neutral-400 font-mono">
-                  Respostas pela Groq • chave protegida no servidor
-                </p>
-              </div>
-            </div>
 
-            <button
-              onClick={() => {
-                setChatMessages([
-                  {
-                    id: 'init',
-                    sender: 'ai',
-                    text: 'Conversa reiniciada. Como posso te ajudar com o código ou erro do seu projeto?',
-                    timestamp: 'Agora',
-                  },
-                ]);
-              }}
-              className="text-xs text-neutral-400 hover:text-white px-2.5 py-1 rounded-lg bg-[#1a1a1a] border border-[#262626]"
-            >
-              Limpar Chat
-            </button>
-          </div>
-
-          {/* Quick Prompts */}
-          <div className="px-4 py-2 border-b border-[#222222] bg-[#131313] flex items-center gap-2 overflow-x-auto text-xs">
-            <span className="text-neutral-500 text-[11px] uppercase font-bold shrink-0">Sugestões:</span>
-            <button
-              onClick={() => {
-                setChatInput('O que significa o erro net::ERR_BLOCKED_BY_CLIENT?');
-              }}
-              className="px-2.5 py-1 rounded-md bg-[#1a1a1a] hover:bg-[#242424] text-neutral-300 text-[11px] whitespace-nowrap border border-[#2a2a2a]"
-            >
-              🛡️ net::ERR_BLOCKED_BY_CLIENT
-            </button>
-            <button
-              onClick={() => {
-                setChatInput('Como resolver erro Too many re-renders no React?');
-              }}
-              className="px-2.5 py-1 rounded-md bg-[#1a1a1a] hover:bg-[#242424] text-neutral-300 text-[11px] whitespace-nowrap border border-[#2a2a2a]"
-            >
-              🔄 Too many re-renders
-            </button>
-            <button
-              onClick={() => {
-                setChatInput('Como configuro proxy no Vite para evitar CORS?');
-              }}
-              className="px-2.5 py-1 rounded-md bg-[#1a1a1a] hover:bg-[#242424] text-neutral-300 text-[11px] whitespace-nowrap border border-[#2a2a2a]"
-            >
-              ⚡ Proxy Vite sem CORS
-            </button>
-            <button
-              onClick={() => {
-                setChatInput('Como resolver erro EADDRINUSE na porta 3000?');
-              }}
-              className="px-2.5 py-1 rounded-md bg-[#1a1a1a] hover:bg-[#242424] text-neutral-300 text-[11px] whitespace-nowrap border border-[#2a2a2a]"
-            >
-              🚪 EADDRINUSE porta 3000
-            </button>
-          </div>
-
-          {/* Chat Messages Body */}
-          <div className="flex-1 p-4 overflow-y-auto space-y-4 font-sans text-xs sm:text-sm">
-            {chatMessages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`flex gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
-                {msg.sender === 'ai' && (
-                  <div className="w-7 h-7 rounded-lg bg-[#00e676]/15 border border-[#00e676]/30 text-[#00e676] flex items-center justify-center shrink-0 mt-0.5">
-                    <Bot className="w-3.5 h-3.5" />
-                  </div>
-                )}
-
-                <div
-                  className={`max-w-[85%] rounded-2xl p-4 space-y-2.5 ${
-                    msg.sender === 'user'
-                      ? 'bg-[#00e676] text-black font-medium ml-12 rounded-tr-none'
-                      : 'bg-[#121212] border border-[#242424] text-neutral-200 rounded-tl-none'
-                  }`}
-                >
-                  <div className="leading-relaxed whitespace-pre-wrap">{msg.text}</div>
-
-                  {msg.codeSnippet && (
-                    <div className="relative mt-2 rounded-xl bg-[#0a0a0a] border border-[#2a2a2a] p-3 font-mono text-xs text-emerald-300 overflow-x-auto">
-                      <div className="flex items-center justify-between pb-1.5 mb-1.5 border-b border-[#222222] text-[10px] text-neutral-400 font-sans">
-                        <span>Código Solução</span>
-                        <button
-                          onClick={() => handleCopy(msg.codeSnippet!, msg.id)}
-                          className="hover:text-[#00e676] flex items-center gap-1 transition-colors"
-                        >
-                          {copiedType === msg.id ? <Check className="w-3 h-3 text-[#00e676]" /> : <Copy className="w-3 h-3" />}
-                          <span>{copiedType === msg.id ? 'Copiado!' : 'Copiar'}</span>
-                        </button>
-                      </div>
-                      <pre className="whitespace-pre leading-relaxed">{msg.codeSnippet}</pre>
-                    </div>
-                  )}
-
-                  <div
-                    className={`text-[10px] font-mono text-right ${
-                      msg.sender === 'user' ? 'text-neutral-800' : 'text-neutral-500'
-                    }`}
-                  >
-                    {msg.timestamp}
-                  </div>
-                </div>
-              </div>
-            ))}
-
-            {chatIsTyping && (
-              <div className="flex gap-3 justify-start items-center">
-                <div className="w-7 h-7 rounded-lg bg-[#00e676]/15 border border-[#00e676]/30 text-[#00e676] flex items-center justify-center shrink-0">
-                  <Bot className="w-3.5 h-3.5" />
-                </div>
-                <div className="bg-[#121212] border border-[#242424] rounded-2xl px-4 py-3 text-xs text-neutral-400 flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-[#00e676] animate-spin" />
-                  <span>IA Groq analisando sua pergunta...</span>
-                </div>
-              </div>
-            )}
-            <div ref={chatBottomRef} />
-          </div>
-
-          {/* Chat Input Form */}
-          <form onSubmit={handleSendChat} className="p-3 bg-[#141414] border-t border-[#242424] flex items-center gap-2">
-            <input
-              type="text"
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Pergunte sobre um erro, código, framework ou comando do terminal..."
-              className="flex-1 bg-[#101010] border border-[#2a2a2a] focus:border-[#00e676] rounded-xl px-4 py-3 text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none focus:ring-1 focus:ring-[#00e676]/30 transition-all"
-            />
-            <button
-              type="submit"
-              disabled={!chatInput.trim() || chatIsTyping}
-              className="px-4 py-3 rounded-xl bg-[#00e676] hover:bg-[#00c853] text-black font-bold text-xs uppercase tracking-wider disabled:opacity-40 transition-all flex items-center gap-1.5 shrink-0"
-            >
-              <span>Enviar</span>
-              <Send className="w-3.5 h-3.5" />
-            </button>
-          </form>
-        </div>
-      )}
     </div>
   );
 };
