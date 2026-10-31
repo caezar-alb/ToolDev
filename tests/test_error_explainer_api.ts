@@ -71,7 +71,9 @@ async function testAmbiguousTimeoutIsNeverGuessed() {
       };
     };
 
-    if (response.status !== 200) throw new Error("Expected HTTP 200");
+    if (response.status !== 200) {
+      throw new Error(`Expected HTTP 200, received ${response.status}: ${JSON.stringify(data)}`);
+    }
     if (!data.analysis?.needsClarification) throw new Error("Ambiguous timeout must require clarification");
     if (data.analysis.confidence !== "low") throw new Error("Ambiguous timeout confidence must be low");
     if (data.analysis.severity !== "medium") throw new Error("Unverified impact must not default to high severity");
