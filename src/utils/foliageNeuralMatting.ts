@@ -64,6 +64,7 @@ interface TransformersRuntime {
       onnx?: {
         wasm?: {
           numThreads?: number;
+          wasmPaths?: string | Record<string, string>;
         };
       };
     };
@@ -80,6 +81,8 @@ interface FoliageModels {
 const TRANSFORMERS_CDN = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
 const SEGMENTATION_MODEL = 'Xenova/segformer-b0-finetuned-ade-512-512';
 const MATTING_MODEL = 'Xenova/vitmatte-small-distinctions-646';
+// Keep the ONNX WebAssembly loader and binary on the exact build used by Transformers.js 3.8.1.
+const ONNX_RUNTIME_VERSION = '1.22.0-dev.20250409-89f8206ba4';
 const MAX_PROCESSING_SIDE = 1024;
 const TRIMAP_EDGE_RADIUS = 2;
 
@@ -110,6 +113,13 @@ async function loadModels(
         if (runtime.env.backends?.onnx?.wasm) {
           // A single WASM thread avoids cross-origin-isolation requirements.
           runtime.env.backends.onnx.wasm.numThreads = 1;
+
+          // The runtime code is loaded from a CDN, so explicitly pin the .mjs
+          // loader and .wasm binary to the same ONNX Runtime build. A mismatch
+          // between these two files causes low-level errors such as
+          // "f is not a function" inside ort-wasm-simd-threaded.mjs.
+          runtime.env.backends.onnx.wasm.wasmPaths =
+            `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ONNX_RUNTIME_VERSION}/dist/`;
         }
       }
 
@@ -217,8 +227,7 @@ export function buildVegetationTrimap(
     const isSky = label === 'sky';
     if (!isVegetation && !isSky) continue;
 
-    const mask = segment.mask;
-    if (!mask || mask.width <= 0 || mask.height <= 0) continue;
+    const mask = segment.mask;    if (!mask || mask.width <= 0 || mask.height <= 0) continue;
 
     for (let y = 0; y < height; y++) {
       const sourceY = Math.min(mask.height - 1, Math.floor((y / height) * mask.height));
@@ -388,19 +397,24 @@ export async function executeFoliageNeuralMatting(
   processingContext.imageSmoothingQuality = 'high';
   processingContext.drawImage(sourceCanvas, 0, 0, processingWidth, processingHeight);
 
-  const models = await loadModels(onProgress);
-  const image = models.runtime.RawImage.fromCanvas(processingCanvas).rgb();
+  let activeStage = 'Carregando os modelos de segmentação e alpha matting';
+  try {
+    const models = await loadModels(onProgress);
+    const image = models.runtime.RawImage.fromCanvas(processingCanvas).rgb();
 
-  report(onProgress, 'Reconhecendo semanticamente árvore, folhas, galhos e céu...', 48);
-  const segments = await models.segmenter(image, { subtask: 'semantic' });
-  const trimapData = buildVegetationTrimap(processingWidth, processingHeight, segments);
+    activeStage = 'Executando a segmentação semântica da árvore e do céu';
+    report(onProgress, 'Reconhecendo semanticamente árvore, folhas, galhos e céu...', 48);
+    const segments = await models.segmenter(image, { subtask: 'semantic' });
+    const trimapData = buildVegetationTrimap(processingWidth, processingHeight, segments);
 
-  report(onProgress, 'Gerando o trimap: fundo, primeiro plano e bordas desconhecidas...', 62);
-  const trimapImage = new models.runtime.RawImage(trimapData, processingWidth, processingHeight, 1);
-  const inputs = await models.processor(image, trimapImage);
+    activeStage = 'Preparando o trimap para o ViTMatte';
+    report(onProgress, 'Gerando o trimap: fundo, primeiro plano e bordas desconhecidas...', 62);
+    const trimapImage = new models.runtime.RawImage(trimapData, processingWidth, processingHeight, 1);
+    const inputs = await models.processor(image, trimapImage);
 
-  report(onProgress, 'Calculando a transparência individual das folhas e dos galhos...', 74);
-  const { alphas } = await models.matteModel(inputs);
+    activeStage = 'Calculando a transparência das folhas e dos galhos com ViTMatte';
+    report(onProgress, 'Calculando a transparência individual das folhas e dos galhos...', 74);
+    const { alphas } = await models.matteModel(inputs);
   const outputHeight = alphas.dims[2];
   const outputWidth = alphas.dims[3];
   if (!outputWidth || !outputHeight || alphas.data.length < outputWidth * outputHeight) {
@@ -476,5 +490,10 @@ export async function executeFoliageNeuralMatting(
   finalImage.data.set(resultPixels);
   finalContext.putImageData(finalImage, 0, 0);
 
-  report(onProgress, 'Recorte neural concluído.', 100);
+    report(onProgress, 'Recorte neural concluído.', 100);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`[Vazar Folhas] Falha na etapa: ${activeStage}`, error);
+    throw new Error(`${activeStage}: ${detail}`);
+  }
 }
