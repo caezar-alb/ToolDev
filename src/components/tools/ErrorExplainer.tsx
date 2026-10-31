@@ -794,7 +794,7 @@ export const ErrorExplainer: React.FC = () => {
                         <span className="w-5 h-5 rounded-full bg-[#00e676]/15 border border-[#00e676]/40 text-[#00e676] text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
                           {idx + 1}
                         </span>
-                        <span className="leading-relaxed">{step}</span>
+                        <span className="leading-relaxed">{step.replace(/^(?:\s*\d+[.)-]\s*)+/, '')}</span>
                       </li>
                     ))}
                   </ul>
