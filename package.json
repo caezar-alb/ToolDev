@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx tests/test_matting_quality.ts && tsx tests/test_foliage_topology.ts && tsx tests/test_foliage_neural.ts",
+    "test": "tsx tests/test_matting_quality.ts && tsx tests/test_foliage_topology.ts && tsx tests/test_foliage_neural.ts && tsx tests/test_error_explainer_api.ts",
     "test:foliage": "tsx tests/test_foliage_topology.ts"
   },
   "dependencies": {
