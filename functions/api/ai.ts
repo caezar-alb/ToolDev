@@ -57,6 +57,11 @@ function normalizeAnalysis(value: unknown): JsonRecord | null {
     codeBefore: readString(value.codeBefore, 5000),
     codeAfter: readString(value.codeAfter, 5000),
     preventionTip: readString(value.preventionTip, 1000),
+    evidence: Array.isArray(value.evidence) ? value.evidence.filter((item): item is string => typeof item === "string").slice(0, 5) : [],
+    reportedContext: Array.isArray(value.reportedContext) ? value.reportedContext.filter((item): item is string => typeof item === "string").slice(0, 5) : [],
+    hypotheses: Array.isArray(value.hypotheses) ? value.hypotheses.filter((item): item is string => typeof item === "string").slice(0, 5) : [],
+    missingEvidence: Array.isArray(value.missingEvidence) ? value.missingEvidence.filter((item): item is string => typeof item === "string").slice(0, 5) : [],
+    confidence: value.confidence === "high" || value.confidence === "medium" ? value.confidence : "low",
     severity,
   };
 
@@ -189,7 +194,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
   const groqRequest: JsonRecord = {
     model: GROQ_MODEL,
     messages,
-    max_completion_tokens: type === "explain" ? 1800 : 1400,
+    max_completion_tokens: type === "explain" ? 3200 : 1400,
   };
 
   if (type === "explain") {
