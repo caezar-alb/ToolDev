@@ -157,13 +157,17 @@ export const ErrorExplainer: React.FC = () => {
   const [errorInput, setErrorInput] = useState('');
   const [copiedType, setCopiedType] = useState<string | null>(null);
   const [hasAnalyzed, setHasAnalyzed] = useState(false);
+  const [aiAnalysis, setAiAnalysis] = useState<ErrorExplanation | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [analysisRequestKey, setAnalysisRequestKey] = useState(0);
 
   // Chat with Offline AI State
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
       id: 'init',
       sender: 'ai',
-      text: 'Olá! Sou a IA de Diagnóstico Local da ForgeDev (100% sem API e privada). Você pode colar qualquer erro de código, dúvida sobre React, Vite, Node, TypeScript, Docker ou AdBlock que responderei instantaneamente!',
+      text: 'Olá! Sou a IA de diagnóstico do ToolDev. Posso explicar erros e ajudar com React, Vite, Node.js, TypeScript, APIs e outras ferramentas de desenvolvimento.',
       timestamp: 'Agora',
     },
   ]);
@@ -176,6 +180,58 @@ export const ErrorExplainer: React.FC = () => {
       chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [chatMessages, activeTab]);
+
+  // Analisa automaticamente após a digitação/colagem, com debounce para evitar chamadas a cada tecla.
+  useEffect(() => {
+    const currentError = errorInput.trim();
+
+    if (currentError.length < 8) {
+      setAiAnalysis(null);
+      setAnalysisError(null);
+      setIsAnalyzing(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setAiAnalysis(null);
+    setAnalysisError(null);
+    setIsAnalyzing(true);
+
+    const timeoutId = window.setTimeout(async () => {
+      try {
+        const response = await fetch('/api/ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'explain', error: currentError }),
+          signal: controller.signal,
+        });
+
+        const data = (await response.json()) as {
+          analysis?: ErrorExplanation;
+          error?: string;
+        };
+
+        if (!response.ok || !data.analysis) {
+          throw new Error(data.error || 'Não foi possível analisar o erro agora.');
+        }
+
+        setAiAnalysis(data.analysis);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setAnalysisError(
+            error instanceof Error ? error.message : 'Falha ao consultar a IA.'
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setIsAnalyzing(false);
+      }
+    }, 700);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [errorInput, analysisRequestKey]);
 
   const handleCopy = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
@@ -201,7 +257,7 @@ export const ErrorExplainer: React.FC = () => {
   };
 
   // Structured Error Analysis Engine (100% Local / Zero API)
-  const analysis: ErrorExplanation | null = useMemo(() => {
+  const localAnalysis: ErrorExplanation | null = useMemo(() => {
     if (!errorInput.trim()) return null;
 
     const raw = errorInput.toLowerCase();
@@ -414,15 +470,16 @@ export const ErrorExplainer: React.FC = () => {
     };
   }, [errorInput]);
 
-  // Handle User Chat Submission to Offline AI
-  const handleSendChat = (e?: React.FormEvent) => {
+  const analysis = aiAnalysis ?? (isAnalyzing ? null : localAnalysis);
+
+  // Envia perguntas do chat para a mesma API segura do Cloudflare Pages.
+  const handleSendChat = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!chatInput.trim() || chatIsTyping) return;
 
     const userText = chatInput.trim();
-    const newMsgId = String(Date.now());
     const userMsg: ChatMessage = {
-      id: newMsgId,
+      id: String(Date.now()),
       sender: 'user',
       text: userText,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -432,19 +489,38 @@ export const ErrorExplainer: React.FC = () => {
     setChatInput('');
     setChatIsTyping(true);
 
-    // Run local AI model logic without any API
-    setTimeout(() => {
-      const aiResult = generateOfflineAiResponse(userText, errorInput);
-      const aiMsg: ChatMessage = {
-        id: String(Date.now() + 1),
-        sender: 'ai',
-        text: aiResult.text,
-        codeSnippet: aiResult.codeSnippet,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-      setChatMessages((prev) => [...prev, aiMsg]);
+    let answer = '';
+    try {
+      const response = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'chat',
+          message: userText,
+          context: errorInput,
+        }),
+      });
+      const data = (await response.json()) as { reply?: string; error?: string };
+
+      if (!response.ok || !data.reply) {
+        throw new Error(data.error || 'Não foi possível consultar a IA agora.');
+      }
+      answer = data.reply;
+    } catch (error) {
+      answer = error instanceof Error
+        ? error.message
+        : 'Não foi possível conectar à IA Groq. Tente novamente.';
+    } finally {
       setChatIsTyping(false);
-    }, 300);
+    }
+
+    const aiMsg: ChatMessage = {
+      id: String(Date.now() + 1),
+      sender: 'ai',
+      text: answer,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    setChatMessages((prev) => [...prev, aiMsg]);
   };
 
   return (
@@ -462,7 +538,7 @@ export const ErrorExplainer: React.FC = () => {
                   Explicador de Erros & IA Dev
                 </h1>
                 <span className="text-[10px] font-mono font-bold text-[#00e676] bg-[#00e676]/10 px-2 py-0.5 rounded border border-[#00e676]/30">
-                  ⚡ 100% Offline (Sem API)
+                  IA Groq • API protegida
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-neutral-400 mt-1">
@@ -494,7 +570,7 @@ export const ErrorExplainer: React.FC = () => {
             }`}
           >
             <Bot className="w-3.5 h-3.5" />
-            <span>Chat com IA Local</span>
+            <span>Chat com IA</span>
           </button>
         </div>
       </div>
@@ -571,13 +647,14 @@ export const ErrorExplainer: React.FC = () => {
             <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-[#242424]">
               <div className="flex items-center gap-2 text-xs text-neutral-400">
                 <Cpu className="w-4 h-4 text-[#00e676] shrink-0" />
-                <span>Análise por IA neural local: zero envio para servidores externos.</span>
+                <span>Análise automática pela Groq; sua chave permanece protegida no servidor.</span>
               </div>
 
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => {
                     setHasAnalyzed(true);
+                    setAnalysisRequestKey((current) => current + 1);
                     if (errorInput) {
                       setChatInput(`Explique em detalhes como corrigir este erro: ${errorInput.slice(0, 100)}`);
                     }
@@ -586,11 +663,24 @@ export const ErrorExplainer: React.FC = () => {
                   className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-[#00e676] hover:bg-[#00c853] text-black shadow-lg shadow-[#00e676]/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>Explicar com IA Local</span>
+                  <span>Analisar com IA</span>
                 </button>
               </div>
             </div>
           </div>
+
+          {isAnalyzing && (
+            <div className="rounded-xl border border-[#00e676]/30 bg-[#00e676]/5 px-4 py-3 text-sm text-[#00e676] flex items-center gap-2">
+              <Sparkles className="w-4 h-4 animate-spin" />
+              A IA está analisando o erro e preparando a explicação...
+            </div>
+          )}
+
+          {analysisError && !aiAnalysis && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-300">
+              A análise online falhou: {analysisError}. Exibindo o diagnóstico local como alternativa.
+            </div>
+          )}
 
           {/* Analysis Result Section */}
           {hasAnalyzed && analysis && (
@@ -727,11 +817,11 @@ export const ErrorExplainer: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
-                  <span>ForgeDev Local AI Agent</span>
+                  <span>ForgeDev AI</span>
                   <span className="w-2 h-2 rounded-full bg-[#00e676] animate-pulse" />
                 </h3>
                 <p className="text-[11px] text-neutral-400 font-mono">
-                  Processamento 100% no navegador • Zero chamadas externas de API
+                  Respostas pela Groq • chave protegida no servidor
                 </p>
               </div>
             </div>
@@ -846,7 +936,7 @@ export const ErrorExplainer: React.FC = () => {
                 </div>
                 <div className="bg-[#121212] border border-[#242424] rounded-2xl px-4 py-3 text-xs text-neutral-400 flex items-center gap-2">
                   <Sparkles className="w-3.5 h-3.5 text-[#00e676] animate-spin" />
-                  <span>IA Local processando o código...</span>
+                  <span>IA Groq analisando sua pergunta...</span>
                 </div>
               </div>
             )}
