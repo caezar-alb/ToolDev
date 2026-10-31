@@ -85,7 +85,7 @@ function normalizeAnalysis(value: unknown, ambiguousTimeouts: string[] = []): Js
     const ambiguousValue = ambiguousTimeouts[0];
     analysis.needsClarification = true;
     analysis.clarifyingQuestions = [
-      `No valor "${ambiguousValue}", o ponto representa separador decimal (5 ms) ou separador de milhar (5.000 ms, equivalentes a 5 segundos)? Confirme a unidade definida pelo sistema.`,
+      `No valor "${ambiguousValue}", o separador representa decimal ou milhar? Confirme a duração efetiva e a unidade definida pelo sistema antes de ajustar o timeout.`,
     ];
     analysis.confidence = "low";
     analysis.summary = `A mensagem informa que a sincronização excedeu um limite registrado como "${ambiguousValue}". A unidade/escala desse valor precisa ser confirmada antes de sugerir um timeout ou uma correção baseada nele.`;
@@ -123,7 +123,7 @@ function extractMessageContent(value: unknown): string {
   if (!isRecord(value) || !Array.isArray(value.choices)) return "";
   const firstChoice = value.choices[0];
   if (!isRecord(firstChoice) || !isRecord(firstChoice.message)) return "";
-  return readString(firstChoice.message.content, 14000);
+  return readString(firstChoice.message.content, 30000);
 }
 
 export async function onRequestPost(context: PagesFunctionContext): Promise<Response> {
@@ -197,7 +197,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
       "Use confidence low quando não houver código, stack trace com frames ou métricas suficientes. Não use confiança alta apenas porque o contexto é detalhado.",
       "Se não houver código original, codeBefore deve ser uma string vazia. A interface mostrará que nenhum trecho original foi enviado. Em codeAfter, forneça apenas um pequeno exemplo de instrumentação ilustrativo, com comentário explícito de que nomes e chamadas são placeholders; não invente uma implementação real do projeto.",
       "Se houver código original, codeBefore deve conter somente o trecho recebido e codeAfter deve mostrar uma alteração mínima nesse mesmo trecho. Não invente variáveis, funções, classes ou bibliotecas ausentes do código.",
-      "Mantenha codeAfter conciso, completo e sintaticamente fechado. Nunca corte o exemplo no meio de uma expressão, chamada, bloco ou string. Priorize um exemplo pequeno que caiba integralmente na resposta.",
+      "Mantenha codeAfter conciso (preferencialmente até 1.200 caracteres), completo e sintaticamente fechado. Nunca corte o exemplo no meio de uma expressão, chamada, bloco ou string. Priorize um exemplo pequeno que caiba integralmente na resposta.",
       "Não recomende valores específicos de timeout sem conhecer o orçamento de latência, os tempos medidos e os requisitos do sistema. Prefira instrumentar duração, espera por lock e latência antes de ajustar limites.",
       "Os passos de correção devem ser específicos para o contexto recebido e priorizados. Evite conselhos genéricos quando houver detalhes suficientes para orientar uma correção direta.",
       "Retorne somente um objeto JSON válido, sem Markdown e sem blocos de código envolvendo o JSON.",
@@ -251,7 +251,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
   const groqRequest: JsonRecord = {
     model: GROQ_MODEL,
     messages,
-    max_completion_tokens: type === "explain" ? 3200 : 1400,
+    max_completion_tokens: type === "explain" ? 4000 : 1400,
   };
 
   if (type === "explain") {
