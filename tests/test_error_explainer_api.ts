@@ -1,4 +1,5 @@
 import { onRequestPost } from "../functions/api/ai";
+import { validateErrorInput } from "../src/utils/errorInputValidation";
 
 const originalFetch = globalThis.fetch;
 
@@ -173,7 +174,110 @@ async function testResponseTextIsNormalized() {
   }
 }
 
-testAmbiguousTimeoutIsNeverGuessed().then(testResponseTextIsNormalized)
+function testErrorInputValidator() {
+  const validCases = [
+    "TypeError: Cannot read properties of undefined (reading 'map')",
+    "SpatialGraphSyncError: Edge synchronization timed out after 5.000ms (Thread-7)",
+    "Traceback (most recent call last):\\n  File \"main.py\", line 14, in run\\nTimeoutError: operation timed out",
+    "GET https://example.com/api net::ERR_CONNECTION_REFUSED",
+    "Falha ao conectar ao banco de dados: ECONNREFUSED 127.0.0.1:5432",
+    "Access to fetch was blocked by CORS policy: No 'Access-Control-Allow-Origin' header.",
+    "npm ERR! missing script: build",
+  ];
+
+  const invalidCases = [
+    "Olá, tudo bem? Pode me ajudar?",
+    "Como aprender React e criar um site?",
+    "Meu projeto é muito interessante.",
+    "Estou com um problema no meu projeto, me dê dicas.",
+    "Quero conversar sobre programação.",
+  ];
+
+  for (const input of validCases) {
+    if (!validateErrorInput(input).valid) {
+      throw new Error(`A valid technical error was rejected: ${input}`);
+    }
+  }
+
+  for (const input of invalidCases) {
+    if (validateErrorInput(input).valid) {
+      throw new Error(`Non-error text was incorrectly accepted: ${input}`);
+    }
+  }
+}
+
+async function testNonErrorInputNeverReachesGroq() {
+  const original = globalThis.fetch;
+  let groqCalls = 0;
+  globalThis.fetch = async () => {
+    groqCalls += 1;
+    throw new Error("Groq must not be called for non-error input");
+  };
+
+  try {
+    const origin = "https://tooldev.example";
+    const request = new Request(origin + "/api/ai", {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "explain",
+        error: "Como aprender React e criar um site?",
+      }),
+    });
+    const response = await onRequestPost({ request, env: { GROQ_API_KEY: "test-key" } });
+    const data = (await response.json()) as { error?: string; rejected?: boolean };
+
+    if (response.status !== 400 || data.rejected !== true) {
+      throw new Error("Non-error input must be rejected with HTTP 400");
+    }
+    if (!data.error?.includes("Nenhum conteúdo foi enviado à IA")) {
+      throw new Error("Rejection must explain that the text was not sent to AI");
+    }
+    if (groqCalls !== 0) {
+      throw new Error(`Groq was called ${groqCalls} time(s) for non-error input`);
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+async function testFreeChatApiIsDisabled() {
+  const original = globalThis.fetch;
+  let groqCalls = 0;
+  globalThis.fetch = async () => {
+    groqCalls += 1;
+    throw new Error("Groq must not be called for disabled chat");
+  };
+
+  try {
+    const origin = "https://tooldev.example";
+    const request = new Request(origin + "/api/ai", {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "chat",
+        message: "Explique como programar em React.",
+      }),
+    });
+    const response = await onRequestPost({ request, env: { GROQ_API_KEY: "test-key" } });
+    const data = (await response.json()) as { error?: string };
+
+    if (response.status !== 400 || !data.error?.includes("conversa livre não está disponível")) {
+      throw new Error("The free-chat API route must be disabled");
+    }
+    if (groqCalls !== 0) {
+      throw new Error("Disabled free chat must never call Groq");
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+testErrorInputValidator();
+testNonErrorInputNeverReachesGroq()
+  .then(testFreeChatApiIsDisabled)
+  .then(testAmbiguousTimeoutIsNeverGuessed)
+  .then(testResponseTextIsNormalized)
   .then(() => console.log("ErrorExplainer API regression tests passed"))
   .catch((error) => {
     console.error(error);
