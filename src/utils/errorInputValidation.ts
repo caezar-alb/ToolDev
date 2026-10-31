@@ -9,7 +9,7 @@ const ERROR_SIGNATURES: RegExp[] = [
   /\b[A-Z][A-Za-z0-9_$]*(?:Error|Exception|Fault)\b/,
   // Códigos de erro de sistemas, Node.js, navegador e ferramentas.
   /\b(?:ERR_[A-Z0-9_]+|EADDRINUSE|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|ENOENT|EACCES|EPERM|ECONNABORTED)\b/i,
-  /\b(?:npm\s+ERR!|error\s+TS\d+|TS\d{4,}|Module not found|Cannot find module|Failed to compile|Compilation failed|Build failed|vite:.*error)\b/i,
+  /\b(?:npm\s+ERR!|error\s+TS\d+|TS\d{4,}|Module not found|Cannot find module|Failed to compile|Compilation failed|Build failed|vite:.*error)/i,
   // Stack traces e exceções não tratadas.
   /\b(?:traceback\s*\(most recent call last\)|stack trace|uncaught(?:\s+\w+)?|unhandled\s+(?:promise|exception|rejection)|caused by:)\b/i,
   /^\s*at\s+.+:\d+(?::\d+)?\s*$/im,
