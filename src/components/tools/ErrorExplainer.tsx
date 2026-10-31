@@ -28,11 +28,11 @@ interface ErrorExplanation {
   cause: string;
   whyItHappens: string;
   solutionSteps: string[];
-  evidence: string[];
-  reportedContext: string[];
-  hypotheses: string[];
-  missingEvidence: string[];
-  confidence: 'high' | 'medium' | 'low';
+  evidence?: string[];
+  reportedContext?: string[];
+  hypotheses?: string[];
+  missingEvidence?: string[];
+  confidence?: 'high' | 'medium' | 'low';
   codeBefore: string;
   codeAfter: string;
   preventionTip: string;
@@ -819,33 +819,33 @@ export const ErrorExplainer: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-[#181818] border border-[#262626] rounded-2xl p-5">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-3">O que a mensagem comprova</h3>
-                  {analysis.evidence.length > 0 ? (
+                  {(analysis.evidence?.length ?? 0) > 0 ? (
                     <ul className="space-y-2">
-                      {analysis.evidence.map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-emerald-400">•</span><span>{item}</span></li>)}
+                      {(analysis.evidence ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-emerald-400">•</span><span>{item}</span></li>)}
                     </ul>
                   ) : <p className="text-xs text-neutral-500">Nenhuma evidência objetiva foi separada pela IA.</p>}
                 </div>
                 <div className="bg-[#181818] border border-[#262626] rounded-2xl p-5">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">Informações relatadas no contexto</h3>
-                  {analysis.reportedContext.length > 0 ? (
+                  {(analysis.reportedContext?.length ?? 0) > 0 ? (
                     <ul className="space-y-2">
-                      {analysis.reportedContext.map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-sky-400">•</span><span>{item}</span></li>)}
+                      {(analysis.reportedContext ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-sky-400">•</span><span>{item}</span></li>)}
                     </ul>
                   ) : <p className="text-xs text-neutral-500">Nenhum contexto adicional foi identificado.</p>}
                 </div>
                 <div className="bg-[#181818] border border-amber-500/20 rounded-2xl p-5">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 mb-3">Hipóteses não confirmadas</h3>
-                  {analysis.hypotheses.length > 0 ? (
+                  {(analysis.hypotheses?.length ?? 0) > 0 ? (
                     <ul className="space-y-2">
-                      {analysis.hypotheses.map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-amber-400">•</span><span>{item}</span></li>)}
+                      {(analysis.hypotheses ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-amber-400">•</span><span>{item}</span></li>)}
                     </ul>
                   ) : <p className="text-xs text-neutral-500">Nenhuma hipótese adicional foi indicada.</p>}
                 </div>
                 <div className="bg-[#181818] border border-[#262626] rounded-2xl p-5">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-300 mb-3">O que falta para confirmar</h3>
-                  {analysis.missingEvidence.length > 0 ? (
+                  {(analysis.missingEvidence?.length ?? 0) > 0 ? (
                     <ul className="space-y-2">
-                      {analysis.missingEvidence.map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-neutral-500">•</span><span>{item}</span></li>)}
+                      {(analysis.missingEvidence ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-neutral-500">•</span><span>{item}</span></li>)}
                     </ul>
                   ) : <p className="text-xs text-neutral-500">A IA não indicou informações adicionais necessárias.</p>}
                 </div>
