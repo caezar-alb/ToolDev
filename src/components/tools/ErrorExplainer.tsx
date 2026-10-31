@@ -856,38 +856,47 @@ export const ErrorExplainer: React.FC = () => {
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2 text-xs font-bold text-white uppercase tracking-wider">
                     <Code2 className="w-4 h-4 text-[#00e676]" />
-                    <span>Exemplo Prático: Código Antes vs Depois</span>
+                    <span>Trecho original e sugestão de código</span>
                   </div>
                   <button
                     onClick={() => handleCopy(analysis.codeAfter, 'code')}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-[#00e676] bg-[#00e676]/10 hover:bg-[#00e676]/20 border border-[#00e676]/30 transition-all"
                   >
                     {copiedType === 'code' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedType === 'code' ? 'Copiado!' : 'Copiar Código Corrigido'}</span>
+                    <span>{copiedType === 'code' ? 'Copiado!' : 'Copiar Sugestão'}</span>
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 font-mono text-xs">
                   {/* Código Incorreto */}
-                  <div className="bg-[#111111] border border-rose-500/25 rounded-xl p-4">
-                    <div className="flex items-center justify-between text-rose-400 font-bold mb-2 pb-2 border-b border-rose-500/20 text-[11px] uppercase">
-                      <span>❌ Código com Erro</span>
-                      <span>Incorreto</span>
+                  <div className="bg-[#111111] border border-[#2e2e2e] rounded-xl p-4">
+                    <div className="flex items-center justify-between text-neutral-300 font-bold mb-2 pb-2 border-b border-[#2e2e2e] text-[11px] uppercase">
+                      <span>Trecho original recebido</span>
+                      <span>Entrada</span>
                     </div>
-                    <pre className="text-neutral-300 overflow-x-auto whitespace-pre leading-relaxed">
-                      {analysis.codeBefore}
-                    </pre>
+                    {analysis.codeBefore.trim() ? (
+                      <pre className="text-neutral-300 overflow-x-auto whitespace-pre leading-relaxed">
+                        {analysis.codeBefore}
+                      </pre>
+                    ) : (
+                      <p className="text-xs text-neutral-500 leading-relaxed">
+                        Você não enviou código-fonte, apenas a mensagem de erro e o contexto. Portanto, não existe um trecho original para comparar.
+                      </p>
+                    )}
                   </div>
 
                   {/* Código Corrigido */}
                   <div className="bg-[#111111] border border-[#00e676]/30 rounded-xl p-4">
                     <div className="flex items-center justify-between text-[#00e676] font-bold mb-2 pb-2 border-b border-[#00e676]/20 text-[11px] uppercase">
-                      <span>✅ Código Corrigido</span>
-                      <span>Recomendado</span>
+                      <span>✅ Sugestão de código</span>
+                      <span>Revise antes de aplicar</span>
                     </div>
                     <pre className="text-emerald-300 overflow-x-auto whitespace-pre leading-relaxed">
                       {analysis.codeAfter}
                     </pre>
+                    <p className="mt-3 text-[11px] text-neutral-500">
+                      Exemplo gerado pela IA. Ele não foi executado nem validado no seu projeto.
+                    </p>
                   </div>
                 </div>
               </div>
