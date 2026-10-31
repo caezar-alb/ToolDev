@@ -33,6 +33,9 @@ interface ErrorExplanation {
   hypotheses?: string[];
   missingEvidence?: string[];
   confidence?: 'high' | 'medium' | 'low';
+  needsClarification?: boolean;
+  clarifyingQuestions?: string[];
+  codeNote?: string;
   codeBefore: string;
   codeAfter: string;
   preventionTip: string;
@@ -763,6 +766,22 @@ export const ErrorExplainer: React.FC = () => {
                 <p className="mt-3 text-sm sm:text-base text-neutral-200 leading-relaxed font-medium">
                   {analysis.summary}
                 </p>
+                {analysis.needsClarification && (
+                  <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+                    <div className="flex items-center gap-2 text-amber-300 text-xs font-bold uppercase tracking-wider mb-2">
+                      <AlertTriangle className="w-4 h-4" />
+                      <span>Precisamos confirmar uma informação</span>
+                    </div>
+                    <ul className="space-y-2">
+                      {(analysis.clarifyingQuestions ?? []).map((question, idx) => (
+                        <li key={idx} className="text-sm text-neutral-200 leading-relaxed">{question}</li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-[11px] text-neutral-400">
+                      Até essa informação ser confirmada, a IA não vai escolher um valor nem sugerir uma alteração que dependa dele.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Deep Explanation Grid */}
@@ -858,13 +877,15 @@ export const ErrorExplainer: React.FC = () => {
                     <Code2 className="w-4 h-4 text-[#00e676]" />
                     <span>Trecho original e sugestão de código</span>
                   </div>
-                  <button
-                    onClick={() => handleCopy(analysis.codeAfter, 'code')}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-[#00e676] bg-[#00e676]/10 hover:bg-[#00e676]/20 border border-[#00e676]/30 transition-all"
-                  >
-                    {copiedType === 'code' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedType === 'code' ? 'Copiado!' : 'Copiar Sugestão'}</span>
-                  </button>
+                  {analysis.codeAfter.trim() && (
+                    <button
+                      onClick={() => handleCopy(analysis.codeAfter, 'code')}
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-[#00e676] bg-[#00e676]/10 hover:bg-[#00e676]/20 border border-[#00e676]/30 transition-all"
+                    >
+                      {copiedType === 'code' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedType === 'code' ? 'Copiado!' : 'Copiar Sugestão'}</span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 font-mono text-xs">
@@ -891,12 +912,20 @@ export const ErrorExplainer: React.FC = () => {
                       <span>✅ Sugestão de código</span>
                       <span>Revise antes de aplicar</span>
                     </div>
-                    <pre className="text-emerald-300 overflow-x-auto whitespace-pre leading-relaxed">
-                      {analysis.codeAfter}
-                    </pre>
-                    <p className="mt-3 text-[11px] text-neutral-500">
-                      Exemplo gerado pela IA. Ele não foi executado nem validado no seu projeto.
-                    </p>
+                    {analysis.codeAfter.trim() ? (
+                      <>
+                        <pre className="text-emerald-300 overflow-x-auto whitespace-pre leading-relaxed">
+                          {analysis.codeAfter}
+                        </pre>
+                        <p className="mt-3 text-[11px] text-neutral-500">
+                          Exemplo gerado pela IA. Ele não foi executado nem validado no seu projeto.
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-xs text-amber-200 leading-relaxed">
+                        {analysis.codeNote || 'Não há informações suficientes para sugerir uma alteração segura. Envie o trecho de código e os detalhes solicitados acima para receber uma correção específica.'}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
