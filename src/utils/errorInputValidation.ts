@@ -14,6 +14,8 @@ const ERROR_SIGNATURES: RegExp[] = [
   /\b(?:traceback\s*\(most recent call last\)|stack trace|uncaught(?:\s+\w+)?|unhandled\s+(?:promise|exception|rejection)|caused by:)\b/i,
   /^\s*at\s+.+:\d+(?::\d+)?\s*$/im,
   /^\s*File ".+", line \d+/im,
+  // Erros conhecidos que nem sempre usam a palavra "Error".
+  /\b(?:hydration failed|too many re-renders|react limits the number|cannot read propert(?:y|ies)|no such file or directory|assertion failed|compile error|compilation error|syntax error)\b/i,
   // Mensagens explícitas de falha, em português e inglês.
   /\b(?:error|erro|exception|exceção|falha|failure)\s*[:#-]\s*\S/i,
   /\b(?:failed to|falha ao|falhou ao|não foi possível|nao foi possivel|não conseguiu|nao conseguiu|unable to|cannot|can't|could not|not found|não encontrado|nao encontrado|não foi encontrado|nao foi encontrado|is not defined|is undefined|timed out|time out|timeout|access denied|permission denied|connection refused|connection reset|unexpected token|unexpected end|out of memory|segmentation fault|blocked by cors|bloqueado pelo cors|conexão recusada|conexao recusada|permissão negada|permissao negada)\b/i,
