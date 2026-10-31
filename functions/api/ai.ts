@@ -31,7 +31,12 @@ function readString(value: unknown, maximum = 4000): string {
   return typeof value === "string" ? value.trim().slice(0, maximum) : "";
 }
 
-function normalizeAnalysis(value: unknown): JsonRecord | null {
+function findAmbiguousMillisecondValues(text: string): string[] {
+  const matches = text.match(/\\b\\d{1,3}(?:[.,]\\d{3})+\\s*ms\\b/gi) || [];
+  return [...new Set(matches.map((value) => value.replace(/\\s+/g, "")))];
+}
+
+function normalizeAnalysis(value: unknown, ambiguousTimeouts: string[] = []): JsonRecord | null {
   if (!isRecord(value)) return null;
 
   const solutionSteps = Array.isArray(value.solutionSteps)
@@ -62,11 +67,53 @@ function normalizeAnalysis(value: unknown): JsonRecord | null {
     hypotheses: Array.isArray(value.hypotheses) ? value.hypotheses.filter((item): item is string => typeof item === "string").slice(0, 5) : [],
     missingEvidence: Array.isArray(value.missingEvidence) ? value.missingEvidence.filter((item): item is string => typeof item === "string").slice(0, 5) : [],
     confidence: value.confidence === "high" || value.confidence === "medium" ? value.confidence : "low",
+    needsClarification: value.needsClarification === true,
+    clarifyingQuestions: Array.isArray(value.clarifyingQuestions)
+      ? value.clarifyingQuestions.filter((item): item is string => typeof item === "string").slice(0, 4)
+      : [],
+    codeNote: readString(value.codeNote, 500),
     severity,
   };
 
   if (!analysis.summary || !analysis.cause || analysis.solutionSteps.length === 0) {
     return null;
+  }
+
+  // Proteção determinística: não deixe a IA escolher uma unidade ambígua
+  // e depois gerar código que dependa dessa interpretação.
+  if (ambiguousTimeouts.length > 0) {
+    const ambiguousValue = ambiguousTimeouts[0];
+    analysis.needsClarification = true;
+    analysis.clarifyingQuestions = [
+      `No valor "${ambiguousValue}", o ponto representa separador decimal (5 ms) ou separador de milhar (5.000 ms, equivalentes a 5 segundos)? Confirme a unidade definida pelo sistema.`,
+    ];
+    analysis.confidence = "low";
+    analysis.summary = `A mensagem informa que a sincronização excedeu um limite registrado como "${ambiguousValue}". A unidade/escala desse valor precisa ser confirmada antes de sugerir um timeout ou uma correção baseada nele.`;
+    analysis.cause = "O único fato confirmado é que a operação de sincronização reportou timeout. A mensagem isolada não identifica o mecanismo que aplicou o limite nem o motivo da demora.";
+    analysis.whyItHappens = "Uma operação pode exceder um limite por diversos motivos, mas este texto não mostra se o limite veio de asyncio.wait_for, asyncio.timeout, cliente de banco/rede, watchdog ou lógica customizada. Também não comprova que asyncio.gather causou o timeout.";
+    analysis.solutionSteps = [
+      `Confirme se "${ambiguousValue}" representa 5 milissegundos ou 5.000 milissegundos (5 segundos) na configuração e no código que geram o log.`,
+      "Localize onde SpatialGraphSyncError é criada e identifique qual mecanismo realmente dispara o timeout.",
+      "Cole o stack trace completo, incluindo as linhas da aplicação e a cadeia de chamadas assíncronas.",
+      "Registre duração total, duração de cada corrotina e tempo de espera por locks/serviços externos, com timestamps correlacionados.",
+      "Só depois de identificar o mecanismo de timeout revise cancelamento, limpeza de tarefas e eventual retry."
+    ];
+    analysis.hypotheses = [
+      "A operação pode ter ficado aguardando I/O externo.",
+      "Pode ter ocorrido espera por lock ou outro recurso compartilhado.",
+      "Pode existir um timeout definido em outra camada da aplicação."
+    ];
+    analysis.missingEvidence = [
+      "Unidade exata e valor numérico configurado para o timeout.",
+      "Trecho onde SpatialGraphSyncError é lançada e o mecanismo que controla o prazo.",
+      "Stack trace completo e logs de duração das tarefas envolvidas.",
+      "Métricas de rede, banco de dados e espera por locks no instante da falha."
+    ];
+    analysis.codeBefore = "";
+    analysis.codeAfter = "";
+    analysis.codeNote = "Não gerei uma alteração de código porque ainda não sabemos qual valor de timeout está correto nem onde o limite é aplicado. Primeiro confirme a unidade e envie o trecho que lança SpatialGraphSyncError; assim a sugestão poderá corresponder ao seu código real.";
+    analysis.preventionTip = "Registre o valor de timeout com unidade explícita (por exemplo, timeout_seconds = 5.0) e inclua no log a origem da configuração. Meça os tempos antes de ajustar limites ou adicionar retries.";
+    analysis.severity = "medium";
   }
 
   return analysis;
@@ -157,7 +204,10 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
       "O JSON deve conter: category, runtime, errorName, summary, cause, whyItHappens, solutionSteps, evidence, reportedContext, hypotheses, missingEvidence, confidence, codeBefore, codeAfter, preventionTip e severity.",
       "solutionSteps deve ser uma lista de frases curtas, acionáveis e em ordem lógica, SEM números, marcadores ou prefixos de lista; a interface adiciona a numeração automaticamente.",
       "Se o usuário forneceu código, use apenas o trecho relevante em codeBefore e apresente em codeAfter a alteração correspondente. Se não forneceu código, use um exemplo genérico claramente identificado como ilustrativo; nunca apresente esse exemplo como se fosse o código real do usuário.",
-      "severity deve ser exatamente high, medium ou low.",
+      "O JSON deve incluir também needsClarification (boolean), clarifyingQuestions (array de perguntas curtas) e codeNote (string).",
+      "Quando qualquer número seguido de unidade tiver separador ambíguo, marque needsClarification=true, faça uma pergunta direta e não escolha uma interpretação no código de exemplo.",
+      "Quando não houver evidência suficiente para uma correção específica, mantenha codeAfter vazio e explique em codeNote quais dados são necessários. Não fabrique um timeout, função ou tratamento que dependa de suposições.",
+      "severity deve ser exatamente high, medium ou low; use medium quando o impacto real não estiver demonstrado.",
     ].join("\n");
 
     userPrompt = [
@@ -254,7 +304,8 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
       return jsonResponse({ error: "A IA retornou um diagnóstico em formato inesperado. Tente novamente." }, 502);
     }
 
-    const analysis = normalizeAnalysis(parsed);
+    const ambiguousTimeouts = findAmbiguousMillisecondValues(errorText + "\\n" + contextText);
+    const analysis = normalizeAnalysis(parsed, ambiguousTimeouts);
     if (!analysis) {
       return jsonResponse({ error: "A resposta da IA veio incompleta. Tente novamente com mais detalhes." }, 502);
     }
