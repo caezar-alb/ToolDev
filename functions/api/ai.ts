@@ -41,7 +41,7 @@ function decodeHtmlEntities(value: string): string {
     nbsp: " ",
   };
 
-  return value.replace(/&(#(?:x[0-9a-f]+|\\d+)|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code: string) => {
+  return value.replace(/&(#(?:x[0-9a-f]+|\d+)|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code: string) => {
     if (code[0] !== "#") return namedEntities[code.toLowerCase()] ?? entity;
 
     const numeric = code[1]?.toLowerCase() === "x"
@@ -66,7 +66,7 @@ function normalizeTextList(value: unknown, maximumItems = 5, maximumLength = 600
   return value
     .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
     .slice(0, maximumItems)
-    .map((item) => readDisplayString(item, maximumLength).replace(/^\\s*(?:[•●▪◦]\\s*)+/, "").trim())
+    .map((item) => readDisplayString(item, maximumLength).replace(/^\s*(?:[•●▪◦]\s*)+/, "").trim())
     .filter(Boolean);
 }
 
