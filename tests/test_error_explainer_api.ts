@@ -173,7 +173,7 @@ async function testResponseTextIsNormalized() {
   }
 }
 
-Promise.all([testAmbiguousTimeoutIsNeverGuessed(), testResponseTextIsNormalized()])
+testAmbiguousTimeoutIsNeverGuessed().then(testResponseTextIsNormalized)
   .then(() => console.log("ErrorExplainer API regression tests passed"))
   .catch((error) => {
     console.error(error);
