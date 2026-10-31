@@ -5,8 +5,8 @@ import {
 } from '../src/utils/foliageNeuralMatting.ts';
 
 function assert(condition: boolean, message: string): void {
-  if (!condition) throw new Error(\`TEST FAILED: \${message}\`);
-  console.log(\`PASS: \${message}\`);
+  if (!condition) throw new Error(`TEST FAILED: ${message}`);
+  console.log(`PASS: ${message}`);
 }
 
 function createMask(

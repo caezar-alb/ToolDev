@@ -368,7 +368,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       console.error('Falha no fluxo neural de folhagens:', error);
       const message = error instanceof Error ? error.message : 'Falha desconhecida.';
       setAiError(
-        \`A IA de vegetação não conseguiu concluir o recorte: \${message} O original foi preservado; nenhum recorte simplificado foi aplicado.\`
+        `A IA de vegetação não conseguiu concluir o recorte: ${message} O original foi preservado; nenhum recorte simplificado foi aplicado.`
       );
       setHasFirstResult(false);
     } finally {
