@@ -753,11 +753,10 @@ export const ErrorExplainer: React.FC = () => {
                   <span className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-400 border border-rose-500/30">
                     Severidade: {analysis.severity === 'high' ? 'Alta' : analysis.severity === 'low' ? 'Baixa' : 'Média'}
                   </span>
-                </div>
-
                   <span className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#222222] text-neutral-300 border border-[#2e2e2e]">
                     Confiança: {analysis.confidence === 'high' ? 'Alta' : analysis.confidence === 'medium' ? 'Média' : 'Baixa'}
                   </span>
+                </div>
 
                 <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-tight">
                   {analysis.errorName}
@@ -791,7 +790,7 @@ export const ErrorExplainer: React.FC = () => {
                   <div>
                     <div className="flex items-center gap-2 text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">
                       <AlertTriangle className="w-4 h-4" />
-                      <span>Causa mais provável</span>
+                      <span>{analysis.needsClarification ? 'O que sabemos até agora' : 'Causa mais provável'}</span>
                     </div>
                     <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
                       {analysis.cause}
@@ -801,7 +800,7 @@ export const ErrorExplainer: React.FC = () => {
                   <div className="mt-4 pt-4 border-t border-[#242424]">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">
                       <HelpCircle className="w-3.5 h-3.5 text-[#00e676]" />
-                      <span>Por Que o Runtime Rejeita</span>
+                      <span>Por que o erro acontece</span>
                     </div>
                     <p className="text-xs text-neutral-400 leading-relaxed">
                       {analysis.whyItHappens}
@@ -820,16 +819,16 @@ export const ErrorExplainer: React.FC = () => {
                     {analysis.solutionSteps.map((step, idx) => (
                       <li key={idx} className="flex items-start gap-3 text-xs sm:text-sm text-neutral-200">
                         <span className="w-5 h-5 rounded-full bg-[#00e676]/15 border border-[#00e676]/40 text-[#00e676] text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
-                          {idx + 1}
+                          {idx + 1}.
                         </span>
-                        <span className="leading-relaxed">{step.replace(/^(?:\s*\d+[.)-]\s*)+/, '')}</span>
+                        <span className="leading-relaxed">{' '}{step.replace(/^(?:\s*\d+[.)-]\s*)+/, '')}</span>
                       </li>
                     ))}
                   </ul>
 
-                  <div className="mt-5 pt-4 border-t border-[#242424] flex items-center gap-2 text-xs text-neutral-400">
-                    <span className="font-semibold text-white">Dica Preventiva:</span>
-                    <span className="truncate">{analysis.preventionTip}</span>
+                  <div className="mt-5 pt-4 border-t border-[#242424] flex flex-wrap items-start gap-2 text-xs text-neutral-400">
+                    <span className="font-semibold text-white shrink-0">Dica preventiva:</span>
+                    <span className="min-w-0 flex-1 leading-relaxed">{analysis.preventionTip}</span>
                   </div>
                 </div>
               </div>
@@ -840,7 +839,7 @@ export const ErrorExplainer: React.FC = () => {
                   <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-3">O que a mensagem comprova</h3>
                   {(analysis.evidence?.length ?? 0) > 0 ? (
                     <ul className="space-y-2">
-                      {(analysis.evidence ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-emerald-400">•</span><span>{item}</span></li>)}
+                      {(analysis.evidence ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-emerald-400">•</span><span>{item.replace(/^\s*(?:[•●▪◦]\s*)+/, '').trim()}</span></li>)}
                     </ul>
                   ) : <p className="text-xs text-neutral-500">Nenhuma evidência objetiva foi separada pela IA.</p>}
                 </div>
@@ -848,7 +847,7 @@ export const ErrorExplainer: React.FC = () => {
                   <h3 className="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">Informações relatadas no contexto</h3>
                   {(analysis.reportedContext?.length ?? 0) > 0 ? (
                     <ul className="space-y-2">
-                      {(analysis.reportedContext ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-sky-400">•</span><span>{item}</span></li>)}
+                      {(analysis.reportedContext ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-sky-400">•</span><span>{item.replace(/^\s*(?:[•●▪◦]\s*)+/, '').trim()}</span></li>)}
                     </ul>
                   ) : <p className="text-xs text-neutral-500">Nenhum contexto adicional foi identificado.</p>}
                 </div>
@@ -856,7 +855,7 @@ export const ErrorExplainer: React.FC = () => {
                   <h3 className="text-xs font-bold uppercase tracking-wider text-amber-400 mb-3">Hipóteses não confirmadas</h3>
                   {(analysis.hypotheses?.length ?? 0) > 0 ? (
                     <ul className="space-y-2">
-                      {(analysis.hypotheses ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-amber-400">•</span><span>{item}</span></li>)}
+                      {(analysis.hypotheses ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-amber-400">•</span><span>{item.replace(/^\s*(?:[•●▪◦]\s*)+/, '').trim()}</span></li>)}
                     </ul>
                   ) : <p className="text-xs text-neutral-500">Nenhuma hipótese adicional foi indicada.</p>}
                 </div>
@@ -864,7 +863,7 @@ export const ErrorExplainer: React.FC = () => {
                   <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-300 mb-3">O que falta para confirmar</h3>
                   {(analysis.missingEvidence?.length ?? 0) > 0 ? (
                     <ul className="space-y-2">
-                      {(analysis.missingEvidence ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-neutral-500">•</span><span>{item}</span></li>)}
+                      {(analysis.missingEvidence ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-neutral-500">•</span><span>{item.replace(/^\s*(?:[•●▪◦]\s*)+/, '').trim()}</span></li>)}
                     </ul>
                   ) : <p className="text-xs text-neutral-500">A IA não indicou informações adicionais necessárias.</p>}
                 </div>
@@ -891,9 +890,8 @@ export const ErrorExplainer: React.FC = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 font-mono text-xs">
                   {/* Código Incorreto */}
                   <div className="bg-[#111111] border border-[#2e2e2e] rounded-xl p-4">
-                    <div className="flex items-center justify-between text-neutral-300 font-bold mb-2 pb-2 border-b border-[#2e2e2e] text-[11px] uppercase">
-                      <span>Trecho original recebido</span>
-                      <span>Entrada</span>
+                    <div className="text-neutral-300 font-bold mb-2 pb-2 border-b border-[#2e2e2e] text-[11px] uppercase">
+                      <span>Trecho original recebido — entrada</span>
                     </div>
                     {analysis.codeBefore.trim() ? (
                       <pre className="text-neutral-300 overflow-x-auto whitespace-pre leading-relaxed">
@@ -908,9 +906,8 @@ export const ErrorExplainer: React.FC = () => {
 
                   {/* Código Corrigido */}
                   <div className="bg-[#111111] border border-[#00e676]/30 rounded-xl p-4">
-                    <div className="flex items-center justify-between text-[#00e676] font-bold mb-2 pb-2 border-b border-[#00e676]/20 text-[11px] uppercase">
-                      <span>✅ Sugestão de código</span>
-                      <span>Revise antes de aplicar</span>
+                    <div className="text-[#00e676] font-bold mb-2 pb-2 border-b border-[#00e676]/20 text-[11px] uppercase">
+                      <span>✅ Sugestão de código — revise antes de aplicar</span>
                     </div>
                     {analysis.codeAfter.trim() ? (
                       <>
