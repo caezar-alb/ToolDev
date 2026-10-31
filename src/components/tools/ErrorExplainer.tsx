@@ -155,12 +155,13 @@ function generateOfflineAiResponse(prompt: string, contextError?: string): { tex
 export const ErrorExplainer: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'explainer' | 'chat'>('explainer');
   const [errorInput, setErrorInput] = useState('');
+  const [contextInput, setContextInput] = useState('');
   const [copiedType, setCopiedType] = useState<string | null>(null);
   const [hasAnalyzed, setHasAnalyzed] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState<ErrorExplanation | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [analysisRequestKey, setAnalysisRequestKey] = useState(0);
+  const analysisControllerRef = useRef<AbortController | null>(null);
 
   // Chat with Offline AI State
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
@@ -181,57 +182,75 @@ export const ErrorExplainer: React.FC = () => {
     }
   }, [chatMessages, activeTab]);
 
-  // Analisa automaticamente após a digitação/colagem, com debounce para evitar chamadas a cada tecla.
-  useEffect(() => {
-    const currentError = errorInput.trim();
+  // A análise só é iniciada quando o usuário solicita explicitamente.
+  const invalidateAnalysis = () => {
+    analysisControllerRef.current?.abort();
+    analysisControllerRef.current = null;
+    setHasAnalyzed(false);
+    setAiAnalysis(null);
+    setAnalysisError(null);
+    setIsAnalyzing(false);
+  };
 
-    if (currentError.length < 8) {
-      setAiAnalysis(null);
-      setAnalysisError(null);
-      setIsAnalyzing(false);
+  const handleAnalyze = async () => {
+    const currentError = errorInput.trim();
+    const currentContext = contextInput.trim();
+
+    if (currentError.length < 8 || isAnalyzing) {
+      if (currentError.length < 8) {
+        setAnalysisError('Cole uma mensagem de erro com pelo menos 8 caracteres.');
+      }
       return;
     }
 
+    analysisControllerRef.current?.abort();
     const controller = new AbortController();
+    analysisControllerRef.current = controller;
+
+    setHasAnalyzed(true);
     setAiAnalysis(null);
     setAnalysisError(null);
     setIsAnalyzing(true);
 
-    const timeoutId = window.setTimeout(async () => {
-      try {
-        const response = await fetch('/api/ai', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'explain', error: currentError }),
-          signal: controller.signal,
-        });
+    try {
+      const response = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'explain',
+          error: currentError,
+          context: currentContext || undefined,
+        }),
+        signal: controller.signal,
+      });
 
-        const data = (await response.json()) as {
-          analysis?: ErrorExplanation;
-          error?: string;
-        };
+      const data = (await response.json()) as {
+        analysis?: ErrorExplanation;
+        error?: string;
+      };
 
-        if (!response.ok || !data.analysis) {
-          throw new Error(data.error || 'Não foi possível analisar o erro agora.');
-        }
-
-        setAiAnalysis(data.analysis);
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          setAnalysisError(
-            error instanceof Error ? error.message : 'Falha ao consultar a IA.'
-          );
-        }
-      } finally {
-        if (!controller.signal.aborted) setIsAnalyzing(false);
+      if (!response.ok || !data.analysis) {
+        throw new Error(data.error || 'Não foi possível analisar o erro agora.');
       }
-    }, 700);
 
-    return () => {
-      window.clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [errorInput, analysisRequestKey]);
+      if (!controller.signal.aborted) setAiAnalysis(data.analysis);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setAnalysisError(
+          error instanceof Error ? error.message : 'Falha ao consultar a IA.'
+        );
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setIsAnalyzing(false);
+        analysisControllerRef.current = null;
+      }
+    }
+  };
+
+  useEffect(() => {
+    return () => analysisControllerRef.current?.abort();
+  }, []);
 
   const handleCopy = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
@@ -243,8 +262,8 @@ export const ErrorExplainer: React.FC = () => {
     try {
       const clipText = await navigator.clipboard.readText();
       if (clipText) {
+        invalidateAnalysis();
         setErrorInput(clipText);
-        setHasAnalyzed(true);
       }
     } catch {
       // Fallback
@@ -252,8 +271,8 @@ export const ErrorExplainer: React.FC = () => {
   };
 
   const handleSelectPreset = (text: string) => {
+    invalidateAnalysis();
     setErrorInput(text);
-    setHasAnalyzed(true);
   };
 
   // Structured Error Analysis Engine (100% Local / Zero API)
@@ -542,7 +561,7 @@ export const ErrorExplainer: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-                Cole erros do seu projeto ou converse com o motor de IA local para obter explicações, causas e correções instantâneas.
+                Cole um erro, adicione contexto se desejar e peça à IA para explicar a causa e sugerir uma correção.
               </p>
             </div>
           </div>
@@ -596,8 +615,9 @@ export const ErrorExplainer: React.FC = () => {
                 {errorInput && (
                   <button
                     onClick={() => {
+                      invalidateAnalysis();
                       setErrorInput('');
-                      setHasAnalyzed(false);
+                      setContextInput('');
                     }}
                     className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-neutral-400 hover:text-white bg-[#181818] hover:bg-[#222222] border border-[#2e2e2e] transition-all"
                   >
@@ -636,30 +656,55 @@ export const ErrorExplainer: React.FC = () => {
             <textarea
               value={errorInput}
               onChange={(e) => {
+                invalidateAnalysis();
                 setErrorInput(e.target.value);
-                if (e.target.value.trim().length > 10) setHasAnalyzed(true);
               }}
               placeholder="Cole aqui a mensagem de erro do terminal, console ou stack trace...&#10;&#10;Exemplo:&#10;TypeError: Cannot read properties of undefined (reading 'map')&#10;    at UserList.tsx:24:18"
               rows={5}
               className="w-full bg-[#111111] border border-[#2e2e2e] focus:border-[#00e676] rounded-xl p-4 text-white font-mono text-xs sm:text-sm placeholder-neutral-600 focus:outline-none focus:ring-2 focus:ring-[#00e676]/20 transition-all resize-y"
             />
 
+            <div className="mt-4">
+              <div className="flex items-center justify-between gap-3 mb-2">
+                <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4 text-[#00e676]" />
+                  <span>Contexto adicional <span className="text-neutral-500 normal-case">(opcional)</span></span>
+                </label>
+                <span className="text-[11px] font-mono text-neutral-500">
+                  {contextInput.length}/12.000
+                </span>
+              </div>
+              <textarea
+                value={contextInput}
+                onChange={(e) => {
+                  invalidateAnalysis();
+                  setContextInput(e.target.value);
+                }}
+                maxLength={12000}
+                placeholder="Conte um pouco mais sobre o problema: linguagem/framework, arquivo e trecho de código, o que você estava tentando fazer e em que momento o erro aparece..."
+                rows={3}
+                className="w-full bg-[#111111] border border-[#2e2e2e] focus:border-[#00e676] rounded-xl p-4 text-white text-xs sm:text-sm placeholder-neutral-600 focus:outline-none focus:ring-2 focus:ring-[#00e676]/20 transition-all resize-y"
+              />
+              <p className="mt-1.5 text-[11px] text-neutral-500">
+                Esse campo ajuda a IA a entender seu projeto. Você pode deixar em branco.
+              </p>
+            </div>
+
             <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-[#242424]">
               <div className="flex items-center gap-2 text-xs text-neutral-400">
                 <Cpu className="w-4 h-4 text-[#00e676] shrink-0" />
-                <span>Análise automática pela Groq; sua chave permanece protegida no servidor.</span>
+                <span>A análise só começa quando você clicar no botão. Contexto adicional é opcional.</span>
               </div>
 
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => {
-                    setHasAnalyzed(true);
-                    setAnalysisRequestKey((current) => current + 1);
+                    void handleAnalyze();
                     if (errorInput) {
                       setChatInput(`Explique em detalhes como corrigir este erro: ${errorInput.slice(0, 100)}`);
                     }
                   }}
-                  disabled={!errorInput.trim()}
+                  disabled={!errorInput.trim() || isAnalyzing}
                   className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-[#00e676] hover:bg-[#00c853] text-black shadow-lg shadow-[#00e676]/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
                 >
                   <Sparkles className="w-4 h-4" />
