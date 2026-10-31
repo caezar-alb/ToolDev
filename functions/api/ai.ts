@@ -1,3 +1,5 @@
+import { validateErrorInput } from "../../src/utils/errorInputValidation";
+
 type PagesFunctionContext = {
   request: Request;
   env: {
@@ -10,7 +12,6 @@ type JsonRecord = Record<string, unknown>;
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODEL = "openai/gpt-oss-120b";
 const MAX_ERROR_LENGTH = 12000;
-const MAX_CHAT_LENGTH = 6000;
 
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -176,13 +177,6 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     return jsonResponse({ error: "Envie os dados no formato JSON." }, 415);
   }
 
-  if (!env.GROQ_API_KEY?.trim()) {
-    return jsonResponse(
-      { error: "A chave GROQ_API_KEY não está disponível neste ambiente do Cloudflare." },
-      503
-    );
-  }
-
   let payload: unknown;
   try {
     payload = await request.json();
@@ -195,20 +189,26 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
   }
 
   const type = payload.type;
-  if (type !== "explain" && type !== "chat") {
-    return jsonResponse({ error: "Tipo de solicitação inválido." }, 400);
+  if (type !== "explain") {
+    return jsonResponse({
+      error: "Esta ferramenta aceita somente mensagens de erro técnico para diagnóstico. O modo de conversa livre não está disponível.",
+    }, 400);
   }
 
   let systemPrompt = "";
   let userPrompt = "";
   let ambiguousTimeouts: string[] = [];
 
-  if (type === "explain") {
+  {
     const errorText = readString(payload.error, MAX_ERROR_LENGTH);
     const contextText = readString(payload.context, MAX_ERROR_LENGTH);
     ambiguousTimeouts = findAmbiguousMillisecondValues(errorText + " " + contextText);
-    if (errorText.length < 8) {
-      return jsonResponse({ error: "Cole uma mensagem de erro mais completa para análise." }, 400);
+    const validation = validateErrorInput(errorText);
+    if (!validation.valid) {
+      return jsonResponse({
+        error: validation.message || "Cole uma mensagem de erro técnico válida. Nenhum conteúdo foi enviado à IA.",
+        rejected: true,
+      }, 400);
     }
     if (typeof payload.error === "string" && payload.error.length > MAX_ERROR_LENGTH) {
       return jsonResponse({ error: "O texto do erro é muito longo. Limite: 12.000 caracteres." }, 413);
@@ -259,8 +259,9 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
       "CONTEXTO ADICIONAL (OPCIONAL):",
       contextText || "Não foi fornecido contexto adicional. Não presuma detalhes do projeto.",
     ].join("\n");
-  } else {
-    const message = readString(payload.message, MAX_CHAT_LENGTH);
+  }
+
+  const messages = [
     const extraContext = readString(payload.context, MAX_ERROR_LENGTH);
     if (!message) {
       return jsonResponse({ error: "Digite uma pergunta para conversar com a IA." }, 400);
@@ -282,6 +283,13 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     userPrompt = message + (extraContext ? "\n\nContexto do erro atual:\n" + extraContext : "");
   }
 
+  if (!env.GROQ_API_KEY?.trim()) {
+    return jsonResponse(
+      { error: "A chave GROQ_API_KEY não está disponível neste ambiente do Cloudflare." },
+      503
+    );
+  }
+
   const messages = [
     { role: "system", content: systemPrompt },
     { role: "user", content: userPrompt },
@@ -290,12 +298,10 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
   const groqRequest: JsonRecord = {
     model: GROQ_MODEL,
     messages,
-    max_completion_tokens: type === "explain" ? 4000 : 1400,
+    max_completion_tokens: 4000,
   };
 
-  if (type === "explain") {
-    groqRequest.response_format = { type: "json_object" };
-  }
+  groqRequest.response_format = { type: "json_object" };
 
   try {
     const groqResponse = await fetch(GROQ_ENDPOINT, {
@@ -330,10 +336,6 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     const content = extractMessageContent(result);
     if (!content) {
       return jsonResponse({ error: "A IA retornou uma resposta vazia. Tente novamente." }, 502);
-    }
-
-    if (type === "chat") {
-      return jsonResponse({ reply: content });
     }
 
     let parsed: unknown;
