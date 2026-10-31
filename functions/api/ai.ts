@@ -32,8 +32,8 @@ function readString(value: unknown, maximum = 4000): string {
 }
 
 function findAmbiguousMillisecondValues(text: string): string[] {
-  const matches = text.match(/\\b\\d{1,3}(?:[.,]\\d{3})+\\s*ms\\b/gi) || [];
-  return [...new Set(matches.map((value) => value.replace(/\\s+/g, "")))];
+  const matches = text.match(/\b\d{1,3}(?:[.,]\d{3})+\s*ms\b/gi) || [];
+  return [...new Set(matches.map((value) => value.replace(/\s+/g, "")))];
 }
 
 function normalizeAnalysis(value: unknown, ambiguousTimeouts: string[] = []): JsonRecord | null {
