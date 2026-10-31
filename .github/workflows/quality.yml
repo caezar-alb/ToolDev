@@ -1,4 +1,4 @@
-name: Validate ToolDev background remover
+name: Validate ToolDev code quality
 
 on:
   push:
@@ -8,6 +8,8 @@ on:
       - "src/utils/aiBackgroundRemoval.ts"
       - "src/components/tools/BackgroundRemover.tsx"
       - "src/utils/foliageNeuralMatting.ts"
+      - "src/components/tools/ErrorExplainer.tsx"
+      - "functions/**"
       - "tests/**"
       - "package.json"
       - "bun.lock"
@@ -19,6 +21,8 @@ on:
       - "src/utils/aiBackgroundRemoval.ts"
       - "src/components/tools/BackgroundRemover.tsx"
       - "src/utils/foliageNeuralMatting.ts"
+      - "src/components/tools/ErrorExplainer.tsx"
+      - "functions/**"
       - "tests/**"
       - "package.json"
       - "bun.lock"
