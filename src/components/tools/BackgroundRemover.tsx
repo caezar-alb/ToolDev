@@ -31,6 +31,7 @@ import {
   AIProgressStatus,
 } from '../../utils/aiBackgroundRemoval.ts';
 import { generateTreeSample, generateHairSample } from '../../utils/sampleImages.ts';
+import { executeFoliageNeuralMatting, FoliageProgressStatus } from '../../utils/foliageNeuralMatting.ts';
 
 interface BackgroundRemoverProps {
   onSendToOrganizer?: (file: File) => void;
@@ -325,6 +326,59 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
     }
   };
 
+
+  // Specialized semantic segmentation + trimap + neural alpha-matting runner.
+  const handleExecuteFoliageAI = async (imgFile = file) => {
+    if (!imgFile) return;
+    const srcCanvas = sourceCanvasRef.current;
+    const tgtCanvas = targetCanvasRef.current;
+    if (!srcCanvas || !tgtCanvas) return;
+
+    const requestId = ++activeProcessingIdRef.current;
+    saveUndoSnapshot();
+    setIsProcessing(true);
+    setHasFirstResult(false);
+    setAiError(null);
+    setAiStatus({ stage: 'Preparando a segmentação neural da árvore...', percent: 5 });
+
+    try {
+      await executeFoliageNeuralMatting(
+        srcCanvas,
+        tgtCanvas,
+        (status: FoliageProgressStatus) => {
+          if (requestId === activeProcessingIdRef.current) setAiStatus(status);
+        },
+        despillStrength
+      );
+
+      if (requestId !== activeProcessingIdRef.current) return;
+      const targetContext = tgtCanvas.getContext('2d');
+      if (targetContext) {
+        // ViTMatte already returns an antialiased alpha matte. Do not blur it
+        // again with the generic feather filter.
+        baseUnfeatheredImageDataRef.current = targetContext.getImageData(
+          0, 0, tgtCanvas.width, tgtCanvas.height
+        );
+      }
+
+      setHasFirstResult(true);
+      setAiStatus({ stage: 'Segmentação e alpha matting concluídos.', percent: 100 });
+    } catch (error) {
+      if (requestId !== activeProcessingIdRef.current) return;
+      console.error('Falha no fluxo neural de folhagens:', error);
+      const message = error instanceof Error ? error.message : 'Falha desconhecida.';
+      setAiError(
+        \`A IA de vegetação não conseguiu concluir o recorte: \${message} O original foi preservado; nenhum recorte simplificado foi aplicado.\`
+      );
+      setHasFirstResult(false);
+    } finally {
+      if (requestId === activeProcessingIdRef.current) {
+        setAiStatus(null);
+        setIsProcessing(false);
+      }
+    }
+  };
+
   // Helper to extract File from drag & drop (handles local files and images dragged from Google Images)
   const extractFileFromDrop = async (e: React.DragEvent): Promise<File | null> => {
     // 1. Native file dropped from OS
@@ -385,11 +439,9 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       handleExecuteAI(targetFile);
     } else if (selectedMode === 'foliage') {
       setTolerance(52);
-      setFeather(2);
-      setDespillStrength(70);
-      setAiStatus({ stage: 'Vazar Folhas: Detectando frestas de céu e preservando tronco...', percent: 45 });
-      setIsProcessing(true);
-      runRemoval('foliage', undefined, 1, { tolerance: 62, despillStrength: 58, cavityPenetration: 100 });
+      setFeather(0);
+      setDespillStrength(92);
+      handleExecuteFoliageAI(targetFile);
     } else if (selectedMode === 'hair') {
       setTolerance(36);
       setFeather(2);
@@ -455,7 +507,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       };
       img.src = previewUrl;
     },
-    [runRemoval]
+    [runRemoval, handleExecuteFoliageAI]
   );
 
   // File selection entry point
@@ -481,9 +533,12 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
     }
   }, [initialFile]);
 
-  // Re-run color removal if user changes tolerance or despill in algorithm modes
+  // Re-run the matching processing path when user adjusts a mode setting.
   useEffect(() => {
-    if (file && hasFirstResult && !isProcessing && mode !== 'ai' && mode !== 'brush') {
+    if (!file || !hasFirstResult || isProcessing) return;
+    if (mode === 'foliage') {
+      handleExecuteFoliageAI(file);
+    } else if (mode !== 'ai' && mode !== 'brush') {
       runRemoval(mode);
     }
   }, [tolerance, despillStrength, targetColor, mode]);
@@ -552,7 +607,11 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       return;
     }
 
-    if (mode === 'foliage' || mode === 'hair') {
+    if (mode === 'foliage') {
+      return;
+    }
+
+    if (mode === 'hair') {
       saveUndoSnapshot();
       const srcCanvas = sourceCanvasRef.current;
       const srcCtx = srcCanvas?.getContext('2d');
@@ -1278,7 +1337,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                           </span>
                         </div>
                         <p className="text-[11px] text-neutral-400 leading-snug">
-                          Plantas, árvores e galhos com céu ao fundo. Preserva o tronco e vaza a copa.
+                          IA semântica para árvores e plantas, com trimap, transparência das folhas e descontaminação das bordas.
                         </p>
                       </div>
                     </button>
@@ -1377,7 +1436,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                       {mode === 'ai'
                         ? 'Processando com IA Neural...'
                         : mode === 'foliage'
-                        ? 'Removendo céu e preservando tronco...'
+                        ? 'Reconhecendo árvore, céu e transparência das folhas...'
                         : mode === 'hair'
                         ? 'Calculando matting de cabelos finos...'
                         : 'Preparando tela de edição...'}
@@ -1412,7 +1471,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 <Crosshair className="h-3 w-3 text-[#00e676]" />
                 <span>
                   {mode === 'ai' && 'Modo IA Neural. Contornos calculados por rede neural.'}
-                  {mode === 'foliage' && 'Vazar Folhas: remove o céu conectado e abre vãos internos; clique em uma área de céu que permaneceu para calibrar.'}
+                  {mode === 'foliage' && 'Vazar Folhas: IA identifica vegetação e céu, calcula transparência das bordas e remove a contaminação de cor.'}
                   {mode === 'hair' && 'Modo Cabelos: clique no fundo perto dos fios para calibrar o matting.'}
                   {mode === 'brush' && (brushSubMode === 'erase' ? 'Borracha: arraste com o mouse para apagar (rastro vermelho).' : 'Restaurar: arraste com o mouse para recuperar (rastro verde).')}
                 </span>
