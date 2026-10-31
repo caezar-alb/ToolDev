@@ -241,19 +241,17 @@ export function isTrunkOrStructuralCore(
   r: number,
   g: number,
   b: number,
-  bgPalette: ColorCluster[]
+  _bgPalette?: ColorCluster[]
 ): boolean {
-  // Center structural region
-  const isLowerVerticalBand = y >= height * 0.30;
+  // Center structural region - trunk enters from bottom
+  const isLowerVerticalBand = y >= height * 0.32;
   const centerX = width / 2;
-  const isCentralColumn = Math.abs(x - centerX) <= width * 0.38;
+  const isCentralColumn = Math.abs(x - centerX) <= width * 0.36;
 
   if (isLowerVerticalBand && isCentralColumn) {
-    const match = matchBackgroundPalette(r, g, b, bgPalette, 25);
     const bark = isTreeBark(r, g, b);
     const leaf = isFoliage(r, g, b);
-
-    if ((bark || leaf) && !match.matched) {
+    if (bark || leaf) {
       return true;
     }
   }
@@ -520,11 +518,123 @@ export function executeConnectedBackgroundRemoval(
 }
 
 /**
- * Topology-aware foliage removal.
+ * Background palette estimator specifically designed for trees & foliage.
+ * Prioritizes sky at the top border and lateral borders; strictly ignores trunk/wood
+ * and green leaves so the tree structure is never included in the background palette.
+ */
+export function estimateFoliageBackgroundPalette(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  maxClusters = 24
+): ColorCluster[] {
+  const samples: { r: number; g: number; b: number }[] = [];
+  const step = Math.max(1, Math.floor(Math.min(width, height) / 60));
+
+  // 1. Top border: rows 0..3 (sky/background in foliage photos)
+  for (let x = 0; x < width; x += step) {
+    for (let y = 0; y < Math.min(4, height); y++) {
+      const idx = (y * width + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (!isTreeBark(r, g, b)) {
+        samples.push({ r, g, b });
+      }
+    }
+  }
+
+  // 2. Left and right borders (upper 75%)
+  const maxY = Math.floor(height * 0.75);
+  for (let y = 0; y < maxY; y += step) {
+    for (let x = 0; x < Math.min(3, width); x++) {
+      const idx = (y * width + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (!isTreeBark(r, g, b)) {
+        samples.push({ r, g, b });
+      }
+    }
+    for (let x = Math.max(0, width - 3); x < width; x++) {
+      const idx = (y * width + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (!isTreeBark(r, g, b)) {
+        samples.push({ r, g, b });
+      }
+    }
+  }
+
+  // 3. Bottom border lateral corners (avoid central 50% where trunk enters)
+  const leftEnd = Math.floor(width * 0.25);
+  const rightStart = Math.floor(width * 0.75);
+  for (let x = 0; x < leftEnd; x += step) {
+    for (let y = Math.max(0, height - 3); y < height; y++) {
+      const idx = (y * width + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (!isTreeBark(r, g, b)) {
+        samples.push({ r, g, b });
+      }
+    }
+  }
+  for (let x = rightStart; x < width; x += step) {
+    for (let y = Math.max(0, height - 3); y < height; y++) {
+      const idx = (y * width + x) * 4;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (!isTreeBark(r, g, b)) {
+        samples.push({ r, g, b });
+      }
+    }
+  }
+
+  if (samples.length === 0) {
+    return [{ r: 255, g: 255, b: 255, weight: 1, variance: 10 }];
+  }
+
+  // Cluster samples
+  const clusters: ColorCluster[] = [];
+  const thresholdSq = 24 * 24;
+
+  for (const s of samples) {
+    let bestIdx = -1;
+    let bestDistSq = Infinity;
+    for (let c = 0; c < clusters.length; c++) {
+      const d = colorDistSq(s.r, s.g, s.b, clusters[c].r, clusters[c].g, clusters[c].b);
+      if (d < bestDistSq) {
+        bestDistSq = d;
+        bestIdx = c;
+      }
+    }
+
+    if (bestIdx !== -1 && bestDistSq <= thresholdSq) {
+      const cl = clusters[bestIdx];
+      const nw = cl.weight + 1;
+      cl.r = (cl.r * cl.weight + s.r) / nw;
+      cl.g = (cl.g * cl.weight + s.g) / nw;
+      cl.b = (cl.b * cl.weight + s.b) / nw;
+      cl.weight = nw;
+    } else if (clusters.length < maxClusters) {
+      clusters.push({ r: s.r, g: s.g, b: s.b, weight: 1, variance: 10 });
+    }
+  }
+
+  clusters.sort((a, b) => b.weight - a.weight);
+  const totalW = clusters.reduce((acc, c) => acc + c.weight, 0);
+  for (const c of clusters) {
+    c.weight /= totalW;
+    c.r = Math.round(c.r);
+    c.g = Math.round(c.g);
+    c.b = Math.round(c.b);
+  }
+
+  return clusters;
+}
+
+/**
+ * High-speed, high-precision foliage removal ("Vazar Folhas").
  *
- * Background is removed only when it can be reached from the image perimeter,
- * or when it forms a small enclosed opening surrounded mainly by foliage.
- * Color similarity is a candidate signal, never the only removal decision.
+ * Runs locally in the browser in milliseconds:
+ * 1. Samples sky and perimeter without polluting background palette with trunk or leaves.
+ * 2. Connects outer sky via 8-connected flood fill.
+ * 3. Identifies and pierces internal openings between leaves, branches, and twigs.
+ * 4. Strictly protects central trunk, woody structure, and foliage mass.
+ * 5. Applies sub-pixel anti-aliased edge matting and green despill (halo removal).
  */
 export function executeFoliageTreeRemoval(
   sourceCanvas: HTMLCanvasElement,
@@ -548,8 +658,8 @@ export function executeFoliageTreeRemoval(
   const result = output.data;
   result.set(source);
 
-  // Sample several perimeter colours, but never rely on colour alone.
-  const palette = estimateBackgroundPalette(source, width, height, 36);
+  // 1. Build background palette specialized for foliage/sky
+  const palette = estimateFoliageBackgroundPalette(source, width, height, 24);
   const clickedPoint = options.clickPoint;
   const clickedColor = options.targetColor ?? (clickedPoint
     ? (() => {
@@ -567,235 +677,319 @@ export function executeFoliageTreeRemoval(
     if (!duplicate) palette.unshift({ ...clickedColor, weight: 1, variance: 0 });
   }
 
-  if (palette.length === 0) {
-    tgtCtx.putImageData(output, 0, 0);
-    return;
-  }
+  const tol = Math.max(10, Math.min(85, options.tolerance ?? 50));
+  const bgTol = tol * 1.08;
 
-  const tolerance = Math.max(8, Math.min(85, options.tolerance));
-  const backgroundTolerance = Math.min(112, tolerance * 1.48 + 10);
-  const gradients = computeSobelGradients(source, width, height);
   const isLeaf = new Uint8Array(totalPixels);
   const isBark = new Uint8Array(totalPixels);
+  const isTrunk = new Uint8Array(totalPixels);
   const isCandidate = new Uint8Array(totalPixels);
-  const isStructural = new Uint8Array(totalPixels);
   const removed = new Uint8Array(totalPixels);
-  const localTexture = new Uint8Array(totalPixels);
 
-  // Estimate texture and structural detail independently of background colour.
-  // This protects actual leaves and branches even when their colours resemble the sky.
+  // Check if sky palette has blue sky characteristics
+  let hasBlueSky = false;
+  for (const c of palette) {
+    if (c.b > c.r + 10 && c.b > c.g - 5) {
+      hasBlueSky = true;
+      break;
+    }
+  }
+
+  const trunkYStart = Math.floor(height * 0.35);
+  const trunkXLeft = Math.floor(width * 0.20);
+  const trunkXRight = Math.floor(width * 0.80);
+
+  // 2. Classify pixels
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const pos = y * width + x;
-      const offset = pos * 4;
-      if (source[offset + 3] === 0) continue;
+      const idx = pos * 4;
+      if (source[idx + 3] === 0) continue;
 
-      const r = source[offset];
-      const g = source[offset + 1];
-      const b = source[offset + 2];
-      isLeaf[pos] = isFoliage(r, g, b) ? 1 : 0;
-      isBark[pos] = isTreeBark(r, g, b) ? 1 : 0;
+      const r = source[idx];
+      const g = source[idx + 1];
+      const b = source[idx + 2];
 
-      let minLum = 255;
-      let maxLum = 0;
-      let sumLum = 0;
-      let sumSqLum = 0;
-      let count = 0;
+      const leaf = isFoliage(r, g, b);
+      const bark = isTreeBark(r, g, b);
+      isLeaf[pos] = leaf ? 1 : 0;
+      isBark[pos] = bark ? 1 : 0;
 
-      for (let dy = -1; dy <= 1; dy++) {
-        const ny = Math.max(0, Math.min(height - 1, y + dy));
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = Math.max(0, Math.min(width - 1, x + dx));
-          const neighbourOffset = (ny * width + nx) * 4;
-          const luminance =
-            source[neighbourOffset] * 0.299 +
-            source[neighbourOffset + 1] * 0.587 +
-            source[neighbourOffset + 2] * 0.114;
-          minLum = Math.min(minLum, luminance);
-          maxLum = Math.max(maxLum, luminance);
-          sumLum += luminance;
-          sumSqLum += luminance * luminance;
-          count++;
-        }
+      // Protected trunk core: lower central area with bark or leaf
+      if (y >= trunkYStart && x >= trunkXLeft && x <= trunkXRight && (bark || leaf)) {
+        isTrunk[pos] = 1;
       }
 
-      const mean = sumLum / Math.max(1, count);
-      const variance = Math.max(0, sumSqLum / Math.max(1, count) - mean * mean);
-      const stdDev = Math.sqrt(variance);
-      localTexture[pos] = Math.min(255, Math.round((maxLum - minLum) * 0.55 + stdDev * 1.1));
+      if (isTrunk[pos]) continue;
 
-      const match = matchBackgroundPalette(r, g, b, palette, backgroundTolerance);
-      const isVegetation = isLeaf[pos] === 1 || isBark[pos] === 1;
-      if (match.matched && (!isVegetation || match.minDistance <= backgroundTolerance * 0.42)) {
+      // Color distance to background palette
+      let minDistance = Infinity;
+      for (const c of palette) {
+        const d = perceptualColorDist(r, g, b, c.r, c.g, c.b);
+        if (d < minDistance) minDistance = d;
+      }
+
+      const matchesPalette = minDistance <= bgTol;
+      const { h, s, v } = rgbToHsv(r, g, b);
+      const isSkyBlue = hasBlueSky && h >= 180 && h <= 250 && s >= 0.10 && v >= 0.40 && !leaf && !bark;
+      const isBrightCloud = v >= 0.80 && s <= 0.15 && !leaf && !bark;
+
+      if ((matchesPalette || isSkyBlue || isBrightCloud) && (!leaf || minDistance < bgTol * 0.48)) {
         isCandidate[pos] = 1;
       }
     }
   }
 
-  // Structural vegetation forms impermeable barriers to the flood fill.
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const pos = y * width + x;
-      if (!isCandidate[pos]) continue;
-      const hasVegetationColour = isLeaf[pos] === 1 || isBark[pos] === 1;
-      if (!hasVegetationColour) continue;
-
-      const edgeEvidence = gradients[pos] >= 12;
-      const textureEvidence = localTexture[pos] >= 18;
-      if (edgeEvidence || textureEvidence) {
-        isStructural[pos] = 1;
-      }
-    }
-  }
-
-  // Eight-connected flood fill opens diagonal gaps between leaves.
+  // 3. 8-connected flood fill from image perimeter (outer background)
   const queue = new Int32Array(totalPixels);
   let head = 0;
   let tail = 0;
 
   const seed = (pos: number) => {
-    if (removed[pos] || !isCandidate[pos]) return;
+    if (removed[pos] || !isCandidate[pos] || isTrunk[pos]) return;
     removed[pos] = 1;
     queue[tail++] = pos;
   };
 
+  // Top border
+  for (let x = 0; x < width; x++) seed(x);
+  // Bottom border (exclude trunk)
   for (let x = 0; x < width; x++) {
-    seed(x);
-    seed((height - 1) * width + x);
+    const pos = (height - 1) * width + x;
+    if (!isTrunk[pos]) seed(pos);
   }
+  // Left and right
   for (let y = 1; y < height - 1; y++) {
     seed(y * width);
     seed(y * width + width - 1);
   }
 
-  const visitNeighbours = (pos: number, visit: (next: number) => void) => {
-    const x = pos % width;
-    const y = Math.floor(pos / width);
+  while (head < tail) {
+    const cur = queue[head++];
+    const cx = cur % width;
+    const cy = Math.floor(cur / width);
+
     for (let dy = -1; dy <= 1; dy++) {
-      const ny = y + dy;
+      const ny = cy + dy;
       if (ny < 0 || ny >= height) continue;
       for (let dx = -1; dx <= 1; dx++) {
         if (dx === 0 && dy === 0) continue;
-        const nx = x + dx;
+        const nx = cx + dx;
         if (nx < 0 || nx >= width) continue;
-        visit(ny * width + nx);
+
+        const next = ny * width + nx;
+        if (!removed[next] && isCandidate[next] && !isTrunk[next]) {
+          removed[next] = 1;
+          queue[tail++] = next;
+        }
       }
     }
-  };
-
-  while (head < tail) {
-    const current = queue[head++];
-    visitNeighbours(current, (next) => {
-      if (removed[next] || !isCandidate[next] || isStructural[next]) return;
-      removed[next] = 1;
-      queue[tail++] = next;
-    });
   }
 
-  // Enclosed candidate components are tested: only real foliage cavities are removed.
-  // This prevents tearing holes inside solid objects that happen to have candidate colours.
-  const penetration = Math.max(0, Math.min(100, options.cavityPenetration ?? 75));
-  const maxCavityArea = Math.max(
-    24,
-    Math.round(totalPixels * (0.025 + penetration * 0.00095))
-  );
+  // 4. Piercing internal openings between foliage and branches ("Vazar Folhas")
+  // Any unvisited candidate background pixel represents an opening of sky through leaves/twigs
+  for (let pos = 0; pos < totalPixels; pos++) {
+    if (removed[pos] || !isCandidate[pos] || isTrunk[pos]) continue;
 
-  for (let start = 0; start < totalPixels; start++) {
-    if (!isCandidate[start] || removed[start] || isStructural[start]) continue;
-
+    // Collect connected component of candidate pixels
+    const component: number[] = [];
     head = 0;
     tail = 0;
-    let leafContacts = 0;
-    let barkContacts = 0;
-    let otherContacts = 0;
-    let touchesFrame = false;
-
-    queue[tail++] = start;
-    removed[start] = 2;
+    queue[tail++] = pos;
+    removed[pos] = 2; // temporary marker for visited in this component
+    component.push(pos);
+    let touchesLeaf = false;
 
     while (head < tail) {
-      const current = queue[head++];
-      const x = current % width;
-      const y = Math.floor(current / width);
-      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
-        touchesFrame = true;
+      const cur = queue[head++];
+      const cx = cur % width;
+      const cy = Math.floor(cur / width);
+
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = cy + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const nx = cx + dx;
+          if (nx < 0 || nx >= width) continue;
+
+          const next = ny * width + nx;
+          if (isLeaf[next]) touchesLeaf = true;
+          if (!removed[next] && isCandidate[next] && !isTrunk[next]) {
+            removed[next] = 2;
+            queue[tail++] = next;
+            component.push(next);
+          }
+        }
+      }
+    }
+
+    // A valid foliage opening must either touch leaves (canopy hole)
+    // or be in the upper tree canopy (y < trunkYStart) or be larger than a small wood knot.
+    // If it's a tiny white spot entirely surrounded by bark with no leaves in the trunk zone, keep it!
+    const isEnclosedBarkKnot = !touchesLeaf && component.length <= 16 && (Math.floor(pos / width) >= trunkYStart);
+    const finalVal = isEnclosedBarkKnot ? 0 : 1;
+    for (let c = 0; c < component.length; c++) {
+      removed[component[c]] = finalVal;
+    }
+  }
+
+  // 5. Professional Edge Refinement: Matte Choke, Subpixel Translucency, and Color Decontamination (Photoshop style)
+  const despill = (options.despillStrength ?? 90) / 100;
+  const primaryBg = palette[0] || { r: 180, g: 210, b: 245 };
+  const edgeChoke = Math.max(0, Math.min(2, options.feather !== undefined && options.feather > 0 ? 1 : 0));
+
+  // Identify boundary rings (Ring 1 touches background, Ring 2 touches Ring 1)
+  const edgeRing1 = new Uint8Array(totalPixels);
+  const edgeRing2 = new Uint8Array(totalPixels);
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const pos = y * width + x;
+      if (removed[pos]) continue;
+
+      const touchesBg =
+        (x > 0 && removed[pos - 1] === 1) ||
+        (x < width - 1 && removed[pos + 1] === 1) ||
+        (y > 0 && removed[pos - width] === 1) ||
+        (y < height - 1 && removed[pos + width] === 1);
+
+      if (touchesBg) {
+        edgeRing1[pos] = 1;
+      }
+    }
+  }
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const pos = y * width + x;
+      if (removed[pos] || edgeRing1[pos]) continue;
+
+      const touchesR1 =
+        (x > 0 && edgeRing1[pos - 1] === 1) ||
+        (x < width - 1 && edgeRing1[pos + 1] === 1) ||
+        (y > 0 && edgeRing1[pos - width] === 1) ||
+        (y < height - 1 && edgeRing1[pos + width] === 1);
+
+      if (touchesR1) {
+        edgeRing2[pos] = 1;
+      }
+    }
+  }
+
+  // Nearest solid interior foreground color lookup (Photoshop Color Decontamination)
+  const findSolidInteriorColor = (cx: number, cy: number): { r: number; g: number; b: number } | null => {
+    for (let r = 1; r <= 3; r++) {
+      for (let dy = -r; dy <= r; dy++) {
+        const ny = cy + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+          const nx = cx + dx;
+          if (nx < 0 || nx >= width) continue;
+          const npos = ny * width + nx;
+          if (!removed[npos] && !edgeRing1[npos]) {
+            const nidx = npos * 4;
+            return { r: source[nidx], g: source[nidx + 1], b: source[nidx + 2] };
+          }
+        }
+      }
+    }
+    return null;
+  };
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const pos = y * width + x;
+      const idx = pos * 4;
+
+      if (removed[pos]) {
+        result[idx + 3] = 0; // Fully transparent
+        continue;
       }
 
-      visitNeighbours(current, (next) => {
-        if (isCandidate[next] && !removed[next] && !isStructural[next]) {
-          removed[next] = 2;
-          queue[tail++] = next;
-        } else if (!isCandidate[next] || isStructural[next]) {
-          if (isLeaf[next]) leafContacts++;
-          else if (isBark[next]) barkContacts++;
-          else otherContacts++;
+      if (!edgeRing1[pos] && !edgeRing2[pos]) {
+        // Deep solid foreground interior: 100% solid, original color preserved
+        result[idx + 3] = 255;
+        continue;
+      }
+
+      const r = source[idx];
+      const g = source[idx + 1];
+      const b = source[idx + 2];
+
+      let minDist = Infinity;
+      for (let c = 0; c < palette.length; c++) {
+        const d = perceptualColorDist(r, g, b, palette[c].r, palette[c].g, palette[c].b);
+        if (d < minDist) minDist = d;
+      }
+
+      if (edgeRing1[pos]) {
+        // 1. Matte Choke: If boundary pixel is heavily contaminated with background, contract it
+        if (!isTrunk[pos] && edgeChoke >= 1 && minDist < bgTol * 0.45) {
+          result[idx + 3] = 0;
+          removed[pos] = 1;
+          continue;
         }
-      });
-    }
 
-    const boundaryContacts = leafContacts + barkContacts + otherContacts;
-    const leafBoundaryRatio = leafContacts / Math.max(1, boundaryContacts);
-    const isFoliageOpening =
-      !touchesFrame &&
-      tail <= maxCavityArea &&
-      leafContacts >= 8 &&
-      leafBoundaryRatio >= 0.42 &&
-      barkContacts <= Math.max(2, leafContacts * 0.85);
+        // 2. Subpixel Edge Translucency (Bordas Semitransparentes)
+        if (!isTrunk[pos]) {
+          const norm = Math.min(1, Math.max(0, (minDist - bgTol * 0.25) / Math.max(1, bgTol * 0.75)));
+          // Smooth alpha ramp: 35% to 75% for outer boundary layer
+          const softAlpha = 0.35 + 0.40 * norm;
+          result[idx + 3] = Math.min(240, Math.max(48, Math.round(softAlpha * 255)));
+        } else {
+          // Subtle antialiasing on trunk perimeter
+          result[idx + 3] = 230;
+        }
 
-    for (let i = 0; i < tail; i++) {
-      const pos = queue[i];
-      removed[pos] = isFoliageOpening ? 1 : 0;
-    }
-  }
+        // 3. Color Decontamination: replace contaminated sky RGB with pure interior foliage/wood RGB
+        const solid = findSolidInteriorColor(x, y);
+        if (solid) {
+          const decontamWeight = 0.88;
+          result[idx] = Math.round(source[idx] * (1 - decontamWeight) + solid.r * decontamWeight);
+          result[idx + 1] = Math.round(source[idx + 1] * (1 - decontamWeight) + solid.g * decontamWeight);
+          result[idx + 2] = Math.round(source[idx + 2] * (1 - decontamWeight) + solid.b * decontamWeight);
+        }
 
-  for (let pos = 0; pos < totalPixels; pos++) {
-    const offset = pos * 4;
-    if (source[offset + 3] === 0) {
-      result[offset + 3] = 0;
-      continue;
-    }
-    result[offset + 3] = removed[pos] === 1 ? 0 : 255;
-  }
+        // 4. Despill on boundary
+        if (despill > 0) {
+          if (hasBlueSky && result[idx + 2] > result[idx + 1] * 0.82) {
+            result[idx + 2] = Math.min(result[idx + 2], Math.round(result[idx + 1] * 0.78));
+          } else {
+            result[idx] = Math.max(0, Math.min(255, Math.round(result[idx] - (primaryBg.r - result[idx]) * despill * 0.20)));
+            result[idx + 1] = Math.max(0, Math.min(255, Math.round(result[idx + 1] - (primaryBg.g - result[idx + 1]) * despill * 0.20)));
+            result[idx + 2] = Math.max(0, Math.min(255, Math.round(result[idx + 2] - (primaryBg.b - result[idx + 2]) * despill * 0.20)));
+          }
+        }
+      } else if (edgeRing2[pos]) {
+        // Ring 2: deeper transition layer
+        if (!isTrunk[pos]) {
+          const norm = Math.min(1, Math.max(0, (minDist - bgTol * 0.30) / Math.max(1, bgTol * 0.70)));
+          const softAlpha = 0.80 + 0.18 * norm;
+          result[idx + 3] = Math.min(255, Math.max(190, Math.round(softAlpha * 255)));
+        } else {
+          result[idx + 3] = 255;
+        }
 
-  const edgeBackground = new Uint8Array(totalPixels);
-  for (let pos = 0; pos < totalPixels; pos++) {
-    if (removed[pos] === 1 || source[pos * 4 + 3] === 0) continue;
+        // Partial decontamination on layer 2
+        const solid = findSolidInteriorColor(x, y);
+        if (solid) {
+          const decontamWeight = 0.45;
+          result[idx] = Math.round(source[idx] * (1 - decontamWeight) + solid.r * decontamWeight);
+          result[idx + 1] = Math.round(source[idx + 1] * (1 - decontamWeight) + solid.g * decontamWeight);
+          result[idx + 2] = Math.round(source[idx + 2] * (1 - decontamWeight) + solid.b * decontamWeight);
+        }
 
-    let touchesRemoved = false;
-    visitNeighbours(pos, (next) => {
-      if (removed[next] === 1) touchesRemoved = true;
-    });
-    if (!touchesRemoved) continue;
-
-    const offset = pos * 4;
-    const match = matchBackgroundPalette(
-      source[offset], source[offset + 1], source[offset + 2],
-      palette, backgroundTolerance * 1.18
-    );
-
-    const vegetationHasStructure =
-      (isLeaf[pos] === 1 || isBark[pos] === 1) &&
-      (isStructural[pos] === 1 || gradients[pos] >= 12 || localTexture[pos] >= 18);
-
-    if (
-      !vegetationHasStructure &&
-      match.minDistance <= backgroundTolerance * 0.88 &&
-      gradients[pos] < 30 &&
-      localTexture[pos] < 28
-    ) {
-      edgeBackground[pos] = 1;
-    }
-  }
-
-  for (let pos = 0; pos < totalPixels; pos++) {
-    if (edgeBackground[pos] === 1) {
-      removed[pos] = 1;
-      result[pos * 4 + 3] = 0;
+        if (despill > 0 && hasBlueSky && result[idx + 2] > result[idx + 1] * 0.85) {
+          result[idx + 2] = Math.min(result[idx + 2], Math.round(result[idx + 1] * 0.82));
+        }
+      }
     }
   }
 
   tgtCtx.putImageData(output, 0, 0);
-  if (options.feather > 0) {
+  if (options.feather && options.feather > 0) {
     applyAlphaFeather(tgtCtx, width, height, Math.min(3, options.feather));
   }
 }
@@ -915,29 +1109,47 @@ export function applyAlphaFeather(
       const pos = y * width + x;
       const current = alpha[pos];
 
-      // Keep fully opaque subject pixels and fully transparent background
-      // pixels intact. This protects thin branches and small leaf tips.
-      if (current === 0 || current === 255) continue;
+      if (current === 0) continue;
 
+      // Only feather boundary pixels adjacent to transparent background (within radius r)
       let touchesTransparent = false;
+      for (let dy = -r; dy <= r; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
+        for (let dx = -r; dx <= r; dx++) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= width) continue;
+          if (alpha[ny * width + nx] === 0) {
+            touchesTransparent = true;
+            break;
+          }
+        }
+        if (touchesTransparent) break;
+      }
+
+      // Keep deep interior foreground 100% solid
+      if (!touchesTransparent) continue;
+
       let sum = 0;
       let weightSum = 0;
 
       for (let dy = -r; dy <= r; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= height) continue;
         for (let dx = -r; dx <= r; dx++) {
+          const nx = x + dx;
+          if (nx < 0 || nx >= width) continue;
           const d2 = dx * dx + dy * dy;
           if (d2 > r * r) continue;
-          const neighbourAlpha = alpha[(y + dy) * width + (x + dx)];
-          if (neighbourAlpha === 0) touchesTransparent = true;
+          const neighbourAlpha = alpha[ny * width + nx];
           const weight = Math.exp(-d2 / (2 * sigma * sigma));
           sum += neighbourAlpha * weight;
           weightSum += weight;
         }
       }
 
-      if (!touchesTransparent || weightSum === 0) continue;
+      if (weightSum === 0) continue;
       const smoothed = Math.round(sum / weightSum);
-      // Avoid turning a visible, partially covered edge into a hard hole.
       data[pos * 4 + 3] = Math.max(24, Math.min(254, smoothed));
     }
   }

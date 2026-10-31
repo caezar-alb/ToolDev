@@ -221,7 +221,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       const requestId = ++activeProcessingIdRef.current;
       const options: BgRemovalOptions = {
         tolerance,
-        feather: 0,
+        feather: activeFeather,
         targetColor,
         mode: currentMode === 'brush' ? 'ai' : currentMode,
         clickPoint,
@@ -241,7 +241,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
           const tgtCtx = tgtCanvas.getContext('2d');
           if (tgtCtx) {
             baseUnfeatheredImageDataRef.current = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
-            if (activeFeather > 0) {
+            if (activeFeather > 0 && options.mode !== 'foliage') {
               applyAlphaFeather(tgtCtx, tgtCanvas.width, tgtCanvas.height, activeFeather);
             }
           }
@@ -267,7 +267,9 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
     const tgtCtx = tgtCanvas.getContext('2d');
     if (!tgtCtx) return;
 
-    if (baseUnfeatheredImageDataRef.current) {
+    if (mode === 'foliage') {
+      runRemoval('foliage', undefined, newFeather, { tolerance, despillStrength, feather: newFeather });
+    } else if (baseUnfeatheredImageDataRef.current) {
       // Instant update: restore base unfeathered cutout and re-apply newly chosen feather radius
       tgtCtx.putImageData(baseUnfeatheredImageDataRef.current, 0, 0);
       if (newFeather > 0) {
@@ -327,8 +329,13 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
   };
 
 
-  // Specialized semantic segmentation + trimap + neural alpha-matting runner.
-  const handleExecuteFoliageAI = async (imgFile = file) => {
+  // High-speed specialized foliage piercing & alpha-matting runner.
+  const handleExecuteFoliageAI = async (
+    imgFile = file,
+    activeFeather = feather,
+    activeTolerance = tolerance,
+    activeDespill = despillStrength
+  ) => {
     if (!imgFile) return;
     const srcCanvas = sourceCanvasRef.current;
     const tgtCanvas = targetCanvasRef.current;
@@ -339,7 +346,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
     setIsProcessing(true);
     setHasFirstResult(false);
     setAiError(null);
-    setAiStatus({ stage: 'Preparando a segmentação neural da árvore...', percent: 5 });
+    setAiStatus({ stage: 'Iniciando vazamento de folhas e galhos...', percent: 10 });
 
     try {
       await executeFoliageNeuralMatting(
@@ -348,33 +355,41 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
         (status: FoliageProgressStatus) => {
           if (requestId === activeProcessingIdRef.current) setAiStatus(status);
         },
-        despillStrength
+        activeDespill,
+        activeTolerance,
+        activeFeather
       );
 
       if (requestId !== activeProcessingIdRef.current) return;
       const targetContext = tgtCanvas.getContext('2d');
       if (targetContext) {
-        // ViTMatte already returns an antialiased alpha matte. Do not blur it
-        // again with the generic feather filter.
         baseUnfeatheredImageDataRef.current = targetContext.getImageData(
           0, 0, tgtCanvas.width, tgtCanvas.height
         );
       }
 
       setHasFirstResult(true);
-      setAiStatus({ stage: 'Segmentação e alpha matting concluídos.', percent: 100 });
+      setAiStatus({ stage: 'Vazamento de folhas concluído com sucesso!', percent: 100 });
+      window.setTimeout(() => {
+        if (requestId !== activeProcessingIdRef.current) return;
+        setAiStatus(null);
+        setIsProcessing(false);
+      }, 200);
     } catch (error) {
       if (requestId !== activeProcessingIdRef.current) return;
-      console.error('Falha no fluxo neural de folhagens:', error);
+      console.error('Falha no recorte de folhagens:', error);
       const message = error instanceof Error ? error.message : 'Falha desconhecida.';
       setAiError(
-        `A IA de vegetação não conseguiu concluir o recorte: ${message} O original foi preservado; nenhum recorte simplificado foi aplicado.`
+        `Não foi possível concluir o vazamento de folhas: ${message}`
       );
       setHasFirstResult(false);
     } finally {
       if (requestId === activeProcessingIdRef.current) {
-        setAiStatus(null);
-        setIsProcessing(false);
+        window.setTimeout(() => {
+          if (requestId === activeProcessingIdRef.current && !isProcessing) {
+            setAiStatus(null);
+          }
+        }, 300);
       }
     }
   };
@@ -439,9 +454,9 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       handleExecuteAI(targetFile);
     } else if (selectedMode === 'foliage') {
       setTolerance(52);
-      setFeather(0);
+      setFeather(2);
       setDespillStrength(92);
-      handleExecuteFoliageAI(targetFile);
+      handleExecuteFoliageAI(targetFile, 2, 52, 92);
     } else if (selectedMode === 'hair') {
       setTolerance(36);
       setFeather(2);
@@ -880,7 +895,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 </label>
                 <span className="text-[11px] text-[#00e676] font-mono">
                   {mode === 'ai' && 'IA Neural ativa'}
-                  {mode === 'foliage' && 'Vazar Folhas ativo (tronco protegido)'}
+                  {mode === 'foliage' && 'Vazar Folhas ativo (furos vazados e tronco protegido)'}
                   {mode === 'hair' && 'Cabelos Finos ativo'}
                   {mode === 'brush' && 'Edição Manual ativa'}
                 </span>
@@ -916,14 +931,14 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                       ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
                       : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
                   }`}
-                  title="Remove céu entre folhas e galhos preservando o tronco"
+                  title="Remove céu e luz entre folhas e galhos preservando o tronco"
                 >
                   <div className="flex items-center gap-1.5 mb-1">
                     <Trees className="h-4 w-4 text-[#00e676] shrink-0" />
                     <span className="text-xs font-bold text-white">Vazar Folhas</span>
                   </div>
                   <span className="text-[10px] text-neutral-400 leading-tight">
-                    Plantas, árvores e copas (protege tronco)
+                    Vaza aberturas entre folhas e protege tronco
                   </span>
                 </button>
 
@@ -1073,15 +1088,23 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                     min="5"
                     max="85"
                     value={tolerance}
-                    onChange={(e) => setTolerance(parseInt(e.target.value))}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value);
+                      setTolerance(val);
+                      if (mode === 'foliage') {
+                        runRemoval('foliage', undefined, feather, { tolerance: val, despillStrength });
+                      } else if (mode === 'hair') {
+                        runRemoval('hair', undefined, feather, { tolerance: val, despillStrength });
+                      }
+                    }}
                     className="w-full accent-[#00e676] cursor-pointer"
                   />
                 </div>
 
-                {/* Suavidade da Borda (Feather) - Vem padrão na imagem e ajusta em tempo real */}
+                {/* Suavidade da Borda (Feather) - Transparência gradual subpixel anti-serrilhado */}
                 <div>
                   <div className="flex justify-between text-xs mb-1">
-                    <span className="text-neutral-300 font-medium">Suavidade da Borda (Feather)</span>
+                    <span className="text-neutral-300 font-medium">Bordas Semitransparentes (Feather)</span>
                     <span className="font-mono text-[#00e676] font-bold">{feather}px</span>
                   </div>
                   <input
@@ -1091,14 +1114,14 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                     value={feather}
                     onChange={(e) => handleFeatherChange(parseInt(e.target.value))}
                     className="w-full accent-[#00e676] cursor-pointer"
-                    title="Aumente ou diminua a suavidade das bordas e contornos em tempo real"
+                    title="Suaviza as bordas com transparência subpixel, eliminando a linha de contorno rígida"
                   />
                 </div>
 
-                {/* Despill / Remover Halo */}
+                {/* Descontaminação de Cores / Despill */}
                 <div>
                   <div className="flex justify-between text-xs mb-1">
-                    <span className="text-neutral-300">Remover Halo de Cor</span>
+                    <span className="text-neutral-300">Descontaminação de Cores</span>
                     <span className="font-mono text-[#00e676] font-semibold">{despillStrength}%</span>
                   </div>
                   <input
@@ -1106,8 +1129,17 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                     min="0"
                     max="100"
                     value={despillStrength}
-                    onChange={(e) => setDespillStrength(parseInt(e.target.value))}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value);
+                      setDespillStrength(val);
+                      if (mode === 'foliage') {
+                        runRemoval('foliage', undefined, feather, { tolerance, despillStrength: val });
+                      } else if (mode === 'hair') {
+                        runRemoval('hair', undefined, feather, { tolerance, despillStrength: val });
+                      }
+                    }}
                     className="w-full accent-[#00e676] cursor-pointer"
+                    title="Substitui luz ou cor do céu nas bordas semitransparentes pelas cores reais do interior das folhas (estilo Photoshop)"
                   />
                 </div>
               </div>
