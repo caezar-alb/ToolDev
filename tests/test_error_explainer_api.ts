@@ -193,6 +193,8 @@ function testErrorInputValidator() {
     "Meu projeto é muito interessante.",
     "Estou com um problema no meu projeto, me dê dicas.",
     "Quero conversar sobre programação.",
+    "O que é um timeout no asyncio?",
+    "I cannot attend the meeting tomorrow.",
   ];
 
   for (const input of validCases) {
