@@ -164,10 +164,12 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
 
   let systemPrompt = "";
   let userPrompt = "";
+  let ambiguousTimeouts: string[] = [];
 
   if (type === "explain") {
     const errorText = readString(payload.error, MAX_ERROR_LENGTH);
     const contextText = readString(payload.context, MAX_ERROR_LENGTH);
+    ambiguousTimeouts = findAmbiguousMillisecondValues(errorText + " " + contextText);
     if (errorText.length < 8) {
       return jsonResponse({ error: "Cole uma mensagem de erro mais completa para análise." }, 400);
     }
@@ -304,7 +306,6 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
       return jsonResponse({ error: "A IA retornou um diagnóstico em formato inesperado. Tente novamente." }, 502);
     }
 
-    const ambiguousTimeouts = findAmbiguousMillisecondValues(errorText + "\\n" + contextText);
     const analysis = normalizeAnalysis(parsed, ambiguousTimeouts);
     if (!analysis) {
       return jsonResponse({ error: "A resposta da IA veio incompleta. Tente novamente com mais detalhes." }, 502);
