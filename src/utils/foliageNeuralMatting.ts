@@ -411,7 +411,10 @@ export async function executeFoliageNeuralMatting(
   const image = models.runtime.RawImage.fromCanvas(processingCanvas).rgb();
 
   report(onProgress, 'Reconhecendo semanticamente árvore, folhas, galhos e céu...', 48);
-  const segments = await models.segmenter(image, { subtask: 'semantic' });
+  // SegFormer's image processor exposes post_process_semantic_segmentation.
+  // Transformers.js 4.3.2 auto-detects this method. Passing subtask explicitly
+  // hits a 4.3.2 pipeline bug that treats the mapped method name as a function.
+  const segments = await models.segmenter(image);
   const trimapData = buildVegetationTrimap(processingWidth, processingHeight, segments);
 
   report(onProgress, 'Gerando o trimap: fundo, primeiro plano e bordas desconhecidas...', 62);
