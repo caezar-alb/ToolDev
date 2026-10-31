@@ -92,8 +92,89 @@ async function testAmbiguousTimeoutIsNeverGuessed() {
   }
 }
 
-testAmbiguousTimeoutIsNeverGuessed()
-  .then(() => console.log("ErrorExplainer API regression test passed"))
+async function testResponseTextIsNormalized() {
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                category: "JavaScript",
+                runtime: "Node.js",
+                errorName: "ExampleError",
+                summary: "Mensagem de teste.",
+                cause: "Causa não confirmada.",
+                whyItHappens: "Detalhes adicionais não disponíveis.",
+                solutionSteps: ["Revise os dados recebidos."],
+                evidence: ["• Linha do log recebida."],
+                reportedContext: ["• O usuário relatou uma falha."],
+                hypotheses: ["• Possível falha externa."],
+                missingEvidence: ["• Stack trace completo."],
+                confidence: "low",
+                codeBefore: "",
+                codeAfter: "",
+                codeNote: "Não há código original.",
+                preventionTip: "&#x52;egistre a unidade explicitamente.",
+                severity: "medium",
+                needsClarification: false,
+                clarifyingQuestions: [],
+              }),
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+
+  try {
+    const origin = "https://tooldev.example";
+    const request = new Request(origin + "/api/ai", {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "explain",
+        error: "ExampleError: operation failed",
+      }),
+    });
+
+    const response = await onRequestPost({
+      request,
+      env: { GROQ_API_KEY: "test-key" },
+    });
+    const data = (await response.json()) as {
+      analysis?: {
+        evidence?: string[];
+        reportedContext?: string[];
+        hypotheses?: string[];
+        missingEvidence?: string[];
+        preventionTip?: string;
+      };
+    };
+
+    if (response.status !== 200) {
+      throw new Error(`Expected HTTP 200, received ${response.status}`);
+    }
+    const analysis = data.analysis;
+    if (analysis?.preventionTip !== "Registre a unidade explicitamente.") {
+      throw new Error("Numeric HTML entities must be decoded in user-facing prose");
+    }
+    const lists = [
+      ...(analysis?.evidence ?? []),
+      ...(analysis?.reportedContext ?? []),
+      ...(analysis?.hypotheses ?? []),
+      ...(analysis?.missingEvidence ?? []),
+    ];
+    if (lists.some((item) => /^[\\s]*[•●▪◦]/.test(item))) {
+      throw new Error("List markers must not be duplicated by the interface");
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+Promise.all([testAmbiguousTimeoutIsNeverGuessed(), testResponseTextIsNormalized()])
+  .then(() => console.log("ErrorExplainer API regression tests passed"))
   .catch((error) => {
     console.error(error);
     throw error;
