@@ -183,6 +183,8 @@ function testErrorInputValidator() {
     "Falha ao conectar ao banco de dados: ECONNREFUSED 127.0.0.1:5432",
     "Access to fetch was blocked by CORS policy: No 'Access-Control-Allow-Origin' header.",
     "npm ERR! missing script: build",
+    "Error: Hydration failed because the initial UI does not match.",
+    "Too many re-renders. React limits the number of renders.",
   ];
 
   const invalidCases = [
