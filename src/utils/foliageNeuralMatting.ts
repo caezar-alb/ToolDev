@@ -49,7 +49,7 @@ interface TransformersRuntime {
     from_pretrained(modelId: string): Promise<(image: RawImageLike, trimap: RawImageLike) => Promise<Record<string, unknown>>>;
   };
 
-  VitMatteForImageMatting: {
+  AutoModelForImageMatting: {
     from_pretrained(modelId: string): Promise<(inputs: Record<string, unknown>) => Promise<{ alphas: ModelTensor }>>;
   };
 
@@ -77,7 +77,7 @@ interface FoliageModels {
   matteModel: (inputs: Record<string, unknown>) => Promise<{ alphas: ModelTensor }>;
 }
 
-const TRANSFORMERS_CDN = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+const TRANSFORMERS_CDN = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 const SEGMENTATION_MODEL = 'Xenova/segformer-b0-finetuned-ade-512-512';
 const MATTING_MODEL = 'Xenova/vitmatte-small-distinctions-646';
 const MAX_PROCESSING_SIDE = 1024;
@@ -105,6 +105,15 @@ async function loadModels(
       const runtimeUrl: string = TRANSFORMERS_CDN;
       const runtime = await import(/* @vite-ignore */ runtimeUrl) as TransformersRuntime;
 
+      if (
+        typeof runtime.pipeline !== 'function' ||
+        typeof runtime.AutoProcessor?.from_pretrained !== 'function' ||
+        typeof runtime.AutoModelForImageMatting?.from_pretrained !== 'function' ||
+        typeof runtime.RawImage?.fromCanvas !== 'function'
+      ) {
+        throw new Error('A versão 4.3.2 do motor de IA foi carregada sem todas as APIs necessárias.');
+      }
+
       if (runtime.env) {
         runtime.env.allowLocalModels = false;
         if (runtime.env.backends?.onnx?.wasm) {
@@ -118,7 +127,17 @@ async function loadModels(
 
       report(onProgress, 'Carregando a rede de alpha matting para folhas e galhos...', 38);
       const processor = await runtime.AutoProcessor.from_pretrained(MATTING_MODEL);
-      const matteModel = await runtime.VitMatteForImageMatting.from_pretrained(MATTING_MODEL);
+      const matteModel = await runtime.AutoModelForImageMatting.from_pretrained(MATTING_MODEL);
+
+      if (typeof segmenter !== 'function') {
+        throw new Error('O modelo SegFormer carregou, mas não retornou uma função de inferência.');
+      }
+      if (typeof processor !== 'function') {
+        throw new Error('O AutoProcessor de ViTMatte não retornou uma função de processamento.');
+      }
+      if (typeof matteModel !== 'function') {
+        throw new Error('O modelo ViTMatte carregou, mas não retornou uma função de inferência.');
+      }
 
       return { runtime, segmenter, processor, matteModel };
     })().catch((error) => {
