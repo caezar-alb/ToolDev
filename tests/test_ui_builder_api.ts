@@ -2,7 +2,6 @@ import { onRequestPost } from "../functions/api/ui-builder";
 
 const originalFetch = globalThis.fetch;
 const image = "data:image/png;base64,iVBORw0KGgo=";
-const clientId = "test-device-id-1234567890";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -63,7 +62,7 @@ async function testSecretIsRequired() {
     const request = new Request(origin + "/api/ui-builder", {
       method: "POST",
       headers: { Origin: origin, "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "generate", image, clientId }),
+      body: JSON.stringify({ action: "generate", image }),
     });
 
     const response = await onRequestPost({
@@ -111,13 +110,12 @@ async function testGroqVisionGeneration() {
     const origin = "https://tooldev.example";
     const request = new Request(origin + "/api/ui-builder", {
       method: "POST",
-      headers: { Origin: origin, "Content-Type": "application/json" },
+      headers: { Origin: origin, "Content-Type": "application/json", Cookie: "forge_device=test-device-id-1234567890" },
       body: JSON.stringify({
         action: "generate",
         mode: "custom",
         image,
         prompt: "Adicione um personagem robótico animado.",
-        clientId,
       }),
     });
 
