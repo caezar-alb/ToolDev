@@ -29,19 +29,30 @@ export interface UsageResult {
   usage: UsageSnapshot;
 }
 
-export async function createUsageUserKey(
-  request: Request,
-  clientId: unknown
-): Promise<string | null> {
-  if (
-    typeof clientId !== "string" ||
-    !/^[A-Za-z0-9_-]{16,80}$/.test(clientId)
-  ) {
-    return null;
-  }
+const USAGE_DEVICE_COOKIE = "forge_device";
 
-  const ipAddress = request.headers.get("CF-Connecting-IP") || "local";
-  const source = new TextEncoder().encode(clientId + "|" + ipAddress);
+export function readUsageDeviceId(request: Request): string | null {
+  const cookieHeader = request.headers.get("Cookie") || "";
+  const match = cookieHeader.match(
+    /(?:^|;\\s*)forge_device=([A-Za-z0-9_-]{16,80})(?:;|$)/
+  );
+  return match ? match[1] : null;
+}
+
+export function createUsageDeviceId(): string {
+  return crypto.randomUUID().replace(/-/g, "");
+}
+
+export function usageDeviceCookie(deviceId: string): string {
+  return USAGE_DEVICE_COOKIE + "=" + deviceId +
+    "; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax";
+}
+
+export async function createUsageUserKey(request: Request): Promise<string | null> {
+  const deviceId = readUsageDeviceId(request);
+  if (!deviceId) return null;
+
+  const source = new TextEncoder().encode(deviceId);
   const digest = await crypto.subtle.digest("SHA-256", source);
 
   return Array.from(new Uint8Array(digest))
