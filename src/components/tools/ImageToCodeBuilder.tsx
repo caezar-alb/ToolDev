@@ -6,18 +6,25 @@ import {
   Code2,
   Copy,
   Download,
-  ExternalLink,
   Eye,
   FileCode2,
   ImagePlus,
   Loader2,
+  Monitor,
   RefreshCw,
-  Search,
+  ShieldCheck,
+  Smartphone,
   Sparkles,
   Upload,
   WandSparkles,
   X,
 } from "lucide-react";
+import {
+  formatUsageReset,
+  getAnonymousClientId,
+  getToolUsage,
+  type AiUsageSnapshot,
+} from "../../utils/anonymousUsage";
 
 type GeneratedCode = {
   summary: string;
@@ -27,21 +34,18 @@ type GeneratedCode = {
   assetNotes: string[];
 };
 
-type WebSource = {
-  title: string;
-  url: string;
-};
-
 type ApiResponse = {
   code?: GeneratedCode;
-  sources?: WebSource[];
   error?: string;
   model?: string;
-  searchedWeb?: boolean;
+  usage?: AiUsageSnapshot;
 };
 
-type CodeTab = "html" | "css" | "js";
+type GenerationAction = "generate" | "refine";
+type GenerationMode = "faithful" | "custom";
 type ResultTab = "preview" | "code";
+type CodeTab = "html" | "css" | "js";
+type PreviewSize = "desktop" | "mobile";
 
 const MAX_IMAGE_SIZE = 6 * 1024 * 1024;
 
@@ -72,7 +76,7 @@ function buildPreviewDocument(code: GeneratedCode): string {
   );
 }
 
-function buildExportHtml(code: GeneratedCode): string {
+function buildExportHtml(): string {
   return (
     "<!doctype html>\n<html lang=\"pt-BR\">\n<head>\n" +
     "  <meta charset=\"UTF-8\">\n" +
@@ -80,8 +84,8 @@ function buildExportHtml(code: GeneratedCode): string {
     "  <title>Interface gerada pelo ForgeDev</title>\n" +
     "  <link rel=\"stylesheet\" href=\"style.css\">\n" +
     "</head>\n<body>\n" +
-    code.html +
-    "\n  <script src=\"script.js\" defer></script>\n</body>\n</html>"
+    "{{HTML}}\n" +
+    "  <script src=\"script.js\" defer></script>\n</body>\n</html>"
   );
 }
 
@@ -89,16 +93,19 @@ export const ImageToCodeBuilder: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [mode, setMode] = useState<GenerationMode>("faithful");
   const [prompt, setPrompt] = useState("");
-  const [webSearch, setWebSearch] = useState(true);
+  const [refinement, setRefinement] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedCode, setGeneratedCode] = useState<GeneratedCode | null>(null);
-  const [sources, setSources] = useState<WebSource[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [resultTab, setResultTab] = useState<ResultTab>("preview");
   const [codeTab, setCodeTab] = useState<CodeTab>("html");
-  const [refinement, setRefinement] = useState("");
+  const [previewSize, setPreviewSize] = useState<PreviewSize>("desktop");
   const [copied, setCopied] = useState(false);
+  const [usage, setUsage] = useState<AiUsageSnapshot | null>(null);
+  const [usageUnavailable, setUsageUnavailable] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -106,12 +113,33 @@ export const ImageToCodeBuilder: React.FC = () => {
     };
   }, [imagePreview]);
 
+  useEffect(() => {
+    getToolUsage("ui-builder")
+      .then((result) => {
+        setUsage(result);
+        setUsageUnavailable(false);
+      })
+      .catch(() => setUsageUnavailable(true));
+  }, []);
+
+  const refreshUsage = async () => {
+    try {
+      const result = await getToolUsage("ui-builder");
+      setUsage(result);
+      setUsageUnavailable(false);
+      return result;
+    } catch {
+      setUsageUnavailable(true);
+      return null;
+    }
+  };
+
   const acceptFile = (file?: File) => {
     if (!file) return;
     setError(null);
 
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      setError("Use uma imagem PNG, JPG ou WebP.");
+      setError("Escolha uma imagem PNG, JPG ou WebP.");
       return;
     }
 
@@ -123,19 +151,44 @@ export const ImageToCodeBuilder: React.FC = () => {
     setImageFile(file);
     setImagePreview(URL.createObjectURL(file));
     setGeneratedCode(null);
-    setSources([]);
     setRefinement("");
+    setResultTab("preview");
   };
 
-  const runGeneration = async (action: "generate" | "refine") => {
+  const removeImage = () => {
+    setImageFile(null);
+    setImagePreview(null);
+    setGeneratedCode(null);
+    setError(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const runGeneration = async (action: GenerationAction) => {
     if (!imageFile) {
-      setError("Envie uma captura de tela ou imagem de referência primeiro.");
+      setError("Envie uma imagem de referência antes de gerar a interface.");
       return;
     }
+
+    const activePrompt = action === "refine" ? refinement.trim() : prompt.trim();
+
     if (action === "refine" && !generatedCode) return;
+    if (action === "refine" && !activePrompt) {
+      setError("Descreva o ajuste que deseja realizar.");
+      return;
+    }
+    if (action === "generate" && mode === "custom" && !activePrompt) {
+      setError("Descreva o que deseja alterar no modo personalizado.");
+      return;
+    }
+
+    if (usage && usage.remaining <= 0) {
+      setError("Você já utilizou suas 7 solicitações desta ferramenta. " + formatUsageReset(usage.resetAt));
+      return;
+    }
 
     setIsGenerating(true);
     setError(null);
+    setCopied(false);
 
     try {
       const image = await readFileAsDataUrl(imageFile);
@@ -144,21 +197,24 @@ export const ImageToCodeBuilder: React.FC = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action,
+          mode,
           image,
-          prompt: action === "refine" ? refinement : prompt,
-          webSearch,
+          prompt: activePrompt,
           code: action === "refine" ? generatedCode : undefined,
+          clientId: getAnonymousClientId(),
         }),
       });
 
       const data = (await response.json()) as ApiResponse;
+      if (data.usage) setUsage(data.usage);
+
       if (!response.ok || !data.code) {
-        throw new Error(data.error || "Não foi possível gerar o código.");
+        throw new Error(data.error || "Não foi possível gerar a interface.");
       }
 
       setGeneratedCode(data.code);
-      setSources(Array.isArray(data.sources) ? data.sources : []);
       setResultTab("preview");
+      setCodeTab("html");
       setRefinement("");
     } catch (generationError) {
       setError(
@@ -168,18 +224,21 @@ export const ImageToCodeBuilder: React.FC = () => {
       );
     } finally {
       setIsGenerating(false);
+      await refreshUsage();
     }
   };
 
   const currentCode = generatedCode ? generatedCode[codeTab] : "";
   const previewDocument = generatedCode ? buildPreviewDocument(generatedCode) : "";
+  const quotaRemaining = usage?.remaining ?? 7;
+  const quotaPercent = usage ? (usage.used / usage.limit) * 100 : 0;
 
   const copyCurrentCode = async () => {
     if (!currentCode) return;
     try {
       await navigator.clipboard.writeText(currentCode);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      window.setTimeout(() => setCopied(false), 1600);
     } catch {
       setError("Não foi possível copiar automaticamente. Selecione o código e copie manualmente.");
     }
@@ -189,27 +248,22 @@ export const ImageToCodeBuilder: React.FC = () => {
     if (!generatedCode) return;
 
     const zip = new JSZip();
-    zip.file("index.html", buildExportHtml(generatedCode));
+    const indexHtml = buildExportHtml().replace("{{HTML}}", generatedCode.html);
+    zip.file("index.html", indexHtml);
     zip.file("style.css", generatedCode.css);
     zip.file("script.js", generatedCode.js || "// Nenhum JavaScript adicional foi necessário.\n");
 
-    const sourceLines = sources.length
-      ? sources.map((source) => "- " + source.title + ": " + source.url).join("\n")
-      : "- Nenhuma fonte externa foi retornada nesta geração.";
-
-    const assetLines = generatedCode.assetNotes.length
+    const notes = generatedCode.assetNotes.length
       ? generatedCode.assetNotes.map((note) => "- " + note).join("\n")
-      : "- Nenhum recurso externo adicional foi indicado.";
+      : "- Nenhuma dependência externa foi indicada.";
 
     zip.file(
       "README.txt",
       "PROJETO GERADO PELO FORGEDEV\n\n" +
         generatedCode.summary +
-        "\n\nCOMO EXECUTAR\n1. Extraia todos os arquivos na mesma pasta.\n2. Abra index.html no navegador.\n3. Para recursos que dependem de servidor local, execute a pasta com um servidor estático.\n\nRECURSOS E OBSERVAÇÕES\n" +
-        assetLines +
-        "\n\nFONTES CONSULTADAS\n" +
-        sourceLines +
-        "\n\nConfira as licenças e os requisitos de atribuição dos recursos externos antes de publicar o projeto."
+        "\n\nCOMO EXECUTAR\n1. Extraia os arquivos na mesma pasta.\n2. Abra index.html no navegador.\n3. Recursos externos podem exigir conexão com a internet.\n\nOBSERVAÇÕES\n" +
+        notes +
+        "\n\nConfira licenças e atribuições de recursos externos antes de publicar."
     );
 
     const blob = await zip.generateAsync({ type: "blob" });
@@ -224,35 +278,47 @@ export const ImageToCodeBuilder: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-7 pb-12">
-      <section className="relative overflow-hidden rounded-3xl border border-[#26352d] bg-gradient-to-br from-[#14251c] via-[#151a18] to-[#171717] p-6 sm:p-8">
-        <div className="pointer-events-none absolute -right-12 -top-24 h-64 w-64 rounded-full bg-[#00e676]/10 blur-3xl" />
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#00e676]/25 bg-[#00e676]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#75ffb2]">
-              <Sparkles className="h-3.5 w-3.5" />
-              Gemini Vision + Google Search
+    <div className="mx-auto w-full max-w-7xl space-y-6 pb-12 text-neutral-100">
+      <section className="relative overflow-hidden rounded-[28px] border border-[#26372d] bg-gradient-to-br from-[#14251c] via-[#151b18] to-[#111] p-6 sm:p-8">
+        <div className="pointer-events-none absolute -right-16 -top-28 h-72 w-72 rounded-full bg-[#00e676]/10 blur-3xl" />
+        <div className="pointer-events-none absolute bottom-0 right-1/3 h-40 w-64 rounded-full bg-[#00e676]/[0.04] blur-3xl" />
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="max-w-2xl">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#00e676]/25 bg-[#00e676]/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#8affbf]">
+              <WandSparkles className="h-3.5 w-3.5" />
+              ForgeDev Studio · Groq Vision
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
+            <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">
               UI <span className="text-[#00e676]">to Code</span>
             </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">
-              Transforme uma captura de tela em uma interface funcional. A IA analisa o visual,
-              procura referências quando solicitado e monta HTML, CSS e JavaScript.
+            <p className="mt-3 max-w-xl text-sm leading-6 text-neutral-400">
+              Transforme uma referência visual em uma interface funcional. Envie a imagem,
+              escolha como a IA deve interpretá-la e refine o resultado até chegar ao que imaginou.
             </p>
           </div>
-          <div className="hidden h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-[#00e676]/20 bg-black/20 sm:flex">
-            <WandSparkles className="h-10 w-10 text-[#00e676]" />
+          <div className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/20 px-4 py-3 backdrop-blur-sm">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#00e676]/20 bg-[#00e676]/10 text-[#00e676]">
+              <Code2 className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-white">HTML · CSS · JS</div>
+              <div className="mt-1 text-[10px] text-neutral-500">Geração e refinamento visual</div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(340px,0.82fr)_minmax(0,1.18fr)]">
         <div className="space-y-5">
-          <div className="rounded-2xl border border-[#292929] bg-[#181818] p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-sm font-bold text-white">1. Imagem de referência</h2>
-              <span className="text-[10px] font-mono text-neutral-500">PNG / JPG / WEBP</span>
+          <section className="rounded-2xl border border-[#292f2b] bg-[#181a19] p-5 shadow-[0_12px_40px_rgba(0,0,0,0.16)]">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#00e676]">Etapa 01</div>
+                <h2 className="mt-1 text-sm font-bold text-white">Imagem de referência</h2>
+              </div>
+              <span className="rounded-lg border border-[#333936] bg-[#111413] px-2.5 py-1.5 text-[9px] font-mono text-neutral-500">
+                MÁX. 6 MB
+              </span>
             </div>
 
             <input
@@ -265,296 +331,424 @@ export const ImageToCodeBuilder: React.FC = () => {
 
             {imagePreview ? (
               <div className="space-y-3">
-                <div className="relative overflow-hidden rounded-xl border border-[#353535] bg-[#101010]">
+                <div className="group relative overflow-hidden rounded-xl border border-[#354239] bg-[#0d100e]">
                   <img
                     src={imagePreview}
                     alt="Imagem enviada como referência"
-                    className="max-h-64 w-full object-contain"
+                    className="max-h-[310px] min-h-[190px] w-full object-contain"
                   />
+                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 bg-gradient-to-t from-black/90 to-transparent px-3 pb-3 pt-10">
+                    <span className="min-w-0 truncate text-xs font-medium text-white">{imageFile?.name}</span>
+                    <button
+                      type="button"
+                      onClick={removeImage}
+                      aria-label="Remover imagem"
+                      className="shrink-0 rounded-lg border border-white/10 bg-black/50 p-2 text-neutral-300 transition hover:border-red-400/40 hover:text-red-300"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-neutral-500">
+                  <span>Referência carregada</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setImageFile(null);
-                      setImagePreview(null);
-                      setGeneratedCode(null);
-                      setSources([]);
-                    }}
-                    className="absolute right-2 top-2 rounded-lg border border-white/10 bg-black/75 p-2 text-white transition hover:bg-red-500/80"
-                    aria-label="Remover imagem"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="font-semibold text-[#7af9aa] transition hover:text-white"
                   >
-                    <X className="h-4 w-4" />
+                    Trocar imagem
                   </button>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-xs text-neutral-400">
-                  <span className="truncate">{imageFile?.name}</span>
-                  <span className="shrink-0">{((imageFile?.size || 0) / 1024 / 1024).toFixed(1)} MB</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="w-full rounded-xl border border-[#353535] bg-[#202020] px-3 py-2.5 text-xs font-semibold text-neutral-300 transition hover:border-[#00e676]/50 hover:text-white"
-                >
-                  Trocar imagem
-                </button>
               </div>
             ) : (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                onDragOver={(event) => event.preventDefault()}
+                onDragEnter={(event) => {
+                  event.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={(event) => {
+                  event.preventDefault();
+                  setIsDragging(false);
+                }}
                 onDrop={(event) => {
                   event.preventDefault();
+                  setIsDragging(false);
                   acceptFile(event.dataTransfer.files?.[0]);
                 }}
-                className="flex min-h-56 w-full flex-col items-center justify-center rounded-xl border border-dashed border-[#3d4b43] bg-[#111613] px-5 text-center transition hover:border-[#00e676]/70 hover:bg-[#142019]"
+                className={
+                  "flex min-h-[250px] w-full flex-col items-center justify-center rounded-xl border border-dashed px-5 text-center transition " +
+                  (isDragging
+                    ? "border-[#00e676] bg-[#00e676]/10"
+                    : "border-[#3a4940] bg-[#111613] hover:border-[#00e676]/65 hover:bg-[#142019]")
+                }
               >
-                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[#00e676]/10 text-[#00e676]">
-                  <ImagePlus className="h-6 w-6" />
+                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#00e676]/20 bg-[#00e676]/10 text-[#00e676]">
+                  <ImagePlus className="h-7 w-7" />
                 </div>
-                <span className="text-sm font-bold text-neutral-200">Enviar imagem ou arrastar aqui</span>
-                <span className="mt-2 text-xs text-neutral-500">Captura de tela, mockup ou referência visual</span>
-                <span className="mt-3 text-[10px] font-mono text-neutral-600">MÁXIMO: 6 MB</span>
+                <span className="text-sm font-bold text-neutral-100">Arraste sua imagem até aqui</span>
+                <span className="mt-2 text-xs text-neutral-500">ou clique para procurar no computador</span>
+                <span className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#343c37] bg-[#1b211d] px-3 py-2 text-[10px] font-bold text-neutral-300">
+                  <Upload className="h-3.5 w-3.5 text-[#00e676]" />
+                  Selecionar arquivo
+                </span>
+                <span className="mt-3 text-[9px] font-mono tracking-wider text-neutral-600">PNG · JPG · WEBP</span>
               </button>
             )}
-          </div>
+          </section>
 
-          <div className="rounded-2xl border border-[#292929] bg-[#181818] p-5">
-            <h2 className="mb-3 text-sm font-bold text-white">2. Descreva o resultado</h2>
-            <textarea
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-              placeholder="Ex.: mantenha o layout, mas adicione uma mulher robótica 3D animada à direita, com iluminação azul e movimentos suaves. Procure um modelo ou animação que possa ser usado no projeto."
-              rows={5}
-              maxLength={5000}
-              disabled={isGenerating}
-              className="w-full resize-y rounded-xl border border-[#333] bg-[#111] p-3 text-sm leading-6 text-neutral-200 outline-none transition placeholder:text-neutral-600 focus:border-[#00e676]/60 focus:ring-2 focus:ring-[#00e676]/10"
-            />
-            <div className="mt-2 flex justify-end text-[10px] text-neutral-600">
-              {prompt.length}/5000
+          <section className="rounded-2xl border border-[#292f2b] bg-[#181a19] p-5 shadow-[0_12px_40px_rgba(0,0,0,0.16)]">
+            <div className="mb-4">
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#00e676]">Etapa 02</div>
+              <h2 className="mt-1 text-sm font-bold text-white">Como deseja reconstruir?</h2>
+              <p className="mt-1 text-xs leading-5 text-neutral-500">Escolha o quanto a IA pode modificar a referência.</p>
             </div>
 
-            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-[#2f3c33] bg-[#111713] p-3">
-              <input
-                type="checkbox"
-                checked={webSearch}
-                onChange={(event) => setWebSearch(event.target.checked)}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setMode("faithful")}
                 disabled={isGenerating}
-                className="mt-0.5 h-4 w-4 accent-[#00e676]"
-              />
-              <span>
-                <span className="flex items-center gap-2 text-xs font-bold text-neutral-200">
-                  <Search className="h-3.5 w-3.5 text-[#00e676]" />
-                  Pesquisar recursos na internet
-                </span>
-                <span className="mt-1 block text-[11px] leading-5 text-neutral-500">
-                  Busca imagens, animações e referências externas. Pode consumir a cota de pesquisa do Google.
-                </span>
+                className={
+                  "rounded-xl border p-3.5 text-left transition " +
+                  (mode === "faithful"
+                    ? "border-[#00e676]/70 bg-[#00e676]/[0.07] shadow-[inset_0_0_0_1px_rgba(0,230,118,0.08)]"
+                    : "border-[#343936] bg-[#111413] hover:border-[#536258]")
+                }
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className={"flex h-9 w-9 items-center justify-center rounded-lg " + (mode === "faithful" ? "bg-[#00e676]/15 text-[#00e676]" : "bg-[#242a26] text-neutral-400")}>
+                    <Eye className="h-4 w-4" />
+                  </span>
+                  {mode === "faithful" && <Check className="h-4 w-4 text-[#00e676]" />}
+                </div>
+                <div className="mt-3 text-xs font-bold text-white">Fiel à referência</div>
+                <p className="mt-1 text-[10px] leading-4 text-neutral-500">
+                  Reproduz cores, posições, proporções e elementos sem redesenhar.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMode("custom")}
+                disabled={isGenerating}
+                className={
+                  "rounded-xl border p-3.5 text-left transition " +
+                  (mode === "custom"
+                    ? "border-[#00e676]/70 bg-[#00e676]/[0.07] shadow-[inset_0_0_0_1px_rgba(0,230,118,0.08)]"
+                    : "border-[#343936] bg-[#111413] hover:border-[#536258]")
+                }
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className={"flex h-9 w-9 items-center justify-center rounded-lg " + (mode === "custom" ? "bg-[#00e676]/15 text-[#00e676]" : "bg-[#242a26] text-neutral-400")}>
+                    <WandSparkles className="h-4 w-4" />
+                  </span>
+                  {mode === "custom" && <Check className="h-4 w-4 text-[#00e676]" />}
+                </div>
+                <div className="mt-3 text-xs font-bold text-white">Personalizar</div>
+                <p className="mt-1 text-[10px] leading-4 text-neutral-500">
+                  Mantém a identidade visual e aplica as mudanças que você descrever.
+                </p>
+              </button>
+            </div>
+
+            {mode === "custom" && (
+              <div className="mt-4">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-neutral-300">O que deseja modificar?</label>
+                  <span className="text-[10px] text-neutral-600">{prompt.length}/3000</span>
+                </div>
+                <textarea
+                  value={prompt}
+                  onChange={(event) => setPrompt(event.target.value)}
+                  rows={4}
+                  maxLength={3000}
+                  disabled={isGenerating}
+                  placeholder="Ex.: mantenha o layout e adicione uma mulher robótica 3D animada à direita, com iluminação azul. Não altere o cabeçalho nem os cards..."
+                  className="w-full resize-y rounded-xl border border-[#343936] bg-[#101311] p-3.5 text-xs leading-5 text-neutral-200 outline-none transition placeholder:text-neutral-600 focus:border-[#00e676]/60 focus:ring-2 focus:ring-[#00e676]/10"
+                />
+                <p className="mt-2 text-[10px] leading-4 text-neutral-600">
+                  A IA deve preservar tudo que não estiver incluído no seu pedido.
+                </p>
+              </div>
+            )}
+
+            {mode === "faithful" && (
+              <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#303a33] bg-[#111613] p-3">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#00e676]" />
+                <p className="text-[10px] leading-5 text-neutral-500">
+                  O modo fiel prioriza a reprodução visual. Nenhuma alteração será solicitada além do necessário para tornar a interface funcional.
+                </p>
+              </div>
+            )}
+
+            <div className="mt-5 flex items-center justify-between border-t border-[#2a302c] pt-4">
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold text-neutral-300">
+                  {usage ? usage.remaining + " de 7 gerações restantes" : "7 gerações por período"}
+                </div>
+                <div className="mt-1 text-[9px] text-neutral-600">
+                  {usage ? formatUsageReset(usage.resetAt) : "Renovação após 24 horas"}
+                </div>
+              </div>
+              <span className="shrink-0 rounded-lg border border-[#343936] bg-[#111413] px-2.5 py-1.5 text-[9px] font-mono text-neutral-500">
+                GROQ VISION
               </span>
-            </label>
+            </div>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#2a302c]">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#00a94f] to-[#00e676] transition-all"
+                style={{ width: quotaPercent + "%" }}
+              />
+            </div>
+            {usageUnavailable && (
+              <p className="mt-2 text-[10px] text-amber-300/80">
+                Não foi possível consultar a franquia. O servidor verificará o limite ao gerar.
+              </p>
+            )}
 
             <button
               type="button"
-              onClick={() => runGeneration("generate")}
-              disabled={!imageFile || isGenerating}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#00e676] px-4 py-3.5 text-sm font-black text-[#07130b] shadow-[0_0_24px_rgba(0,230,118,0.12)] transition hover:bg-[#46f99a] disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => void runGeneration("generate")}
+              disabled={!imageFile || isGenerating || (mode === "custom" && !prompt.trim()) || quotaRemaining <= 0}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#00e676] px-4 py-3.5 text-xs font-black uppercase tracking-[0.08em] text-[#06130b] shadow-[0_0_25px_rgba(0,230,118,0.13)] transition hover:bg-[#55f59a] disabled:cursor-not-allowed disabled:opacity-35"
             >
               {isGenerating ? (
-                <><Loader2 className="h-4 w-4 animate-spin" /> Analisando e construindo...</>
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Construindo interface...
+                </>
               ) : (
-                <><WandSparkles className="h-4 w-4" /> Gerar interface</>
+                <>
+                  <Sparkles className="h-4 w-4" />
+                  Gerar interface
+                </>
               )}
             </button>
-            <p className="mt-3 text-center text-[10px] leading-5 text-neutral-600">
-              Gemini 3.8 Flash · imagem processada no backend · chave protegida
+            <p className="mt-2 text-center text-[9px] leading-4 text-neutral-600">
+              Cada geração ou refinamento consome 1 solicitação.
             </p>
-          </div>
+          </section>
         </div>
 
         <div className="min-w-0 space-y-5">
           {error && (
-            <div className="flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-4 text-xs leading-5 text-amber-100">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
               <span>{error}</span>
             </div>
           )}
 
-          {!generatedCode && !isGenerating && (
-            <div className="flex min-h-[490px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#303030] bg-[#151515] px-6 text-center">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-[#00e676]/20 bg-[#00e676]/10">
-                <Eye className="h-8 w-8 text-[#00e676]" />
+          <section className="overflow-hidden rounded-2xl border border-[#292f2b] bg-[#181a19] shadow-[0_12px_40px_rgba(0,0,0,0.16)]">
+            <div className="flex flex-col gap-3 border-b border-[#2a302c] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#00e676]">Resultado</div>
+                <h2 className="mt-1 text-sm font-bold text-white">Sua interface</h2>
               </div>
-              <h2 className="text-lg font-bold text-white">Sua prévia aparecerá aqui</h2>
-              <p className="mt-2 max-w-md text-sm leading-6 text-neutral-500">
-                Envie uma imagem e gere uma versão funcional. Depois, ajuste o resultado conversando com a IA ou baixe os arquivos.
-              </p>
-            </div>
-          )}
-
-          {isGenerating && (
-            <div className="flex min-h-[490px] flex-col items-center justify-center rounded-2xl border border-[#263b2d] bg-[#151a17] px-6 text-center">
-              <Loader2 className="h-12 w-12 animate-spin text-[#00e676]" />
-              <h2 className="mt-5 text-lg font-bold text-white">Construindo sua interface</h2>
-              <p className="mt-2 max-w-md text-sm leading-6 text-neutral-500">
-                A IA está analisando a composição, criando os arquivos e verificando referências visuais.
-              </p>
-            </div>
-          )}
-
-          {generatedCode && !isGenerating && (
-            <>
-              <div className="rounded-2xl border border-[#292929] bg-[#181818] p-4 sm:p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#00e676]">
-                      <Check className="h-4 w-4" /> Interface gerada
-                    </div>
-                    <p className="mt-2 text-sm leading-6 text-neutral-300">{generatedCode.summary}</p>
+              {generatedCode && !isGenerating && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center rounded-lg border border-[#343936] bg-[#111413] p-1">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewSize("desktop")}
+                      aria-label="Visualização desktop"
+                      className={"rounded-md p-2 transition " + (previewSize === "desktop" ? "bg-[#28342c] text-[#00e676]" : "text-neutral-500 hover:text-white")}
+                    >
+                      <Monitor className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewSize("mobile")}
+                      aria-label="Visualização mobile"
+                      className={"rounded-md p-2 transition " + (previewSize === "mobile" ? "bg-[#28342c] text-[#00e676]" : "text-neutral-500 hover:text-white")}
+                    >
+                      <Smartphone className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                   <button
                     type="button"
                     onClick={downloadProject}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[#00e676]/30 bg-[#00e676]/10 px-4 py-2.5 text-xs font-bold text-[#75ffb2] transition hover:bg-[#00e676]/20"
+                    className="inline-flex items-center gap-2 rounded-lg border border-[#00e676]/30 bg-[#00e676]/10 px-3 py-2 text-[10px] font-bold text-[#8affbf] transition hover:bg-[#00e676]/20"
                   >
-                    <Download className="h-4 w-4" /> Baixar ZIP
+                    <Download className="h-3.5 w-3.5" />
+                    Exportar ZIP
                   </button>
                 </div>
-              </div>
+              )}
+            </div>
 
-              <div className="overflow-hidden rounded-2xl border border-[#292929] bg-[#181818]">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2a2a2a] px-4 py-3">
-                  <div className="flex items-center gap-1 rounded-lg bg-[#111] p-1">
+            {isGenerating ? (
+              <div className="flex min-h-[520px] flex-col items-center justify-center bg-[#111413] px-6 text-center">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#00e676]/20 bg-[#00e676]/10">
+                  <Loader2 className="h-8 w-8 animate-spin text-[#00e676]" />
+                </div>
+                <h3 className="mt-5 text-base font-bold text-white">Dando forma à sua interface</h3>
+                <p className="mt-2 max-w-sm text-xs leading-5 text-neutral-500">
+                  A IA está analisando a composição e escrevendo HTML, CSS e JavaScript para reconstruir a referência.
+                </p>
+              </div>
+            ) : generatedCode ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2a302c] bg-[#141715] px-4 py-3">
+                  <div className="flex items-center gap-1 rounded-lg bg-[#0e110f] p-1">
                     <button
                       type="button"
                       onClick={() => setResultTab("preview")}
-                      className={"inline-flex items-center gap-2 rounded-md px-3 py-2 text-xs font-bold transition " + (resultTab === "preview" ? "bg-[#252525] text-[#00e676]" : "text-neutral-500 hover:text-white")}
+                      className={"inline-flex items-center gap-2 rounded-md px-3 py-2 text-[10px] font-bold transition " + (resultTab === "preview" ? "bg-[#27332b] text-[#79f6a6]" : "text-neutral-500 hover:text-white")}
                     >
-                      <Eye className="h-3.5 w-3.5" /> Prévia
+                      <Eye className="h-3.5 w-3.5" />
+                      Prévia
                     </button>
                     <button
                       type="button"
                       onClick={() => setResultTab("code")}
-                      className={"inline-flex items-center gap-2 rounded-md px-3 py-2 text-xs font-bold transition " + (resultTab === "code" ? "bg-[#252525] text-[#00e676]" : "text-neutral-500 hover:text-white")}
+                      className={"inline-flex items-center gap-2 rounded-md px-3 py-2 text-[10px] font-bold transition " + (resultTab === "code" ? "bg-[#27332b] text-[#79f6a6]" : "text-neutral-500 hover:text-white")}
                     >
-                      <Code2 className="h-3.5 w-3.5" /> Código
+                      <Code2 className="h-3.5 w-3.5" />
+                      Código
                     </button>
                   </div>
-                  {resultTab === "preview" ? (
-                    <span className="text-[10px] font-mono text-neutral-600">IFRAME SANDBOX</span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={copyCurrentCode}
-                      className="inline-flex items-center gap-2 rounded-lg border border-[#333] px-3 py-2 text-xs font-semibold text-neutral-300 transition hover:border-[#00e676]/40 hover:text-white"
-                    >
-                      {copied ? <Check className="h-3.5 w-3.5 text-[#00e676]" /> : <Copy className="h-3.5 w-3.5" />}
-                      {copied ? "Copiado" : "Copiar código"}
-                    </button>
-                  )}
+                  <div className="text-[9px] font-mono text-neutral-600">
+                    {mode === "faithful" ? "RECONSTRUÇÃO FIEL" : "PERSONALIZADA"}
+                  </div>
                 </div>
 
                 {resultTab === "preview" ? (
-                  <iframe
-                    title="Prévia da interface gerada"
-                    srcDoc={previewDocument}
-                    sandbox="allow-scripts"
-                    referrerPolicy="no-referrer"
-                    className="h-[620px] w-full bg-white"
-                  />
+                  <div className="flex min-h-[520px] justify-center overflow-auto bg-[#0d100e] p-3 sm:p-5">
+                    <iframe
+                      title="Prévia da interface gerada"
+                      srcDoc={previewDocument}
+                      sandbox="allow-scripts"
+                      referrerPolicy="no-referrer"
+                      style={{ width: previewSize === "mobile" ? "390px" : "100%" }}
+                      className="min-h-[500px] max-w-full rounded-lg border border-[#303833] bg-white shadow-2xl"
+                    />
+                  </div>
                 ) : (
-                  <div className="min-w-0">
-                    <div className="flex gap-1 border-b border-[#292929] px-3 pt-3">
-                      {(["html", "css", "js"] as CodeTab[]).map((tab) => (
-                        <button
-                          type="button"
-                          key={tab}
-                          onClick={() => {
-                            setCodeTab(tab);
-                            setCopied(false);
-                          }}
-                          className={"rounded-t-lg border-b-2 px-4 py-2 text-xs font-bold uppercase " + (codeTab === tab ? "border-[#00e676] bg-[#202020] text-[#00e676]" : "border-transparent text-neutral-500 hover:text-white")}
-                        >
-                          {tab}
-                        </button>
-                      ))}
+                  <div className="min-w-0 bg-[#101311]">
+                    <div className="flex items-center justify-between border-b border-[#272e29] px-3 pt-3">
+                      <div className="flex gap-1">
+                        {(["html", "css", "js"] as CodeTab[]).map((tab) => (
+                          <button
+                            type="button"
+                            key={tab}
+                            onClick={() => {
+                              setCodeTab(tab);
+                              setCopied(false);
+                            }}
+                            className={"rounded-t-lg border-b-2 px-4 py-2 text-[10px] font-bold uppercase tracking-wider transition " + (codeTab === tab ? "border-[#00e676] bg-[#1b211d] text-[#00e676]" : "border-transparent text-neutral-500 hover:text-white")}
+                          >
+                            {tab}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={copyCurrentCode}
+                        className="mb-1 inline-flex items-center gap-2 rounded-lg border border-[#343936] px-3 py-2 text-[10px] font-semibold text-neutral-300 transition hover:border-[#00e676]/40 hover:text-white"
+                      >
+                        {copied ? <Check className="h-3.5 w-3.5 text-[#00e676]" /> : <Copy className="h-3.5 w-3.5" />}
+                        {copied ? "Copiado" : "Copiar"}
+                      </button>
                     </div>
-                    <pre className="max-h-[620px] overflow-auto p-4 text-left text-xs leading-6 text-[#d4e9dc]">
+                    <pre className="max-h-[560px] min-h-[450px] overflow-auto p-4 text-left text-[11px] leading-6 text-[#d4e9dc]">
                       <code>{currentCode || "// Nenhum JavaScript adicional foi necessário."}</code>
                     </pre>
                   </div>
                 )}
-              </div>
-
-              {(generatedCode.assetNotes.length > 0 || sources.length > 0) && (
-                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                  {generatedCode.assetNotes.length > 0 && (
-                    <div className="rounded-2xl border border-[#292929] bg-[#181818] p-5">
-                      <h3 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white">
-                        <FileCode2 className="h-4 w-4 text-[#00e676]" /> Recursos e observações
-                      </h3>
-                      <ul className="space-y-2">
-                        {generatedCode.assetNotes.map((note, index) => (
-                          <li key={index} className="text-xs leading-5 text-neutral-400">• {note}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {sources.length > 0 && (
-                    <div className="rounded-2xl border border-[#292929] bg-[#181818] p-5">
-                      <h3 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white">
-                        <Search className="h-4 w-4 text-[#00e676]" /> Referências encontradas
-                      </h3>
-                      <ul className="space-y-2">
-                        {sources.map((source) => (
-                          <li key={source.url} className="flex items-start gap-2 text-xs">
-                            <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#00e676]" />
-                            <a href={source.url} target="_blank" rel="noreferrer" className="break-all text-neutral-400 transition hover:text-[#75ffb2]">
-                              {source.title}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
+              </>
+            ) : (
+              <div className="flex min-h-[520px] flex-col items-center justify-center bg-[#111413] px-6 text-center">
+                <div className="relative mb-5 flex h-20 w-20 items-center justify-center rounded-[26px] border border-[#00e676]/15 bg-[#00e676]/[0.06]">
+                  <Eye className="h-9 w-9 text-[#00e676]/80" />
+                  <div className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-lg border border-[#303c33] bg-[#1a211c] text-[#7cf6a8]">
+                    <Code2 className="h-3.5 w-3.5" />
+                  </div>
                 </div>
-              )}
+                <h3 className="text-base font-bold text-white">O espaço da sua criação</h3>
+                <p className="mt-2 max-w-sm text-xs leading-6 text-neutral-500">
+                  Quando você gerar a interface, a prévia aparecerá aqui. Depois, você poderá alternar entre o resultado visual e os arquivos de código.
+                </p>
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-[9px] font-mono text-neutral-600">
+                  <span className="rounded-md border border-[#303833] bg-[#171b18] px-2.5 py-1.5">HTML</span>
+                  <span className="rounded-md border border-[#303833] bg-[#171b18] px-2.5 py-1.5">CSS</span>
+                  <span className="rounded-md border border-[#303833] bg-[#171b18] px-2.5 py-1.5">JAVASCRIPT</span>
+                </div>
+              </div>
+            )}
+          </section>
 
-              <div className="rounded-2xl border border-[#292929] bg-[#181818] p-5">
-                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-white">
-                  <RefreshCw className="h-4 w-4 text-[#00e676]" /> Refinar o resultado
-                </h3>
+          {generatedCode && !isGenerating && (
+            <>
+              <section className="rounded-2xl border border-[#292f2b] bg-[#181a19] p-5">
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#00e676]/20 bg-[#00e676]/10 text-[#00e676]">
+                    <Check className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white">Interface gerada</div>
+                    <p className="mt-1 text-xs leading-5 text-neutral-400">{generatedCode.summary}</p>
+                  </div>
+                </div>
+                {generatedCode.assetNotes.length > 0 && (
+                  <div className="mt-4 border-t border-[#2b322d] pt-3">
+                    <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-neutral-300">
+                      <FileCode2 className="h-3.5 w-3.5 text-[#00e676]" />
+                      Recursos e observações
+                    </div>
+                    <ul className="space-y-1.5">
+                      {generatedCode.assetNotes.map((note, index) => (
+                        <li key={index} className="text-[10px] leading-5 text-neutral-500">• {note}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+
+              <section className="rounded-2xl border border-[#292f2b] bg-[#181a19] p-5">
+                <div className="mb-3 flex items-center gap-2">
+                  <RefreshCw className="h-4 w-4 text-[#00e676]" />
+                  <h3 className="text-xs font-bold text-white">Refinar esta versão</h3>
+                </div>
                 <textarea
                   value={refinement}
                   onChange={(event) => setRefinement(event.target.value)}
                   rows={3}
-                  maxLength={5000}
-                  placeholder="Ex.: aumente o personagem, deixe a animação mais suave, aproxime as cores da referência e melhore a versão mobile..."
-                  disabled={isGenerating}
-                  className="w-full resize-y rounded-xl border border-[#333] bg-[#111] p-3 text-sm leading-6 text-neutral-200 outline-none placeholder:text-neutral-600 focus:border-[#00e676]/60"
+                  maxLength={3000}
+                  disabled={isGenerating || quotaRemaining <= 0}
+                  placeholder="Ex.: aumente o espaço entre os cards, deixe a animação mais suave e mantenha as cores exatamente como estão..."
+                  className="w-full resize-y rounded-xl border border-[#343936] bg-[#101311] p-3.5 text-xs leading-5 text-neutral-200 outline-none transition placeholder:text-neutral-600 focus:border-[#00e676]/60"
                 />
                 <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <span className="text-[10px] text-neutral-600">A imagem original será enviada novamente para manter a referência.</span>
+                  <span className="text-[10px] leading-4 text-neutral-600">
+                    A imagem original será enviada novamente para preservar a referência.
+                  </span>
                   <button
                     type="button"
-                    onClick={() => runGeneration("refine")}
-                    disabled={isGenerating}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#252525] px-4 py-3 text-xs font-bold text-white transition hover:bg-[#303830] disabled:opacity-50"
+                    onClick={() => void runGeneration("refine")}
+                    disabled={!refinement.trim() || isGenerating || quotaRemaining <= 0}
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[#00e676]/30 bg-[#00e676]/10 px-4 py-3 text-[10px] font-bold text-[#8affbf] transition hover:bg-[#00e676]/20 disabled:cursor-not-allowed disabled:opacity-35"
                   >
-                    {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-[#00e676]" />}
+                    <Sparkles className="h-3.5 w-3.5" />
                     Aplicar ajustes
                   </button>
                 </div>
-              </div>
+              </section>
             </>
           )}
         </div>
-      </section>
+      </div>
 
-      <div className="flex items-start gap-3 rounded-xl border border-[#303030] bg-[#151515] p-4 text-[11px] leading-5 text-neutral-500">
-        <Upload className="mt-0.5 h-4 w-4 shrink-0 text-[#00e676]" />
+      <div className="flex items-start gap-3 rounded-xl border border-[#303833] bg-[#141816] p-4 text-[10px] leading-5 text-neutral-500">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#00e676]" />
         <p>
-          A prévia roda em um iframe isolado. Recursos externos podem depender de conexão com a internet,
-          disponibilidade do servidor de origem e licença do criador. Antes de publicar, confira as condições
-          de uso e atribuição de cada imagem, modelo ou animação.
+          Sua imagem é enviada ao backend do ForgeDev para análise pela Groq. A chave da API permanece protegida no servidor.
+          A prévia é executada em um iframe isolado. Evite enviar capturas que contenham senhas, tokens ou dados pessoais.
         </p>
       </div>
     </div>
