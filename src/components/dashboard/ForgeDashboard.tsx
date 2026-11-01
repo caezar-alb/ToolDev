@@ -7,18 +7,19 @@ import {
   RefreshCw,
   Kanban,
   Wrench,
-  Split,
   Bug,
   WandSparkles,
 } from 'lucide-react';
+import { detectUserLocale } from '../../utils/i18n';
 
 interface ToolItem {
   id: string;
   titleTop: string;
   titleBottom: string;
   description: string;
-  iconType: 'sparkles' | 'qr' | 'folder' | 'converter' | 'kanban' | 'utilities' | 'workspace' | 'bug' | 'ai';
+  iconType: 'sparkles' | 'qr' | 'folder' | 'converter' | 'kanban' | 'utilities' | 'bug' | 'ai';
   tags: string[];
+  badge?: 'NOVO' | 'BETA';
 }
 
 interface ForgeDashboardProps {
@@ -31,6 +32,9 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
   isGlowActive = true,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Detect user locale (defaults to pt-BR)
+  const locale = useMemo(() => detectUserLocale(), []);
 
   // Dynamic greeting based on current local hour
   const greeting = useMemo(() => {
@@ -47,79 +51,74 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
     };
   }, []);
 
-  // Tools grouped together with uniform size and presentation
+  // Ordered tools: 1. UI Builder (NOVO), 2. Remover de Fundo (BETA), 3. Explicador de Erros (NOVO), etc.
   const allTools: ToolItem[] = [
+    {
+      id: 'ui-builder',
+      titleTop: 'GERADOR DE',
+      titleBottom: 'INTERFACES (UI)',
+      badge: 'NOVO',
+      description: 'Gere código HTML, CSS e JavaScript funcional a partir de imagem ou prompt com IA.',
+      iconType: 'ai',
+      tags: ['gerador de ui', 'ui to code', 'interface', 'html', 'css', 'javascript', 'screenshot', 'design', 'codigo'],
+    },
     {
       id: 'remover',
       titleTop: 'REMOVEDOR',
       titleBottom: 'DE FUNDO',
-      description: 'Remova fundos com precisão, matting sub-pixel e zero halos.',
+      badge: 'BETA',
+      description: 'Remova fundos com precisão profissional, preservando detalhes finos, folhas e fios.',
       iconType: 'sparkles',
-      tags: ['remover fundo', 'recorte', 'transparente', 'png', 'cabelo', 'ia', 'matting'],
-    },
-    {
-      id: 'qr',
-      titleTop: 'GERADOR QR',
-      titleBottom: 'CODE',
-      description: 'Crie QR Codes customizados para Wi-Fi, links, vCard e PIX.',
-      iconType: 'qr',
-      tags: ['gerador qr code', 'qrcode', 'wifi', 'pix', 'vcard', 'link'],
+      tags: ['removedor de fundo', 'recorte', 'transparente', 'png', 'remover fundo', 'folhas', 'cabelo', 'matting'],
     },
     {
       id: 'errors',
       titleTop: 'EXPLICADOR',
-      titleBottom: 'DE ERROS & IA',
-      description: 'Cole o erro ou converse com a IA local sem API para diagnosticar e corrigir.',
+      titleBottom: 'DE ERROS & CÓDIGO',
+      badge: 'NOVO',
+      description: 'Cole erros, bugs ou trechos de código para obter diagnóstico, solução e correção rápida.',
       iconType: 'bug',
-      tags: ['explicador de erros', 'ia', 'offline', 'erros', 'debugger', 'stack trace', 'bug', 'terminal', 'sem api'],
+      tags: ['explicador de erros', 'erros', 'debugger', 'stack trace', 'bug', 'terminal', 'diagnostico', 'ia'],
     },
     {
-      id: 'ui-builder',
-      titleTop: 'UI TO',
-      titleBottom: 'CODE AI',
-      description: 'Transforme screenshots em interfaces HTML, CSS e JS com IA e referências da web.',
-      iconType: 'ai',
-      tags: ['ui to code', 'screenshot', 'html', 'css', 'javascript', 'gemini', 'design', 'interface', 'imagem para código'],
+      id: 'qr',
+      titleTop: 'GERADOR DE',
+      titleBottom: 'QR CODE',
+      description: 'Crie QR Codes personalizados e instantâneos para links, Wi-Fi, PIX e contatos.',
+      iconType: 'qr',
+      tags: ['gerador de qr code', 'qrcode', 'wifi', 'pix', 'vcard', 'link', 'personalizado'],
     },
     {
       id: 'organizer',
-      titleTop: 'ASSET',
-      titleBottom: 'ORGANIZER',
-      description: 'Agrupe, renomeie em lote e inspecione dimensões dos arquivos.',
+      titleTop: 'ORGANIZADOR',
+      titleBottom: 'DE ASSETS',
+      description: 'Agrupe, categorize, renomeie em lote e inspecione dimensões dos arquivos do projeto.',
       iconType: 'folder',
-      tags: ['asset organizer', 'arquivos', 'lote', 'imagens', 'organizar'],
+      tags: ['organizador de assets', 'arquivos', 'lote', 'imagens', 'organizar', 'dimensoes'],
     },
     {
       id: 'converter',
-      titleTop: 'CONVERSOR DE',
-      titleBottom: 'IMAGENS',
-      description: 'Converta PNG, WebP, JPG, SVG e AVIF com compressão otimizada.',
+      titleTop: 'CONVERSOR',
+      titleBottom: 'DE IMAGENS',
+      description: 'Converta arquivos entre PNG, WebP, JPG, SVG e AVIF com compressão otimizada.',
       iconType: 'converter',
-      tags: ['conversor', 'converter', 'webp', 'png', 'jpg', 'avif', 'svg'],
+      tags: ['conversor de imagens', 'converter', 'webp', 'png', 'jpg', 'avif', 'svg', 'compressao'],
     },
     {
       id: 'kanban',
-      titleTop: 'KANBAN &',
-      titleBottom: 'TAREFAS',
-      description: 'Quadro ágil completo com status, prioridades e estimativas.',
+      titleTop: 'QUADRO DE',
+      titleBottom: 'TAREFAS & KANBAN',
+      description: 'Gerencie tarefas, sprints, prioridades e estimativas de desenvolvimento com agilidade.',
       iconType: 'kanban',
-      tags: ['kanban', 'tarefas', 'todo', 'produtividade', 'sprint'],
+      tags: ['quadro de tarefas', 'kanban', 'tarefas', 'todo', 'produtividade', 'sprint', 'agil'],
     },
     {
       id: 'utilities',
-      titleTop: 'DEV',
-      titleBottom: 'UTILITIES',
-      description: 'Formatador JSON, Base64, gerador de hashes, UUID e regex.',
+      titleTop: 'UTILITÁRIOS',
+      titleBottom: 'DO DESENVOLVEDOR',
+      description: 'Formatador JSON, Base64, gerador de hashes, UUID, decodificadores e testador de regex.',
       iconType: 'utilities',
-      tags: ['dev utilities', 'json', 'base64', 'hash', 'uuid', 'regex'],
-    },
-    {
-      id: 'workspace',
-      titleTop: 'WORKSPACE',
-      titleBottom: 'SPLIT',
-      description: 'Trabalhe com duas ferramentas simultâneas lado a lado.',
-      iconType: 'workspace',
-      tags: ['workspace split', 'split', 'tela dividida', 'multitarefa'],
+      tags: ['utilitarios do desenvolvedor', 'dev utilities', 'json', 'base64', 'hash', 'uuid', 'regex'],
     },
   ];
 
@@ -217,12 +216,6 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
             <Wrench className="w-9 h-9 stroke-[2.3]" />
           </div>
         );
-      case 'workspace':
-        return (
-          <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
-            <Split className="w-9 h-9 stroke-[2.3]" />
-          </div>
-        );
     }
   };
 
@@ -242,18 +235,18 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
         <div className="absolute bottom-0 inset-x-0 h-80 bg-gradient-to-t from-[#0a0a0a] via-[#111111]/60 to-transparent" />
       </div>
 
-      {/* Main Hero Header matching screenshot typography */}
+      {/* Main Hero Header */}
       <div className="w-full max-w-4xl mx-auto text-center flex flex-col items-center">
-        {/* Dynamic Greeting in 2 lines with bold font */}
+        {/* Dynamic Greeting */}
         <h1 className="text-2xl sm:text-3xl md:text-5xl font-black tracking-tight uppercase leading-[1.15] text-white">
           {greeting.top}
           <br />
           {greeting.bottom}
         </h1>
 
-        {/* Subtitle matching screenshot text */}
+        {/* Subtitle */}
         <p className="mt-3.5 text-xs sm:text-sm font-semibold tracking-wider uppercase max-w-2xl text-neutral-400">
-          REMOVA FUNDO, GERE QR CODES, COVERTA ARQUIVOS DE FORMA 100% GRATUITA
+          GERE INTERFACES, REMOVA FUNDOS, CRIE QR CODES E CONVERTA ARQUIVOS 100% GRATUITO
         </p>
 
         {/* Search Bar Capsule in #111111 and dark gray */}
@@ -264,7 +257,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar ferramenta"
+              placeholder="Buscar ferramenta pelo nome, função ou formato..."
               className="w-full text-sm sm:text-base rounded-full py-3.5 pl-14 pr-12 focus:outline-none focus:ring-2 focus:ring-[#00e676]/30 transition-all shadow-inner bg-[#181818] border border-[#2a2a2a] hover:border-[#383838] focus:border-[#00e676] text-white placeholder-neutral-500 shadow-black/60"
             />
             {searchQuery && (
@@ -281,7 +274,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
 
       {/* 
         Unified Tool Grid:
-        All 8 tools together with identical, refined, compact sizing and glowing icons in #111111 / Gray
+        8 tools with uniform gray cards, no blue, with distinctive top bar badges for NOVO / BETA
       */}
       <div className="w-full max-w-5xl mx-auto mt-10 sm:mt-12">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4 lg:gap-5">
@@ -289,18 +282,38 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
             <div
               key={tool.id}
               onClick={() => onSelectTab(tool.id)}
-              className={`group relative rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 transform hover:-translate-y-1 min-h-[160px] sm:min-h-[175px] bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] hover:border-[#00e676]/70 shadow-lg shadow-black/40 ${
+              className={`group relative rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 transform hover:-translate-y-1 min-h-[160px] sm:min-h-[175px] bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] hover:border-[#00e676]/70 shadow-lg shadow-black/40 overflow-hidden ${
                 isGlowActive
                   ? 'hover:shadow-[0_8px_25px_rgba(0,230,118,0.22)]'
                   : 'hover:shadow-[0_8px_25px_rgba(0,0,0,0.6)]'
               }`}
             >
+              {/* Distinctive Top Bar Badge */}
+              {tool.badge && (
+                <div className="absolute top-0 inset-x-0 flex justify-center z-10 pointer-events-none">
+                  <div
+                    className={`px-3 py-0.5 rounded-b-md text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 border-b border-x ${
+                      tool.badge === 'NOVO'
+                        ? 'bg-[#142319] text-[#00e676] border-[#00e676]/50 shadow-[0_2px_10px_rgba(0,230,118,0.25)]'
+                        : 'bg-[#262626] text-neutral-300 border-[#3d3d3d] shadow-sm'
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        tool.badge === 'NOVO' ? 'bg-[#00e676] animate-pulse' : 'bg-neutral-400'
+                      }`}
+                    />
+                    <span>{tool.badge}</span>
+                  </div>
+                </div>
+              )}
+
               {/* Tool Icon with subtle neon glow */}
-              <div className="mb-4 flex items-center justify-center">
+              <div className="mb-4 mt-2 flex items-center justify-center">
                 {renderIcon(tool.iconType)}
               </div>
 
-              {/* Title with exact 2-line uppercase layout */}
+              {/* Title with exact 2-line uppercase layout in Portuguese */}
               <h3 className="text-sm sm:text-base font-black uppercase tracking-tight leading-tight transition-colors text-white group-hover:text-[#00e676]">
                 {tool.titleTop}
                 <br />

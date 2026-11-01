@@ -9,25 +9,20 @@ import { Footer } from './components/layout/Footer.tsx';
 import { AssetOrganizer } from './components/tools/AssetOrganizer.tsx';
 import { ImageConverter } from './components/tools/ImageConverter.tsx';
 import { BackgroundRemover } from './components/tools/BackgroundRemover.tsx';
-import { DevWorkspace } from './components/workspace/DevWorkspace.tsx';
 import { DevTaskList } from './components/workspace/DevTaskList.tsx';
 import { DevUtilitiesHub } from './components/tools/DevUtilitiesHub.tsx';
 import { QrGenerator } from './components/tools/QrGenerator.tsx';
 import { ErrorExplainer } from './components/tools/ErrorExplainer.tsx';
 import { ImageToCodeBuilder } from './components/tools/ImageToCodeBuilder.tsx';
 import { ForgeDashboard } from './components/dashboard/ForgeDashboard.tsx';
-import { SeoArticleSection } from './components/seo/SeoArticleSection.tsx';
-import { RpmCalculatorModal } from './components/monetization/RpmCalculatorModal.tsx';
 import { AdBlockGuard } from './components/adblock/AdBlockGuard.tsx';
-import { ShieldCheck, Kanban, Split, Home } from 'lucide-react';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
-  const [isRpmModalOpen, setIsRpmModalOpen] = useState<boolean>(false);
   const [sharedFileForOrganizer, setSharedFileForOrganizer] = useState<File | null>(null);
   const [sharedFileForRemover, setSharedFileForRemover] = useState<File | null>(null);
 
-  // Atmospheric Neon Glow State (without color inversion)
+  // Atmospheric Neon Glow State
   const [isGlowActive, setIsGlowActive] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('forgedev_glow');
@@ -36,18 +31,6 @@ export default function App() {
       return true;
     }
   });
-
-  const handleToggleGlow = () => {
-    setIsGlowActive((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('forgedev_glow', String(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  };
 
   const handleSelectTab = (tab: string) => {
     setCurrentTab(tab);
@@ -77,7 +60,7 @@ export default function App() {
                 : 'bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.03)_0%,rgba(26,26,26,0.4)_50%,transparent_80%)] opacity-70'
             }`}
           />
-          {/* Top-right atmospheric aura matching ForgeDev artwork */}
+          {/* Top-right atmospheric aura */}
           <div
             className={`absolute top-0 right-0 w-[600px] h-[600px] rounded-full blur-[110px] transition-all duration-500 ${
               isGlowActive
@@ -89,7 +72,7 @@ export default function App() {
           <div className="absolute bottom-0 inset-x-0 h-96 bg-gradient-to-t from-[#0a0a0a] via-[#111111]/60 to-transparent" />
         </div>
 
-        {/* Top Header matching exact screenshot (ForgeDev + Centered Hammer) */}
+        {/* Top Header */}
         <Header
           currentTab={currentTab}
           onSelectTab={handleSelectTab}
@@ -104,7 +87,7 @@ export default function App() {
 
           {currentTab !== 'dashboard' && (
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-              {/* Single Back-to-Dashboard Navigation Link */}
+              {/* Back-to-Dashboard Navigation Link */}
               <div className="mb-6 flex items-center justify-between border-b border-[#242424] pb-3">
                 <button
                   onClick={() => handleSelectTab('dashboard')}
@@ -119,6 +102,8 @@ export default function App() {
                 </div>
               </div>
 
+              {currentTab === 'ui-builder' && <ImageToCodeBuilder />}
+
               {currentTab === 'remover' && (
                 <BackgroundRemover
                   onSendToOrganizer={handleSendFileToOrganizer}
@@ -126,43 +111,25 @@ export default function App() {
                 />
               )}
 
-              {currentTab === 'qr' && <QrGenerator />}
-
               {currentTab === 'errors' && <ErrorExplainer />}
 
-              {currentTab === 'ui-builder' && <ImageToCodeBuilder />}
+              {currentTab === 'qr' && <QrGenerator />}
 
               {currentTab === 'organizer' && (
                 <AssetOrganizer externalFile={sharedFileForOrganizer} />
               )}
 
-              {currentTab === 'kanban' && <DevTaskList />}
-
               {currentTab === 'converter' && <ImageConverter />}
 
-              {currentTab === 'workspace' && <DevWorkspace />}
+              {currentTab === 'kanban' && <DevTaskList />}
 
               {currentTab === 'utilities' && <DevUtilitiesHub />}
             </div>
           )}
-
-          {/* Rich SEO Content, Guidelines & FAQ */}
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <SeoArticleSection activeTool={currentTab} onSelectTab={handleSelectTab} />
-          </div>
         </main>
 
         {/* Footer */}
-        <Footer
-          onSelectTab={handleSelectTab}
-          onOpenRpmCalculator={() => setIsRpmModalOpen(true)}
-        />
-
-        {/* RPM & Monetization Simulator Modal */}
-        <RpmCalculatorModal
-          isOpen={isRpmModalOpen}
-          onClose={() => setIsRpmModalOpen(false)}
-        />
+        <Footer onSelectTab={handleSelectTab} />
       </div>
     </AdBlockGuard>
   );

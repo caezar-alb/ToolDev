@@ -725,10 +725,10 @@ export const ErrorExplainer: React.FC = () => {
                   ) : <p className="text-xs text-neutral-500">Nenhuma evidência objetiva foi separada pela IA.</p>}
                 </div>
                 <div className="bg-[#181818] border border-[#262626] rounded-2xl p-5">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">Informações relatadas no contexto</h3>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-300 mb-3">Informações relatadas no contexto</h3>
                   {(analysis.reportedContext?.length ?? 0) > 0 ? (
                     <ul className="space-y-2">
-                      {(analysis.reportedContext ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-sky-400">•</span><span>{item.replace(/^\s*(?:[•●▪◦]\s*)+/, '').trim()}</span></li>)}
+                      {(analysis.reportedContext ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-neutral-400">•</span><span>{item.replace(/^\s*(?:[•●▪◦]\s*)+/, '').trim()}</span></li>)}
                     </ul>
                   ) : <p className="text-xs text-neutral-500">Nenhum contexto adicional foi identificado.</p>}
                 </div>

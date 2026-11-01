@@ -442,17 +442,17 @@ export function getCategoryMeta(category: AssetCategory): {
     case 'icons':
       return { label: 'Ícones e Vetores', badgeColor: 'text-amber-400 bg-amber-500/10 border-amber-500/20' };
     case 'fonts':
-      return { label: 'Fontes', badgeColor: 'text-indigo-400 bg-indigo-500/10 border-indigo-500/20' };
+      return { label: 'Fontes', badgeColor: 'text-neutral-300 bg-neutral-800 border-neutral-700' };
     case 'media':
-      return { label: 'Áudio e Vídeo', badgeColor: 'text-fuchsia-400 bg-fuchsia-500/10 border-fuchsia-500/20' };
+      return { label: 'Áudio e Vídeo', badgeColor: 'text-neutral-300 bg-neutral-800 border-neutral-700' };
     case 'documents':
-      return { label: 'Documentos', badgeColor: 'text-blue-400 bg-blue-500/10 border-blue-500/20' };
+      return { label: 'Documentos', badgeColor: 'text-neutral-300 bg-neutral-800 border-neutral-700' };
     case 'code':
     case 'scripts':
     case 'styles':
-      return { label: 'Código-fonte', badgeColor: 'text-sky-400 bg-sky-500/10 border-sky-500/20' };
+      return { label: 'Código-fonte', badgeColor: 'text-neutral-300 bg-neutral-800 border-neutral-700' };
     case 'config':
-      return { label: 'Configuração', badgeColor: 'text-violet-400 bg-violet-500/10 border-violet-500/20' };
+      return { label: 'Configuração', badgeColor: 'text-neutral-300 bg-neutral-800 border-neutral-700' };
     case 'system':
       return { label: 'Sistema / Build', badgeColor: 'text-rose-400 bg-rose-500/10 border-rose-500/20' };
     default:

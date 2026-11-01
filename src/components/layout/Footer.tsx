@@ -3,10 +3,9 @@ import { ShieldCheck, Code2 } from 'lucide-react';
 
 interface FooterProps {
   onSelectTab: (tab: string) => void;
-  onOpenRpmCalculator: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onSelectTab, onOpenRpmCalculator }) => {
+export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
   return (
     <footer className="mt-20 border-t border-[#222222] bg-[#111111] py-8 text-xs text-neutral-400">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -16,10 +15,10 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab, onOpenRpmCalculator
             <span className="font-bold text-white">
               Forge<span className="text-[#00e676]">Dev</span>
             </span>
-            <span className="text-slate-600 font-normal">|</span>
-            <span className="text-slate-400 font-normal text-[11px] flex items-center gap-1">
+            <span className="text-neutral-700 font-normal">|</span>
+            <span className="text-neutral-400 font-normal text-[11px] flex items-center gap-1">
               <ShieldCheck className="h-3 w-3 text-[#00e676]" />
-              Recursos locais + IA protegida
+              Recursos locais e execução protegida
             </span>
           </div>
 
@@ -27,36 +26,33 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab, onOpenRpmCalculator
             <button onClick={() => onSelectTab('dashboard')} className="hover:text-[#00e676] transition-colors">
               Início
             </button>
+            <button onClick={() => onSelectTab('ui-builder')} className="hover:text-[#00e676] transition-colors">
+              Gerador de Interfaces
+            </button>
             <button onClick={() => onSelectTab('remover')} className="hover:text-[#00e676] transition-colors">
               Removedor de Fundo
-            </button>
-            <button onClick={() => onSelectTab('qr')} className="hover:text-[#00e676] transition-colors">
-              Gerador QR Code
             </button>
             <button onClick={() => onSelectTab('errors')} className="hover:text-[#00e676] transition-colors">
               Explicador de Erros
             </button>
-            <button onClick={() => onSelectTab('ui-builder')} className="hover:text-[#00e676] transition-colors">
-              UI to Code AI
+            <button onClick={() => onSelectTab('qr')} className="hover:text-[#00e676] transition-colors">
+              Gerador QR Code
             </button>
             <button onClick={() => onSelectTab('organizer')} className="hover:text-[#00e676] transition-colors">
-              Organizer
+              Organizador de Assets
             </button>
             <button onClick={() => onSelectTab('converter')} className="hover:text-[#00e676] transition-colors">
-              Conversor
+              Conversor de Imagens
             </button>
             <button onClick={() => onSelectTab('kanban')} className="hover:text-[#00e676] transition-colors">
-              Kanban
+              Quadro de Tarefas
             </button>
             <button onClick={() => onSelectTab('utilities')} className="hover:text-[#00e676] transition-colors">
-              Dev Utilities
-            </button>
-            <button onClick={onOpenRpmCalculator} className="text-[#00e676] hover:text-[#00c853] font-medium transition-colors">
-              Simulador RPM
+              Utilitários Dev
             </button>
           </div>
 
-          <div className="text-[11px] text-slate-500">
+          <div className="text-[11px] text-neutral-500">
             © {new Date().getFullYear()} ForgeDev. Feito para desenvolvedores e criadores.
           </div>
         </div>

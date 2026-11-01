@@ -374,19 +374,19 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
       case 'icons':
         return <Sparkles className="h-3.5 w-3.5 text-amber-400" />;
       case 'fonts':
-        return <Type className="h-3.5 w-3.5 text-indigo-400" />;
+        return <Type className="h-3.5 w-3.5 text-neutral-400" />;
       case 'media':
-        return <FileVolume2 className="h-3.5 w-3.5 text-fuchsia-400" />;
+        return <FileVolume2 className="h-3.5 w-3.5 text-neutral-300" />;
       case 'documents':
-        return <FileText className="h-3.5 w-3.5 text-blue-400" />;
+        return <FileText className="h-3.5 w-3.5 text-neutral-400" />;
       case 'code':
       case 'scripts':
       case 'styles':
-        return <Code className="h-3.5 w-3.5 text-sky-400" />;
+        return <Code className="h-3.5 w-3.5 text-neutral-400" />;
       case 'config':
-        return <Settings className="h-3.5 w-3.5 text-violet-400" />;
+        return <Settings className="h-3.5 w-3.5 text-neutral-400" />;
       default:
-        return <FileCode className="h-3.5 w-3.5 text-slate-400" />;
+        return <FileCode className="h-3.5 w-3.5 text-neutral-400" />;
     }
   };
 
@@ -566,37 +566,37 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
               <div className="text-[10px] text-slate-500">SVG, ICO, Logos</div>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-slate-900/40 border border-slate-800">
-              <div className="flex items-center justify-between text-xs text-slate-400">
+            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
+              <div className="flex items-center justify-between text-xs text-neutral-400">
                 <span>Código-fonte</span>
-                <Code className="h-3.5 w-3.5 text-sky-400" />
+                <Code className="h-3.5 w-3.5 text-neutral-400" />
               </div>
               <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.code}</div>
-              <div className="text-[10px] text-slate-500">HTML, CSS, JS, TS</div>
+              <div className="text-[10px] text-neutral-500">HTML, CSS, JS, TS</div>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-slate-900/40 border border-slate-800">
-              <div className="flex items-center justify-between text-xs text-slate-400">
+            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
+              <div className="flex items-center justify-between text-xs text-neutral-400">
                 <span>Documentos</span>
-                <FileText className="h-3.5 w-3.5 text-blue-400" />
+                <FileText className="h-3.5 w-3.5 text-neutral-400" />
               </div>
               <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.documents}</div>
-              <div className="text-[10px] text-slate-500">MD, PDF, TXT</div>
+              <div className="text-[10px] text-neutral-500">MD, PDF, TXT</div>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-slate-900/40 border border-slate-800">
-              <div className="flex items-center justify-between text-xs text-slate-400">
+            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
+              <div className="flex items-center justify-between text-xs text-neutral-400">
                 <span>Fontes</span>
-                <Type className="h-3.5 w-3.5 text-indigo-400" />
+                <Type className="h-3.5 w-3.5 text-neutral-400" />
               </div>
               <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.fonts}</div>
-              <div className="text-[10px] text-slate-500">WOFF, TTF, OTF</div>
+              <div className="text-[10px] text-neutral-500">WOFF, TTF, OTF</div>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-slate-900/40 border border-slate-800">
-              <div className="flex items-center justify-between text-xs text-slate-400">
+            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
+              <div className="flex items-center justify-between text-xs text-neutral-400">
                 <span>Configuração</span>
-                <Settings className="h-3.5 w-3.5 text-violet-400" />
+                <Settings className="h-3.5 w-3.5 text-neutral-400" />
               </div>
               <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.config}</div>
               <div className="text-[10px] text-slate-500">JSON, YAML, ENV</div>
@@ -767,7 +767,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                     activeTab === 'categories' ? 'bg-slate-800 text-white font-semibold' : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  <Layers className="h-3.5 w-3.5 text-sky-400" />
+                  <Layers className="h-3.5 w-3.5 text-neutral-400" />
                   <span>Categorias Virtuais ({virtualCategoryGroups.length})</span>
                 </button>
                 <button
@@ -796,7 +796,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                     activeTab === 'config' ? 'bg-slate-800 text-white font-semibold' : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  <FileCode className="h-3.5 w-3.5 text-indigo-400" />
+                  <FileCode className="h-3.5 w-3.5 text-neutral-400" />
                   <span>Snippet ({generatedConfig.filename})</span>
                 </button>
               </div>
@@ -888,8 +888,8 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
             {/* TAB 2: Virtual Categories View (Clearly Labeled as Virtual) */}
             {activeTab === 'categories' && (
               <div className="p-6 space-y-5">
-                <div className="p-3 rounded-lg bg-sky-500/10 border border-sky-500/20 text-xs text-sky-300 flex items-center gap-2">
-                  <Info className="h-4 w-4 shrink-0 text-sky-400" />
+                <div className="p-3 rounded-lg bg-neutral-900 border border-neutral-800 text-xs text-neutral-300 flex items-center gap-2">
+                  <Info className="h-4 w-4 shrink-0 text-neutral-400" />
                   <span>
                     <strong>Agrupamento Virtual:</strong> Os arquivos estão separados por tipo funcional para facilitar a inspeção. Os caminhos reais de cada arquivo são preservados individualmente.
                   </span>

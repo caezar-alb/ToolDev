@@ -8,15 +8,15 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 function createFakeUsageDb() {
-  return {
-    prepare: (_query: string) => ({
-      bind: (..._values: Array<string | number | null>) => ({
-        first: async () => ({
-          used: 1,
-          window_started_at: Math.floor(Date.now() / 1000),
-        }),
-      }),
+  const createStatement = (): any => ({
+    bind: (..._values: Array<string | number | null>) => createStatement(),
+    first: async () => ({
+      used: 1,
+      window_started_at: Math.floor(Date.now() / 1000),
     }),
+  });
+  return {
+    prepare: (_query: string) => createStatement(),
   };
 }
 
