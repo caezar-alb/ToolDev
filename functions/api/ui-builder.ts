@@ -197,7 +197,9 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         ],
       },
     ],
-    temperature: 0.25,
+    temperature: 0.35,
+    reasoning_effort: "none",
+    reasoning_format: "hidden",
     max_completion_tokens: 12000,
     response_format: {
       type: "json_schema",
