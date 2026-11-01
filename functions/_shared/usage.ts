@@ -48,16 +48,18 @@ export function usageDeviceCookie(deviceId: string): string {
     "; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax";
 }
 
-export async function createUsageUserKey(request: Request): Promise<string | null> {
-  const deviceId = readUsageDeviceId(request);
-  if (!deviceId) return null;
-
+export async function createUsageUserKeyFromDeviceId(deviceId: string): Promise<string> {
   const source = new TextEncoder().encode(deviceId);
   const digest = await crypto.subtle.digest("SHA-256", source);
 
   return Array.from(new Uint8Array(digest))
     .map((value) => value.toString(16).padStart(2, "0"))
     .join("");
+}
+
+export async function createUsageUserKey(request: Request): Promise<string | null> {
+  const deviceId = readUsageDeviceId(request);
+  return deviceId ? createUsageUserKeyFromDeviceId(deviceId) : null;
 }
 
 function makeSnapshot(row: UsageRow | null, now: number): UsageSnapshot {
