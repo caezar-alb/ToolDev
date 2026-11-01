@@ -1,6 +1,12 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { validateErrorInput } from '../../utils/errorInputValidation';
 import {
+  formatUsageReset,
+  getAnonymousClientId,
+  getToolUsage,
+  type AiUsageSnapshot,
+} from '../../utils/anonymousUsage';
+import {
   Bug,
   Sparkles,
   Copy,
@@ -90,7 +96,30 @@ export const ErrorExplainer: React.FC = () => {
   const [aiAnalysis, setAiAnalysis] = useState<ErrorExplanation | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [usage, setUsage] = useState<AiUsageSnapshot | null>(null);
+  const [usageUnavailable, setUsageUnavailable] = useState(false);
   const analysisControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    getToolUsage('error-explainer')
+      .then((result) => {
+        setUsage(result);
+        setUsageUnavailable(false);
+      })
+      .catch(() => setUsageUnavailable(true));
+  }, []);
+
+  const refreshUsage = async () => {
+    try {
+      const result = await getToolUsage('error-explainer');
+      setUsage(result);
+      setUsageUnavailable(false);
+      return result;
+    } catch {
+      setUsageUnavailable(true);
+      return null;
+    }
+  };
 
   // A análise só é iniciada quando o usuário solicita explicitamente.
   const invalidateAnalysis = () => {
@@ -130,6 +159,7 @@ export const ErrorExplainer: React.FC = () => {
           type: 'explain',
           error: currentError,
           context: currentContext || undefined,
+          clientId: getAnonymousClientId(),
         }),
         signal: controller.signal,
       });
@@ -137,12 +167,14 @@ export const ErrorExplainer: React.FC = () => {
       const data = (await response.json()) as {
         analysis?: ErrorExplanation;
         error?: string;
+        usage?: AiUsageSnapshot;
       };
 
       if (!response.ok || !data.analysis) {
         throw new Error(data.error || 'Não foi possível analisar o erro agora.');
       }
 
+      if (data.usage) setUsage(data.usage);
       if (!controller.signal.aborted) setAiAnalysis(data.analysis);
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -155,6 +187,7 @@ export const ErrorExplainer: React.FC = () => {
         setIsAnalyzing(false);
         analysisControllerRef.current = null;
       }
+      await refreshUsage();
     }
   };
 
@@ -540,13 +573,34 @@ export const ErrorExplainer: React.FC = () => {
                   onClick={() => {
                     void handleAnalyze();
                   }}
-                  disabled={!validateErrorInput(errorInput).valid || isAnalyzing}
+                  disabled={!validateErrorInput(errorInput).valid || isAnalyzing || usage?.remaining === 0}
                   className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-[#00e676] hover:bg-[#00c853] text-black shadow-lg shadow-[#00e676]/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>Analisar com IA</span>
                 </button>
               </div>
+            </div>
+            <div className="mt-4 border-t border-[#242424] pt-3">
+              <div className="flex items-center justify-between gap-3 text-[10px]">
+                <span className="font-semibold text-neutral-300">
+                  {usage ? usage.remaining + ' de 7 análises restantes' : '7 análises por período de 24 horas'}
+                </span>
+                <span className="text-neutral-500">
+                  {usage ? formatUsageReset(usage.resetAt) : 'Limite renovável'}
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#292f2b]">
+                <div
+                  className="h-full rounded-full bg-[#00e676] transition-all"
+                  style={{ width: (usage ? (usage.used / usage.limit) * 100 : 0) + '%' }}
+                />
+              </div>
+              {usageUnavailable && (
+                <p className="mt-2 text-[10px] text-amber-300/80">
+                  Não foi possível consultar sua franquia agora. O servidor verificará o limite antes da análise.
+                </p>
+              )}
             </div>
           </div>
 
