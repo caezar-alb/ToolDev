@@ -8,7 +8,7 @@ export const SeoArticleSection: React.FC<{ activeTool: string; onSelectTab: (tab
   const faqs = [
     {
       q: 'Os arquivos são enviados para algum servidor?',
-      a: 'Não. Todo o processamento ocorre localmente no navegador (client-side). Seus arquivos não saem do computador.',
+      a: 'Depende da ferramenta. O UI to Code envia a imagem escolhida ao backend do ForgeDev para análise pelo Gemini; a chave da API permanece protegida no servidor. Outras ferramentas podem processar arquivos localmente no navegador.',
     },
     {
       q: 'Qual formato escolher: WebP ou PNG?',
@@ -34,7 +34,7 @@ export const SeoArticleSection: React.FC<{ activeTool: string; onSelectTab: (tab
         <div className="flex items-center gap-2">
           <HelpCircle className="h-4 w-4 text-emerald-400/80" />
           <span className="font-medium text-slate-300">Dúvidas rápidas & Guia de Formatos</span>
-          <span className="text-[10px] text-slate-500">• 100% seguro e local</span>
+          <span className="text-[10px] text-slate-500">• recursos locais + IA protegida</span>
         </div>
         <div className="flex items-center gap-1 text-[11px] text-slate-400">
           <span>{isExpanded ? 'Ocultar' : 'Ver perguntas e formatos'}</span>
