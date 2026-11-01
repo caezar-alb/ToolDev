@@ -14,6 +14,7 @@ import { DevTaskList } from './components/workspace/DevTaskList.tsx';
 import { DevUtilitiesHub } from './components/tools/DevUtilitiesHub.tsx';
 import { QrGenerator } from './components/tools/QrGenerator.tsx';
 import { ErrorExplainer } from './components/tools/ErrorExplainer.tsx';
+import { ImageToCodeBuilder } from './components/tools/ImageToCodeBuilder.tsx';
 import { ForgeDashboard } from './components/dashboard/ForgeDashboard.tsx';
 import { SeoArticleSection } from './components/seo/SeoArticleSection.tsx';
 import { RpmCalculatorModal } from './components/monetization/RpmCalculatorModal.tsx';
@@ -128,6 +129,8 @@ export default function App() {
               {currentTab === 'qr' && <QrGenerator />}
 
               {currentTab === 'errors' && <ErrorExplainer />}
+
+              {currentTab === 'ui-builder' && <ImageToCodeBuilder />}
 
               {currentTab === 'organizer' && (
                 <AssetOrganizer externalFile={sharedFileForOrganizer} />
