@@ -58,10 +58,7 @@ async function testSecretIsRequired() {
 }
 
 async function testGeminiGenerationAndSearchSources() {
-  const captured: { requestHeaders: Headers | null; sentBody: Record<string, unknown> | null } = {
-    requestHeaders: null,
-    sentBody: null,
-  };
+  const captured: { requestHeaders?: Headers; sentBody?: Record<string, unknown> } = {};
 
   globalThis.fetch = async (_input, init) => {
     captured.requestHeaders = new Headers(init?.headers);
