@@ -9,6 +9,7 @@ import {
   Wrench,
   Split,
   Bug,
+  WandSparkles,
 } from 'lucide-react';
 
 interface ToolItem {
@@ -16,7 +17,7 @@ interface ToolItem {
   titleTop: string;
   titleBottom: string;
   description: string;
-  iconType: 'sparkles' | 'qr' | 'folder' | 'converter' | 'kanban' | 'utilities' | 'workspace' | 'bug';
+  iconType: 'sparkles' | 'qr' | 'folder' | 'converter' | 'kanban' | 'utilities' | 'workspace' | 'bug' | 'ai';
   tags: string[];
 }
 
@@ -46,7 +47,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
     };
   }, []);
 
-  // All 8 tools grouped together with uniform size and presentation
+  // Tools grouped together with uniform size and presentation
   const allTools: ToolItem[] = [
     {
       id: 'remover',
@@ -71,6 +72,14 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       description: 'Cole o erro ou converse com a IA local sem API para diagnosticar e corrigir.',
       iconType: 'bug',
       tags: ['explicador de erros', 'ia', 'offline', 'erros', 'debugger', 'stack trace', 'bug', 'terminal', 'sem api'],
+    },
+    {
+      id: 'ui-builder',
+      titleTop: 'UI TO',
+      titleBottom: 'CODE AI',
+      description: 'Transforme screenshots em interfaces HTML, CSS e JS com IA e referências da web.',
+      iconType: 'ai',
+      tags: ['ui to code', 'screenshot', 'html', 'css', 'javascript', 'gemini', 'design', 'interface', 'imagem para código'],
     },
     {
       id: 'organizer',
@@ -164,6 +173,12 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
               <line x1="21" y1="18" x2="21.01" y2="18" strokeWidth="3" />
               <line x1="15" y1="21" x2="22" y2="21" strokeWidth="2.5" />
             </svg>
+          </div>
+        );
+      case 'ai':
+        return (
+          <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
+            <WandSparkles className="w-10 h-10 stroke-[2.2]" />
           </div>
         );
       case 'bug':
