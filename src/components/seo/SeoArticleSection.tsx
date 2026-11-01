@@ -8,7 +8,7 @@ export const SeoArticleSection: React.FC<{ activeTool: string; onSelectTab: (tab
   const faqs = [
     {
       q: 'Os arquivos são enviados para algum servidor?',
-      a: 'Depende da ferramenta. O UI to Code envia a imagem escolhida ao backend do ForgeDev para análise pelo Gemini; a chave da API permanece protegida no servidor. Outras ferramentas podem processar arquivos localmente no navegador.',
+      a: 'Depende da ferramenta. O UI to Code envia a imagem escolhida ao backend do ForgeDev para análise pela Groq; a chave da API permanece protegida no servidor. Outras ferramentas podem processar arquivos localmente no navegador.',
     },
     {
       q: 'Qual formato escolher: WebP ou PNG?',
