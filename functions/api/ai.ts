@@ -277,10 +277,10 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     );
   }
 
-  const userKey = await createUsageUserKey(request, payload.clientId);
+  const userKey = await createUsageUserKey(request);
   if (!userKey) {
     return jsonResponse(
-      { error: "Não foi possível identificar este navegador. Atualize a página e tente novamente." },
+      { error: "A identificação deste dispositivo não está disponível. Recarregue a página e tente novamente." },
       400
     );
   }
