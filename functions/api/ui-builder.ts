@@ -199,7 +199,28 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     ],
     temperature: 0.25,
     max_completion_tokens: 12000,
-    response_format: { type: "json_object" },
+    response_format: {
+      type: "json_schema",
+      json_schema: {
+        name: "forgedev_ui_builder",
+        strict: true,
+        schema: {
+          type: "object",
+          properties: {
+            summary: { type: "string" },
+            html: { type: "string" },
+            css: { type: "string" },
+            js: { type: "string" },
+            assetNotes: {
+              type: "array",
+              items: { type: "string" },
+            },
+          },
+          required: ["summary", "html", "css", "js", "assetNotes"],
+          additionalProperties: false,
+        },
+      },
+    },
   };
 
   try {
