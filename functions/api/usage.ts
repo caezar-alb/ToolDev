@@ -1,5 +1,8 @@
 import {
-  createUsageUserKey,
+  createUsageDeviceId,
+  createUsageUserKeyFromDeviceId,
+  readUsageDeviceId,
+  usageDeviceCookie,
   readUsage,
   type AiUsageTool,
   type D1DatabaseLike,
@@ -9,15 +12,22 @@ type PagesEnv = {
   FORGE_USAGE_DB?: D1DatabaseLike;
 };
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  deviceId?: string
+): Response {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
   });
+
+  if (deviceId) {
+    headers.append("Set-Cookie", usageDeviceCookie(deviceId));
+  }
+
+  return new Response(JSON.stringify(body), { status, headers });
 }
 
 export async function onRequestGet(context: {
@@ -40,20 +50,22 @@ export async function onRequestGet(context: {
 
   const url = new URL(request.url);
   const tool = url.searchParams.get("tool");
-  const clientId = url.searchParams.get("clientId");
 
   if (tool !== "ui-builder" && tool !== "error-explainer") {
     return jsonResponse({ error: "Ferramenta inválida." }, 400);
   }
 
-  const userKey = await createUsageUserKey(request, clientId);
-  if (!userKey) {
-    return jsonResponse({ error: "Identificador de dispositivo inválido." }, 400);
-  }
+  const existingDeviceId = readUsageDeviceId(request);
+  const deviceId = existingDeviceId || createUsageDeviceId();
 
   try {
+    const userKey = await createUsageUserKeyFromDeviceId(deviceId);
     const usage = await readUsage(env.FORGE_USAGE_DB, userKey, tool as AiUsageTool);
-    return jsonResponse({ usage });
+    return jsonResponse(
+      { usage },
+      200,
+      existingDeviceId ? undefined : deviceId
+    );
   } catch {
     return jsonResponse(
       { error: "Não foi possível consultar seu limite de uso agora." },
