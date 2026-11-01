@@ -168,8 +168,8 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return reply({ error: "O limite de uso ainda não está configurado no servidor. Nenhuma chamada à IA foi feita." }, 503);
   }
 
-  const userKey = await createUsageUserKey(request, payload.clientId);
-  if (!userKey) return reply({ error: "Não foi possível identificar este navegador. Atualize a página e tente novamente." }, 400);
+  const userKey = await createUsageUserKey(request);
+  if (!userKey) return reply({ error: "A identificação deste dispositivo não está disponível. Recarregue a página e tente novamente." }, 400);
 
   let quota;
   try {
