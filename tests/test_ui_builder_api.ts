@@ -164,7 +164,7 @@ async function testCrossOriginRequestIsRejected() {
         Origin: "https://attacker.example",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ action: "generate", image, clientId }),
+      body: JSON.stringify({ action: "generate", image }),
     });
 
     const response = await onRequestPost({
