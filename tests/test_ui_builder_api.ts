@@ -132,6 +132,9 @@ async function testGroqVisionGeneration() {
     assert(response.status === 200, "Valid generation should return HTTP 200");
     assert(captured.authorization === "Bearer test-groq-secret", "Groq key must be sent only as a server-side Bearer token");
     assert(captured.sentBody?.model === "qwen/qwen3.8-27b", "The vision Qwen model should be used");
+    const responseFormat = captured.sentBody?.response_format as Record<string, unknown>;
+    assert(responseFormat?.type === "json_schema", "The UI Builder should require structured JSON output");
+    assert((responseFormat?.json_schema as Record<string, unknown>)?.strict === true, "The output schema should use strict validation");
     assert(Array.isArray(captured.sentBody?.messages), "Groq request must contain messages");
 
     const messages = captured.sentBody?.messages as Array<Record<string, unknown>>;
