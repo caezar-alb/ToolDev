@@ -34,7 +34,7 @@ async function testInvalidImageIsRejectedBeforeGroqCall() {
     const origin = "https://tooldev.example";
     const request = new Request(origin + "/api/ui-builder", {
       method: "POST",
-      headers: { Origin: origin, "Content-Type": "application/json" },
+      headers: { Origin: origin, "Content-Type": "application/json", Cookie: "forge_device=test-device-id-1234567890" },
       body: JSON.stringify({ action: "generate", image: "not-an-image" }),
     });
 
