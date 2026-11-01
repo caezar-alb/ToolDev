@@ -1,7 +1,6 @@
 import { onRequestPost } from "../functions/api/ai";
 import { validateErrorInput } from "../src/utils/errorInputValidation";
 
-const clientId = "test-device-id-1234567890";
 
 function createFakeUsageDb() {
   return {
@@ -70,7 +69,6 @@ async function testAmbiguousTimeoutIsNeverGuessed() {
       },
       body: JSON.stringify({
         type: "explain",
-        clientId,
         error: "SpatialGraphSyncError: Edge synchronization timed out after 5.000ms (Thread-7)",
         context: "O código relata asyncio.gather, locks e alta latência.",
       }),
