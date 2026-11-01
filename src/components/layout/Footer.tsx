@@ -19,7 +19,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab, onOpenRpmCalculator
             <span className="text-slate-600 font-normal">|</span>
             <span className="text-slate-400 font-normal text-[11px] flex items-center gap-1">
               <ShieldCheck className="h-3 w-3 text-[#00e676]" />
-              100% Client-Side & Seguro
+              Recursos locais + IA protegida
             </span>
           </div>
 
@@ -35,6 +35,9 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab, onOpenRpmCalculator
             </button>
             <button onClick={() => onSelectTab('errors')} className="hover:text-[#00e676] transition-colors">
               Explicador de Erros
+            </button>
+            <button onClick={() => onSelectTab('ui-builder')} className="hover:text-[#00e676] transition-colors">
+              UI to Code AI
             </button>
             <button onClick={() => onSelectTab('organizer')} className="hover:text-[#00e676] transition-colors">
               Organizer
