@@ -2,7 +2,6 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { validateErrorInput } from '../../utils/errorInputValidation';
 import {
   formatUsageReset,
-  getAnonymousClientId,
   getToolUsage,
   type AiUsageSnapshot,
 } from '../../utils/anonymousUsage';
@@ -154,12 +153,12 @@ export const ErrorExplainer: React.FC = () => {
     try {
       const response = await fetch('/api/ai', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type: 'explain',
           error: currentError,
           context: currentContext || undefined,
-          clientId: getAnonymousClientId(),
         }),
         signal: controller.signal,
       });
@@ -573,7 +572,7 @@ export const ErrorExplainer: React.FC = () => {
                   onClick={() => {
                     void handleAnalyze();
                   }}
-                  disabled={!validateErrorInput(errorInput).valid || isAnalyzing || usage?.remaining === 0}
+                  disabled={!validateErrorInput(errorInput).valid || isAnalyzing || !usage || usage.remaining === 0}
                   className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-[#00e676] hover:bg-[#00c853] text-black shadow-lg shadow-[#00e676]/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
                 >
                   <Sparkles className="w-4 h-4" />
@@ -598,7 +597,7 @@ export const ErrorExplainer: React.FC = () => {
               </div>
               {usageUnavailable && (
                 <p className="mt-2 text-[10px] text-amber-300/80">
-                  Não foi possível consultar sua franquia agora. O servidor verificará o limite antes da análise.
+                  Não foi possível consultar sua franquia. Recarregue a ferramenta para iniciar a identificação segura deste navegador.
                 </p>
               )}
             </div>
