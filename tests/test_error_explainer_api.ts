@@ -66,6 +66,7 @@ async function testAmbiguousTimeoutIsNeverGuessed() {
       headers: {
         Origin: origin,
         "Content-Type": "application/json",
+        Cookie: "forge_device=test-device-id-1234567890",
       },
       body: JSON.stringify({
         type: "explain",
@@ -151,7 +152,7 @@ async function testResponseTextIsNormalized() {
     const origin = "https://tooldev.example";
     const request = new Request(origin + "/api/ai", {
       method: "POST",
-      headers: { Origin: origin, "Content-Type": "application/json" },
+      headers: { Origin: origin, "Content-Type": "application/json", Cookie: "forge_device=test-device-id-1234567890" },
       body: JSON.stringify({
         type: "explain",
         clientId,
