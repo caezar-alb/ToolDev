@@ -1,9 +1,11 @@
 import { validateErrorInput } from "../../src/utils/errorInputValidation";
+import { consumeUsage, createUsageUserKey, type D1DatabaseLike } from "../_shared/usage";
 
 type PagesFunctionContext = {
   request: Request;
   env: {
     GROQ_API_KEY?: string;
+    FORGE_USAGE_DB?: D1DatabaseLike;
   };
 };
 
@@ -268,6 +270,41 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     );
   }
 
+  if (!env.FORGE_USAGE_DB) {
+    return jsonResponse(
+      { error: "O limite de uso ainda não está configurado no servidor. Nenhuma chamada à IA foi feita." },
+      503
+    );
+  }
+
+  const userKey = await createUsageUserKey(request, payload.clientId);
+  if (!userKey) {
+    return jsonResponse(
+      { error: "Não foi possível identificar este navegador. Atualize a página e tente novamente." },
+      400
+    );
+  }
+
+  let quota;
+  try {
+    quota = await consumeUsage(env.FORGE_USAGE_DB, userKey, "error-explainer");
+  } catch {
+    return jsonResponse(
+      { error: "Não foi possível reservar uma solicitação agora. Nenhuma chamada à IA foi feita." },
+      503
+    );
+  }
+
+  if (!quota.allowed) {
+    return jsonResponse(
+      {
+        error: "Você usou suas 7 solicitações do Inspetor de Erros neste período. Seu limite será renovado após 24 horas.",
+        usage: quota.usage,
+      },
+      429
+    );
+  }
+
   const messages = [
     { role: "system", content: systemPrompt },
     { role: "user", content: userPrompt },
@@ -294,18 +331,18 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     if (!groqResponse.ok) {
       if (groqResponse.status === 429) {
         return jsonResponse(
-          { error: "A Groq atingiu temporariamente o limite de solicitações. Aguarde um pouco e tente novamente." },
+          { error: "A Groq atingiu temporariamente o limite de solicitações. Esta tentativa foi contabilizada.", usage: quota.usage },
           429
         );
       }
       if (groqResponse.status === 401 || groqResponse.status === 403) {
         return jsonResponse(
-          { error: "A Groq recusou a chave configurada. Confira o segredo GROQ_API_KEY no Cloudflare." },
+          { error: "A Groq recusou a chave configurada. Confira o segredo GROQ_API_KEY no Cloudflare.", usage: quota.usage },
           502
         );
       }
       return jsonResponse(
-        { error: "O serviço de IA não conseguiu processar a solicitação agora. Tente novamente." },
+        { error: "O serviço de IA não conseguiu processar a solicitação agora. Esta tentativa foi contabilizada.", usage: quota.usage },
         502
       );
     }
@@ -313,25 +350,25 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     const result: unknown = await groqResponse.json();
     const content = extractMessageContent(result);
     if (!content) {
-      return jsonResponse({ error: "A IA retornou uma resposta vazia. Tente novamente." }, 502);
+      return jsonResponse({ error: "A IA retornou uma resposta vazia. Esta tentativa foi contabilizada.", usage: quota.usage }, 502);
     }
 
     let parsed: unknown;
     try {
       parsed = JSON.parse(content);
     } catch {
-      return jsonResponse({ error: "A IA retornou um diagnóstico em formato inesperado. Tente novamente." }, 502);
+      return jsonResponse({ error: "A IA retornou um diagnóstico em formato inesperado. Esta tentativa foi contabilizada.", usage: quota.usage }, 502);
     }
 
     const analysis = normalizeAnalysis(parsed, ambiguousTimeouts);
     if (!analysis) {
-      return jsonResponse({ error: "A resposta da IA veio incompleta. Tente novamente com mais detalhes." }, 502);
+      return jsonResponse({ error: "A resposta da IA veio incompleta. Esta tentativa foi contabilizada.", usage: quota.usage }, 502);
     }
 
-    return jsonResponse({ analysis });
+    return jsonResponse({ analysis, usage: quota.usage });
   } catch {
     return jsonResponse(
-      { error: "Não foi possível conectar à Groq agora. Verifique a conexão e tente novamente." },
+      { error: "Não foi possível conectar à Groq agora. Esta tentativa foi contabilizada.", usage: quota.usage },
       502
     );
   }
