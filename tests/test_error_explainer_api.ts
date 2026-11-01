@@ -153,7 +153,6 @@ async function testResponseTextIsNormalized() {
       headers: { Origin: origin, "Content-Type": "application/json", Cookie: "forge_device=test-device-id-1234567890" },
       body: JSON.stringify({
         type: "explain",
-        clientId,
         error: "ExampleError: operation failed",
       }),
     });
@@ -244,7 +243,6 @@ async function testNonErrorInputNeverReachesGroq() {
       headers: { Origin: origin, "Content-Type": "application/json" },
       body: JSON.stringify({
         type: "explain",
-        clientId,
         error: "Como aprender React e criar um site?",
       }),
     });
