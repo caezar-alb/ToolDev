@@ -1,6 +1,24 @@
 import { onRequestPost } from "../functions/api/ai";
 import { validateErrorInput } from "../src/utils/errorInputValidation";
 
+const clientId = "test-device-id-1234567890";
+
+function createFakeUsageDb() {
+  return {
+    prepare: (_query: string) => ({
+      bind: (..._values: Array<string | number | null>) => ({
+        first: async () => ({
+          used: 1,
+          window_started_at: Math.floor(Date.now() / 1000),
+        }),
+      }),
+    }),
+  };
+}
+
+const fakeUsageDb = createFakeUsageDb();
+
+
 const originalFetch = globalThis.fetch;
 
 async function testAmbiguousTimeoutIsNeverGuessed() {
@@ -51,6 +69,7 @@ async function testAmbiguousTimeoutIsNeverGuessed() {
       },
       body: JSON.stringify({
         type: "explain",
+        clientId,
         error: "SpatialGraphSyncError: Edge synchronization timed out after 5.000ms (Thread-7)",
         context: "O código relata asyncio.gather, locks e alta latência.",
       }),
@@ -58,7 +77,7 @@ async function testAmbiguousTimeoutIsNeverGuessed() {
 
     const response = await onRequestPost({
       request,
-      env: { GROQ_API_KEY: "test-key" },
+      env: { GROQ_API_KEY: "test-key", FORGE_USAGE_DB: fakeUsageDb },
     });
     const data = (await response.json()) as {
       analysis?: {
@@ -135,13 +154,14 @@ async function testResponseTextIsNormalized() {
       headers: { Origin: origin, "Content-Type": "application/json" },
       body: JSON.stringify({
         type: "explain",
+        clientId,
         error: "ExampleError: operation failed",
       }),
     });
 
     const response = await onRequestPost({
       request,
-      env: { GROQ_API_KEY: "test-key" },
+      env: { GROQ_API_KEY: "test-key", FORGE_USAGE_DB: fakeUsageDb },
     });
     const data = (await response.json()) as {
       analysis?: {
@@ -225,6 +245,7 @@ async function testNonErrorInputNeverReachesGroq() {
       headers: { Origin: origin, "Content-Type": "application/json" },
       body: JSON.stringify({
         type: "explain",
+        clientId,
         error: "Como aprender React e criar um site?",
       }),
     });
