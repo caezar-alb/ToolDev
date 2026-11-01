@@ -58,12 +58,14 @@ async function testSecretIsRequired() {
 }
 
 async function testGeminiGenerationAndSearchSources() {
-  let requestHeaders: Headers | null = null;
-  let sentBody: Record<string, unknown> | null = null;
+  const captured: { requestHeaders: Headers | null; sentBody: Record<string, unknown> | null } = {
+    requestHeaders: null,
+    sentBody: null,
+  };
 
   globalThis.fetch = async (_input, init) => {
-    requestHeaders = new Headers(init?.headers);
-    sentBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    captured.requestHeaders = new Headers(init?.headers);
+    captured.sentBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
 
     return new Response(
       JSON.stringify({
@@ -120,9 +122,9 @@ async function testGeminiGenerationAndSearchSources() {
     };
 
     assert(response.status === 200, "Valid generation should return HTTP 200");
-    assert(requestHeaders?.get("x-goog-api-key") === "test-gemini-secret", "Gemini key must be sent only as a server-side request header");
-    assert(sentBody?.contents !== undefined, "Gemini request must contain the image and prompt");
-    assert(Array.isArray(sentBody?.tools), "Google Search should be enabled when requested");
+    assert(captured.requestHeaders?.get("x-goog-api-key") === "test-gemini-secret", "Gemini key must be sent only as a server-side request header");
+    assert(captured.sentBody?.contents !== undefined, "Gemini request must contain the image and prompt");
+    assert(Array.isArray(captured.sentBody?.tools), "Google Search should be enabled when requested");
     assert(data.code?.html?.includes("<h1>Teste</h1>"), "Generated HTML should be returned");
     assert(data.code?.css?.includes("margin"), "Generated CSS should be returned");
     assert(data.model === "gemini-3.8-flash", "The expected Gemini model should be used");
