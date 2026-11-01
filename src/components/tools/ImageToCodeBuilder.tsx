@@ -21,7 +21,6 @@ import {
 } from "lucide-react";
 import {
   formatUsageReset,
-  getAnonymousClientId,
   getToolUsage,
   type AiUsageSnapshot,
 } from "../../utils/anonymousUsage";
@@ -194,6 +193,7 @@ export const ImageToCodeBuilder: React.FC = () => {
       const image = await readFileAsDataUrl(imageFile);
       const response = await fetch("/api/ui-builder", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action,
@@ -201,7 +201,6 @@ export const ImageToCodeBuilder: React.FC = () => {
           image,
           prompt: activePrompt,
           code: action === "refine" ? generatedCode : undefined,
-          clientId: getAnonymousClientId(),
         }),
       });
 
@@ -230,7 +229,7 @@ export const ImageToCodeBuilder: React.FC = () => {
 
   const currentCode = generatedCode ? generatedCode[codeTab] : "";
   const previewDocument = generatedCode ? buildPreviewDocument(generatedCode) : "";
-  const quotaRemaining = usage?.remaining ?? 7;
+  const quotaRemaining = usage?.remaining ?? 0;
   const quotaPercent = usage ? (usage.used / usage.limit) * 100 : 0;
 
   const copyCurrentCode = async () => {
