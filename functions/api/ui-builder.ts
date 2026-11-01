@@ -9,7 +9,7 @@ const GEMINI_ENDPOINT =
   "https://generativelanguage.googleapis.com/v1beta/models/" +
   GEMINI_MODEL +
   ":generateContent";
-const MAX_IMAGE_BASE64_LENGTH = 8 * 1024 * 1024;
+const MAX_IMAGE_BASE64_LENGTH = 8.5 * 1024 * 1024;
 const MAX_PROMPT_LENGTH = 5000;
 const MAX_EXISTING_CODE_LENGTH = 100000;
 
