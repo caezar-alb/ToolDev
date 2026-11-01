@@ -7,52 +7,12 @@ export interface AiUsageSnapshot {
   resetAt: string | null;
 }
 
-const STORAGE_KEY = "forgedev_anonymous_device_v1";
-
-function createDeviceId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-
-  const values = new Uint8Array(16);
-  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
-    crypto.getRandomValues(values);
-  } else {
-    for (let index = 0; index < values.length; index += 1) {
-      values[index] = Math.floor(Math.random() * 256);
-    }
-  }
-
-  return Array.from(values)
-    .map((value) => value.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-export function getAnonymousClientId(): string {
-  if (typeof window === "undefined") {
-    return "server-render-placeholder";
-  }
-
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved && /^[A-Za-z0-9_-]{16,80}$/.test(saved)) {
-      return saved;
-    }
-
-    const created = createDeviceId();
-    window.localStorage.setItem(STORAGE_KEY, created);
-    return created;
-  } catch {
-    return createDeviceId();
-  }
-}
-
 export async function getToolUsage(tool: AiToolId): Promise<AiUsageSnapshot> {
-  const clientId = getAnonymousClientId();
-  const query = new URLSearchParams({ tool, clientId });
+  const query = new URLSearchParams({ tool });
   const response = await fetch("/api/usage?" + query.toString(), {
     method: "GET",
     cache: "no-store",
+    credentials: "same-origin",
   });
 
   const data = (await response.json()) as {
