@@ -2,16 +2,32 @@ import { onRequestPost } from "../functions/api/ui-builder";
 
 const originalFetch = globalThis.fetch;
 const image = "data:image/png;base64,iVBORw0KGgo=";
+const clientId = "test-device-id-1234567890";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-async function testInvalidImageIsRejectedBeforeGoogleCall() {
+function createFakeUsageDb() {
+  return {
+    prepare: (_query: string) => ({
+      bind: (..._values: Array<string | number | null>) => ({
+        first: async () => ({
+          used: 1,
+          window_started_at: Math.floor(Date.now() / 1000),
+        }),
+      }),
+    }),
+  };
+}
+
+const fakeUsageDb = createFakeUsageDb();
+
+async function testInvalidImageIsRejectedBeforeGroqCall() {
   let calls = 0;
   globalThis.fetch = async () => {
     calls += 1;
-    throw new Error("Gemini should not be called for invalid image input");
+    throw new Error("Groq should not be called for invalid image input");
   };
 
   try {
@@ -22,11 +38,14 @@ async function testInvalidImageIsRejectedBeforeGoogleCall() {
       body: JSON.stringify({ action: "generate", image: "not-an-image" }),
     });
 
-    const response = await onRequestPost({ request, env: { GEMINI_API: "test-key" } });
+    const response = await onRequestPost({
+      request,
+      env: { GROQ_API_KEY: "test-key", FORGE_USAGE_DB: fakeUsageDb },
+    });
     const data = await response.json() as { error?: string };
     assert(response.status === 400, "Invalid image should return HTTP 400");
     assert(Boolean(data.error), "Invalid image should return a useful error");
-    assert(calls === 0, "Invalid image must not reach Gemini");
+    assert(calls === 0, "Invalid image must not reach Groq");
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -36,7 +55,7 @@ async function testSecretIsRequired() {
   let calls = 0;
   globalThis.fetch = async () => {
     calls += 1;
-    throw new Error("Gemini should not be called without a configured secret");
+    throw new Error("Groq should not be called without a configured secret");
   };
 
   try {
@@ -44,52 +63,42 @@ async function testSecretIsRequired() {
     const request = new Request(origin + "/api/ui-builder", {
       method: "POST",
       headers: { Origin: origin, "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "generate", image }),
+      body: JSON.stringify({ action: "generate", image, clientId }),
     });
 
-    const response = await onRequestPost({ request, env: {} });
+    const response = await onRequestPost({
+      request,
+      env: { FORGE_USAGE_DB: fakeUsageDb },
+    });
     const data = await response.json() as { error?: string };
-    assert(response.status === 503, "Missing GEMINI_API should return HTTP 503");
-    assert(data.error?.includes("GEMINI_API"), "Missing secret message should name GEMINI_API");
-    assert(calls === 0, "Gemini must not be called without a secret");
+    assert(response.status === 503, "Missing GROQ_API_KEY should return HTTP 503");
+    assert(data.error?.includes("GROQ_API_KEY"), "Missing secret message should name GROQ_API_KEY");
+    assert(calls === 0, "Groq must not be called without a secret");
   } finally {
     globalThis.fetch = originalFetch;
   }
 }
 
-async function testGeminiGenerationAndSearchSources() {
-  const captured: { requestHeaders?: Headers; sentBody?: Record<string, unknown> } = {};
+async function testGroqVisionGeneration() {
+  const captured: { authorization?: string | null; sentBody?: Record<string, unknown> } = {};
 
   globalThis.fetch = async (_input, init) => {
-    captured.requestHeaders = new Headers(init?.headers);
+    const headers = new Headers(init?.headers);
+    captured.authorization = headers.get("Authorization");
     captured.sentBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
 
     return new Response(
       JSON.stringify({
-        candidates: [
+        choices: [
           {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify({
-                    summary: "Interface de teste.",
-                    html: "<main><h1>Teste</h1></main>",
-                    css: "body { margin: 0; }",
-                    js: "",
-                    assetNotes: ["Recurso ilustrativo."],
-                  }),
-                },
-              ],
-            },
-            groundingMetadata: {
-              groundingChunks: [
-                {
-                  web: {
-                    title: "LottieFiles",
-                    uri: "https://lottiefiles.com/",
-                  },
-                },
-              ],
+            message: {
+              content: JSON.stringify({
+                summary: "Interface de teste.",
+                html: "<main><h1>Teste</h1></main>",
+                css: "body { margin: 0; }",
+                js: "",
+                assetNotes: ["Recurso ilustrativo."],
+              }),
             },
           },
         ],
@@ -105,27 +114,39 @@ async function testGeminiGenerationAndSearchSources() {
       headers: { Origin: origin, "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "generate",
+        mode: "custom",
         image,
         prompt: "Adicione um personagem robótico animado.",
-        webSearch: true,
+        clientId,
       }),
     });
 
-    const response = await onRequestPost({ request, env: { GEMINI_API: "test-gemini-secret" } });
+    const response = await onRequestPost({
+      request,
+      env: { GROQ_API_KEY: "test-groq-secret", FORGE_USAGE_DB: fakeUsageDb },
+    });
     const data = await response.json() as {
       code?: { html?: string; css?: string; js?: string; summary?: string };
-      sources?: Array<{ title: string; url: string }>;
       model?: string;
+      usage?: { limit: number; used: number; remaining: number };
     };
 
     assert(response.status === 200, "Valid generation should return HTTP 200");
-    assert(captured.requestHeaders?.get("x-goog-api-key") === "test-gemini-secret", "Gemini key must be sent only as a server-side request header");
-    assert(captured.sentBody?.contents !== undefined, "Gemini request must contain the image and prompt");
-    assert(Array.isArray(captured.sentBody?.tools), "Google Search should be enabled when requested");
+    assert(captured.authorization === "Bearer test-groq-secret", "Groq key must be sent only as a server-side Bearer token");
+    assert(captured.sentBody?.model === "qwen/qwen3.8-27b", "The vision Qwen model should be used");
+    assert(Array.isArray(captured.sentBody?.messages), "Groq request must contain messages");
+
+    const messages = captured.sentBody?.messages as Array<Record<string, unknown>>;
+    const userMessage = messages[1];
+    const parts = userMessage.content as Array<Record<string, unknown>>;
+    assert(parts.some((part) => part.type === "image_url"), "Groq request must contain the uploaded image");
+    assert(parts.some((part) => part.type === "text" && String(part.text).includes("personagem robótico")), "Custom prompt should be included");
+
     assert(data.code?.html?.includes("<h1>Teste</h1>"), "Generated HTML should be returned");
     assert(data.code?.css?.includes("margin"), "Generated CSS should be returned");
-    assert(data.model === "gemini-3.8-flash", "The expected Gemini model should be used");
-    assert(data.sources?.[0]?.url === "https://lottiefiles.com/", "Grounded web references should be returned");
+    assert(data.model === "qwen/qwen3.8-27b", "The expected Groq model should be returned");
+    assert(data.usage?.limit === 7, "The usage response should expose the seven-request limit");
+    assert(data.usage?.remaining === 6, "The first request should leave six uses");
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -135,7 +156,7 @@ async function testCrossOriginRequestIsRejected() {
   let calls = 0;
   globalThis.fetch = async () => {
     calls += 1;
-    throw new Error("Cross-origin call must not reach Gemini");
+    throw new Error("Cross-origin call must not reach Groq");
   };
 
   try {
@@ -145,22 +166,25 @@ async function testCrossOriginRequestIsRejected() {
         Origin: "https://attacker.example",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ action: "generate", image }),
+      body: JSON.stringify({ action: "generate", image, clientId }),
     });
 
-    const response = await onRequestPost({ request, env: { GEMINI_API: "test-key" } });
+    const response = await onRequestPost({
+      request,
+      env: { GROQ_API_KEY: "test-key", FORGE_USAGE_DB: fakeUsageDb },
+    });
     assert(response.status === 403, "Cross-origin request should return HTTP 403");
-    assert(calls === 0, "Cross-origin request must not reach Gemini");
+    assert(calls === 0, "Cross-origin request must not reach Groq");
   } finally {
     globalThis.fetch = originalFetch;
   }
 }
 
-testInvalidImageIsRejectedBeforeGoogleCall()
+testInvalidImageIsRejectedBeforeGroqCall()
   .then(testSecretIsRequired)
   .then(testCrossOriginRequestIsRejected)
-  .then(testGeminiGenerationAndSearchSources)
-  .then(() => console.log("UI Builder Gemini API tests passed"))
+  .then(testGroqVisionGeneration)
+  .then(() => console.log("UI Builder Groq API tests passed"))
   .catch((error) => {
     console.error(error);
     throw error;
