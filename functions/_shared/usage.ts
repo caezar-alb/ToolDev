@@ -34,7 +34,7 @@ const USAGE_DEVICE_COOKIE = "forge_device";
 export function readUsageDeviceId(request: Request): string | null {
   const cookieHeader = request.headers.get("Cookie") || "";
   const match = cookieHeader.match(
-    /(?:^|;\\s*)forge_device=([A-Za-z0-9_-]{16,80})(?:;|$)/
+    /(?:^|;\s*)forge_device=([A-Za-z0-9_-]{16,80})(?:;|$)/
   );
   return match ? match[1] : null;
 }
