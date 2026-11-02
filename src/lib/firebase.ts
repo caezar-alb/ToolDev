@@ -104,7 +104,9 @@ export async function syncUserProfile(user: User, additionalData?: { displayName
       { merge: true }
     );
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    // Profile sync is optional. Authentication must remain usable while Firestore
+    // rules are being updated in Firebase Console / Google AI Studio.
+    console.warn("Could not sync the optional Firestore profile:", error);
   }
 }
 
