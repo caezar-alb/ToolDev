@@ -297,6 +297,13 @@ export const DevTaskList: React.FC = () => {
       },
       (error) => {
         setSaveState('error');
+        if ((error as { code?: string }).code === 'permission-denied') {
+          setActiveBoard(null);
+          setActiveBoardId(null);
+          setBoards((current) => current.filter((board) => board.id !== activeBoardId));
+          setPageError('Seu acesso a este quadro foi removido ou não está mais ativo.');
+          return;
+        }
         setPageError(getErrorMessage(error));
       }
     );
