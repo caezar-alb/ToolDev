@@ -7,12 +7,13 @@ export interface AiUsageSnapshot {
   resetAt: string | null;
 }
 
-export async function getToolUsage(tool: AiToolId): Promise<AiUsageSnapshot> {
+export async function getToolUsage(tool: AiToolId, idToken?: string): Promise<AiUsageSnapshot> {
   const query = new URLSearchParams({ tool });
   const response = await fetch("/api/usage?" + query.toString(), {
     method: "GET",
     cache: "no-store",
     credentials: "same-origin",
+    headers: idToken ? { Authorization: "Bearer " + idToken } : undefined,
   });
 
   const data = (await response.json()) as {
