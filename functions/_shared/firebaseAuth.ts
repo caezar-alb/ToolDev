@@ -7,7 +7,7 @@ type FirebaseLookupResponse = {
 /** Validate the Firebase ID token and return the UID confirmed by Firebase Auth. */
 export async function verifyFirebaseIdToken(request: Request): Promise<string | null> {
   const authorization = request.headers.get("Authorization") || "";
-  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
   if (!token || token.length > 8192) return null;
 
   const response = await fetch(
