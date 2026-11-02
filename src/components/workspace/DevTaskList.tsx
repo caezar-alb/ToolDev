@@ -565,9 +565,11 @@ export const DevTaskList: React.FC = () => {
     }
 
     if (saved) {
+      setShowCreateTask(false);
       setCreateTaskTitle('');
       setCreateTaskDescription('');
-      setShowCreateTask(false);
+      setCreateTaskStatus('todo');
+      setNewTaskPriority('medium');
     }
   };
 
@@ -1340,7 +1342,7 @@ export const DevTaskList: React.FC = () => {
                           const moved = activeBoard.tasks[taskId];
                           if (moved) void moveTask(moved, column.id);
                         }}
-                        className="rounded-2xl border border-[#303030] bg-[#171717] p-3.5 min-w-0"
+                        className="rounded-2xl border border-[#303030] bg-[#141414] shadow-[inset_0_4px_18px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.025)] p-3.5 min-w-0"
                       >
                         <div className="flex items-center justify-between px-1 pb-3 border-b border-[#303030]">
                           <div>
@@ -1360,7 +1362,7 @@ export const DevTaskList: React.FC = () => {
                               key={task.id}
                               draggable={canEdit}
                               onDragStart={(event) => event.dataTransfer.setData('text/plain', task.id)}
-                              className="group rounded-xl border border-[#00e676]/20 bg-[#202020] hover:bg-[#252525] hover:border-[#00e676]/45 p-3.5 transition-colors"
+                              className="group rounded-xl border border-[#303030] bg-[#191919] shadow-[inset_0_2px_9px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.025)] hover:bg-[#1d1d1d] hover:border-[#454545] p-3.5 transition-colors"
                             >
                               <div className="flex items-start gap-2">
                                 {canEdit && <GripVertical className="w-3.5 h-4 mt-0.5 text-neutral-700 group-hover:text-neutral-500 cursor-grab shrink-0" />}
