@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowDown,
   ArrowLeft,
   ArrowRight,
   Check,
@@ -29,7 +28,6 @@ import {
 import {
   collection,
   deleteField,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -545,7 +543,7 @@ export const DevTaskList: React.FC = () => {
         }
 
         const oldToken = boardSnapshot.data().share?.token;
-        if (oldToken) {
+        if (oldToken && boardSnapshot.data().share?.active === true) {
           const oldInviteRef = doc(db, 'kanbanInvites', String(oldToken));
           const oldInvite = await transaction.get(oldInviteRef);
           if (oldInvite.exists()) transaction.update(oldInviteRef, { active: false });

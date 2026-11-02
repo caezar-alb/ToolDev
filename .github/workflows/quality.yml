@@ -8,7 +8,7 @@ on:
       - "src/utils/aiBackgroundRemoval.ts"
       - "src/components/tools/BackgroundRemover.tsx"
       - "src/utils/foliageNeuralMatting.ts"
-      - "src/components/tools/ErrorExplainer.tsx"
+      - "src/components/**"
       - "src/components/workspace/DevTaskList.tsx"
       - "src/utils/seoRoutes.ts"
       - "firestore.rules"
