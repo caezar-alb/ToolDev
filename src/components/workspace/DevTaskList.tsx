@@ -184,6 +184,7 @@ export const DevTaskList: React.FC = () => {
   const { user, loading: authLoading, openAuthModal } = useAuth();
   const [boards, setBoards] = useState<KanbanBoard[]>([]);
   const [activeBoardId, setActiveBoardId] = useState<string | null>(null);
+  const [lastBoardId, setLastBoardId] = useState<string | null>(null);
   const [activeBoard, setActiveBoard] = useState<KanbanBoard | null>(null);
   const [loadingBoards, setLoadingBoards] = useState(true);
   const [joiningInvite, setJoiningInvite] = useState(false);
@@ -529,6 +530,7 @@ export const DevTaskList: React.FC = () => {
       const created = { ...newBoard, id: boardRef.id } as KanbanBoard;
       setBoards((current) => [created, ...current]);
       setShowPersonalTodo(false);
+      setLastBoardId(boardRef.id);
       setActiveBoardId(boardRef.id);
       setActiveBoard(created);
       setNewBoardName('');
@@ -967,13 +969,39 @@ export const DevTaskList: React.FC = () => {
           </div>
         </div>
 
-        <div className="pt-4 pb-4 border-b border-[#2d2d2d]">
+        <div className="pt-4 pb-4 border-b border-[#2d2d2d] space-y-1">
           <button
             onClick={() => {
+              const targetBoardId = lastBoardId && boards.some((board) => board.id === lastBoardId)
+                ? lastBoardId
+                : boards[0]?.id || null;
+              setShowPersonalTodo(false);
+              setSearchQuery('');
+              setActiveBoardId(targetBoardId);
+              if (targetBoardId) setLastBoardId(targetBoardId);
+              else setPageError('Crie ou selecione um projeto para abrir o Kanban.');
+            }}
+            className={'w-full flex items-center gap-2.5 rounded-lg px-3 py-3 text-left transition-colors ' + (
+              !showPersonalTodo
+                ? 'bg-[#2b2b2b] border border-[#454545] text-white'
+                : 'border border-transparent text-neutral-300 hover:bg-[#222222] hover:text-white'
+            )}
+          >
+            <Kanban className="w-4 h-4 text-[#00e676]" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold">Kanban</span>
+              <span className="block text-[10px] text-neutral-600 mt-0.5">Quadros de projetos</span>
+            </span>
+            {!showPersonalTodo && <span className="w-1.5 h-1.5 rounded-full bg-[#00e676]" />}
+          </button>
+          <button
+            onClick={() => {
+              if (activeBoardId) setLastBoardId(activeBoardId);
               setShowPersonalTodo(true);
               setActiveBoardId(null);
               setPageError('');
               setSearchQuery('');
+              setSelectedPriority('all');
               setPersonalFilter('open');
             }}
             className={'w-full flex items-center gap-2.5 rounded-lg px-3 py-3 text-left transition-colors ' + (
@@ -1013,7 +1041,7 @@ export const DevTaskList: React.FC = () => {
             {boards.filter((board) => board.ownerUid === user.uid).map((board) => (
               <button
                 key={board.id}
-                onClick={() => { setShowPersonalTodo(false); setActiveBoardId(board.id); }}
+                onClick={() => { setShowPersonalTodo(false); setLastBoardId(board.id); setActiveBoardId(board.id); }}
                 className={'group w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors ' + (
                   activeBoardId === board.id
                     ? 'bg-[#2b2b2b] text-white border border-[#454545]'
@@ -1043,7 +1071,7 @@ export const DevTaskList: React.FC = () => {
             {boards.filter((board) => board.ownerUid !== user.uid).map((board) => (
               <button
                 key={board.id}
-                onClick={() => { setShowPersonalTodo(false); setActiveBoardId(board.id); }}
+                onClick={() => { setShowPersonalTodo(false); setLastBoardId(board.id); setActiveBoardId(board.id); }}
                 className={'w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors ' + (
                   activeBoardId === board.id
                     ? 'bg-[#2b2b2b] text-white border border-[#454545]'
@@ -1228,7 +1256,7 @@ export const DevTaskList: React.FC = () => {
             <section className="max-w-4xl mx-auto w-full">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
-                  <p className="text-sm font-semibold text-white">Sua lista</p>
+                  <p className="text-sm font-semibold text-white">Tarefas pessoais</p>
                   <p className="text-xs text-neutral-500 mt-1">
                     {personalTaskValues.filter((task) => task.status !== 'done').length} pendentes · {personalTaskValues.filter((task) => task.status === 'done').length} concluídas
                   </p>
@@ -1250,9 +1278,13 @@ export const DevTaskList: React.FC = () => {
                 <div className="divide-y divide-[#2e2e2e] rounded-xl border border-[#303030] bg-[#191919] overflow-hidden">
                   {filteredPersonalTasks.map((task) => (
                     <div key={task.id} className="flex items-center gap-3 px-4 py-3.5 hover:bg-[#202020] transition-colors">
-                      <button onClick={() => void moveTask(task, task.status === 'done' ? 'todo' : 'done')} className="shrink-0 text-neutral-500 hover:text-[#00e676]" title={task.status === 'done' ? 'Reabrir tarefa' : 'Concluir tarefa'}>
-                        {task.status === 'done' ? <CheckCircle2 className="w-5 h-5 text-[#00e676]" /> : <Circle className="w-5 h-5" />}
-                      </button>
+                      <input
+                        type="checkbox"
+                        checked={task.status === 'done'}
+                        onChange={() => void moveTask(task, task.status === 'done' ? 'todo' : 'done')}
+                        aria-label={task.status === 'done' ? 'Marcar tarefa como pendente' : 'Concluir tarefa'}
+                        className="h-[18px] w-[18px] shrink-0 cursor-pointer rounded border-[#555555] bg-[#111111] accent-[#00e676] focus:ring-2 focus:ring-[#00e676]/30"
+                      />
                       <button onClick={() => openTaskEditor(task)} className="min-w-0 flex-1 text-left">
                         <span className={'block text-sm font-medium truncate ' + (task.status === 'done' ? 'text-neutral-500 line-through' : 'text-neutral-100')}>{task.title}</span>
                         {task.description && <span className="block text-[11px] text-neutral-600 truncate mt-1">{task.description}</span>}
@@ -1328,7 +1360,7 @@ export const DevTaskList: React.FC = () => {
                               key={task.id}
                               draggable={canEdit}
                               onDragStart={(event) => event.dataTransfer.setData('text/plain', task.id)}
-                              className="group rounded-xl border border-[#353535] bg-[#202020] hover:bg-[#252525] hover:border-[#555555] p-3.5 transition-colors"
+                              className="group rounded-xl border border-[#00e676]/20 bg-[#202020] hover:bg-[#252525] hover:border-[#00e676]/45 p-3.5 transition-colors"
                             >
                               <div className="flex items-start gap-2">
                                 {canEdit && <GripVertical className="w-3.5 h-4 mt-0.5 text-neutral-700 group-hover:text-neutral-500 cursor-grab shrink-0" />}
