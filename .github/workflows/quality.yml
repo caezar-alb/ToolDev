@@ -4,14 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "src/utils/backgroundRemoval.ts"
-      - "src/utils/aiBackgroundRemoval.ts"
-      - "src/components/tools/BackgroundRemover.tsx"
-      - "src/utils/foliageNeuralMatting.ts"
-      - "src/components/**"
-      - "src/App.tsx"
-      - "src/components/workspace/DevTaskList.tsx"
-      - "src/utils/seoRoutes.ts"
+      - "src/**"
       - "firestore.rules"
       - "functions/**"
       - "tests/**"
@@ -21,11 +14,7 @@ on:
       - ".github/workflows/quality.yml"
   pull_request:
     paths:
-      - "src/utils/backgroundRemoval.ts"
-      - "src/utils/aiBackgroundRemoval.ts"
-      - "src/components/tools/BackgroundRemover.tsx"
-      - "src/utils/foliageNeuralMatting.ts"
-      - "src/components/tools/ErrorExplainer.tsx"
+      - "src/**"
       - "functions/**"
       - "tests/**"
       - "package.json"
