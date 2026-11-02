@@ -78,10 +78,43 @@ async function testSecretIsRequired() {
   }
 }
 
+async function testFirebaseLoginIsRequired() {
+  let externalCalls = 0;
+  globalThis.fetch = async () => {
+    externalCalls += 1;
+    throw new Error("No external request should occur without a Firebase token");
+  };
+
+  try {
+    const origin = "https://tooldev.example";
+    const request = new Request(origin + "/api/ui-builder", {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "generate", mode: "faithful", image }),
+    });
+    const response = await onRequestPost({
+      request,
+      env: { GROQ_API_KEY: "test-key", FORGE_USAGE_DB: fakeUsageDb },
+    });
+    const data = await response.json() as { error?: string };
+    assert(response.status === 401, "UI Builder must reject generation without Firebase login");
+    assert(data.error?.includes("Entre na sua conta"), "Login requirement should be clear");
+    assert(externalCalls === 0, "Unauthenticated UI generation must not contact Firebase or Groq");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
 async function testGroqVisionGeneration() {
   const captured: { authorization?: string | null; sentBody?: Record<string, unknown> } = {};
 
   globalThis.fetch = async (_input, init) => {
+    if (String(_input).includes("identitytoolkit.googleapis.com")) {
+      return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     const headers = new Headers(init?.headers);
     captured.authorization = headers.get("Authorization");
     captured.sentBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -110,7 +143,12 @@ async function testGroqVisionGeneration() {
     const origin = "https://tooldev.example";
     const request = new Request(origin + "/api/ui-builder", {
       method: "POST",
-      headers: { Origin: origin, "Content-Type": "application/json", Cookie: "forge_device=test-device-id-1234567890" },
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        Authorization: "Bearer test-firebase-token",
+        Cookie: "forge_device=test-device-id-1234567890",
+      },
       body: JSON.stringify({
         action: "generate",
         mode: "custom",
@@ -184,6 +222,7 @@ async function testCrossOriginRequestIsRejected() {
 testInvalidImageIsRejectedBeforeGroqCall()
   .then(testSecretIsRequired)
   .then(testCrossOriginRequestIsRejected)
+  .then(testFirebaseLoginIsRequired)
   .then(testGroqVisionGeneration)
   .then(() => console.log("UI Builder Groq API tests passed"))
   .catch((error) => {
