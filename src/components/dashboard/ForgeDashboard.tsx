@@ -9,8 +9,10 @@ import {
   Wrench,
   Bug,
   WandSparkles,
+  Lock,
 } from 'lucide-react';
 import { detectUserLocale } from '../../utils/i18n';
+import { useAuth } from '../../context/AuthContext';
 
 interface ToolItem {
   id: string;
@@ -20,6 +22,7 @@ interface ToolItem {
   iconType: 'sparkles' | 'qr' | 'folder' | 'converter' | 'kanban' | 'utilities' | 'bug' | 'ai';
   tags: string[];
   badge?: 'NOVO' | 'BETA';
+  requiresAiAuth?: boolean;
 }
 
 interface ForgeDashboardProps {
@@ -31,6 +34,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
   onSelectTab,
   isGlowActive = true,
 }) => {
+  const { user, openAuthModal } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
 
   // Detect user locale (defaults to pt-BR)
@@ -58,6 +62,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       titleTop: 'GERADOR DE',
       titleBottom: 'INTERFACES (UI)',
       badge: 'NOVO',
+      requiresAiAuth: true,
       description: 'Gere código HTML, CSS e JavaScript funcional a partir de imagem ou prompt com IA.',
       iconType: 'ai',
       tags: ['gerador de ui', 'ui to code', 'interface', 'html', 'css', 'javascript', 'screenshot', 'design', 'codigo'],
@@ -76,6 +81,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       titleTop: 'EXPLICADOR',
       titleBottom: 'DE ERROS & CÓDIGO',
       badge: 'NOVO',
+      requiresAiAuth: true,
       description: 'Cole erros, bugs ou trechos de código para obter diagnóstico, solução e correção rápida.',
       iconType: 'bug',
       tags: ['explicador de erros', 'erros', 'debugger', 'stack trace', 'bug', 'terminal', 'diagnostico', 'ia'],
@@ -219,6 +225,18 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
     }
   };
 
+  const handleToolClick = (tool: ToolItem) => {
+    if (tool.requiresAiAuth && !user) {
+      const toolName = `${tool.titleTop} ${tool.titleBottom}`;
+      openAuthModal(
+        'signin',
+        `Para acessar e utilizar o ${toolName} com IA, é obrigatório entrar com sua conta.`
+      );
+      return;
+    }
+    onSelectTab(tool.id);
+  };
+
   return (
     <div className="relative w-full min-h-[calc(100vh-8rem)] flex flex-col items-center justify-start pt-10 sm:pt-14 pb-20 px-4 sm:px-6">
       {/* 
@@ -281,7 +299,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
           {filteredTools.map((tool) => (
             <div
               key={tool.id}
-              onClick={() => onSelectTab(tool.id)}
+              onClick={() => handleToolClick(tool)}
               className={`group relative rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 transform hover:-translate-y-1 min-h-[160px] sm:min-h-[175px] bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] hover:border-[#00e676]/70 shadow-lg shadow-black/40 overflow-hidden ${
                 isGlowActive
                   ? 'hover:shadow-[0_8px_25px_rgba(0,230,118,0.22)]'
@@ -305,6 +323,19 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
                     />
                     <span>{tool.badge}</span>
                   </div>
+                </div>
+              )}
+
+              {/* Lock Indicator for AI tools when unauthenticated */}
+              {tool.requiresAiAuth && !user && (
+                <div className="absolute top-2.5 right-2.5 z-10">
+                  <span
+                    title="Requer Login"
+                    className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#222222] border border-[#333333] text-[9px] font-mono font-bold text-neutral-400 group-hover:text-[#00e676] group-hover:border-[#00e676]/40 transition-colors"
+                  >
+                    <Lock className="w-2.5 h-2.5" />
+                    <span className="hidden sm:inline">IA</span>
+                  </span>
                 </div>
               )}
 

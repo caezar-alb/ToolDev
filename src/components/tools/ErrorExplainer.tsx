@@ -5,6 +5,7 @@ import {
   getToolUsage,
   type AiUsageSnapshot,
 } from '../../utils/anonymousUsage';
+import { useAuth } from '../../context/AuthContext';
 import {
   Bug,
   Sparkles,
@@ -88,6 +89,7 @@ const PRESET_ERRORS = [
 ];
 
 export const ErrorExplainer: React.FC = () => {
+  const { user, openAuthModal } = useAuth();
   const [errorInput, setErrorInput] = useState('');
   const [contextInput, setContextInput] = useState('');
   const [copiedType, setCopiedType] = useState<string | null>(null);
@@ -131,6 +133,14 @@ export const ErrorExplainer: React.FC = () => {
   };
 
   const handleAnalyze = async () => {
+    if (!user) {
+      openAuthModal(
+        'signin',
+        'Para analisar erros e gerar soluções estruturadas com IA, é obrigatório entrar com sua conta.'
+      );
+      return;
+    }
+
     const currentError = errorInput.trim();
     const currentContext = contextInput.trim();
     const validation = validateErrorInput(currentError);

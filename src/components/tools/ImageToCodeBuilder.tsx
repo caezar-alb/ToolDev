@@ -24,6 +24,7 @@ import {
   getToolUsage,
   type AiUsageSnapshot,
 } from "../../utils/anonymousUsage";
+import { useAuth } from "../../context/AuthContext";
 
 type GeneratedCode = {
   summary: string;
@@ -89,6 +90,7 @@ function buildExportHtml(): string {
 }
 
 export const ImageToCodeBuilder: React.FC = () => {
+  const { user, openAuthModal } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -163,6 +165,14 @@ export const ImageToCodeBuilder: React.FC = () => {
   };
 
   const runGeneration = async (action: GenerationAction) => {
+    if (!user) {
+      openAuthModal(
+        'signin',
+        'Para gerar interfaces com Inteligência Artificial, é obrigatório entrar com sua conta.'
+      );
+      return;
+    }
+
     if (!imageFile) {
       setError("Envie uma imagem de referência antes de gerar a interface.");
       return;
