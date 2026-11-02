@@ -412,12 +412,12 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
       />
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/60 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-800/60 pb-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
             Organizador de Projetos Dev
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+          <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
             Varredura e classificação profissional de arquivos com preservação de caminhos originais e exclusão de pastas internas.
           </p>
         </div>
@@ -449,16 +449,16 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
           className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-10 text-center transition-all ${
             dragActive
               ? 'border-emerald-500 bg-emerald-500/5'
-              : 'border-slate-800/80 bg-slate-900/30 hover:border-slate-700 hover:bg-slate-900/50'
+              : 'border-neutral-800/80 bg-neutral-900/30 hover:border-neutral-700 hover:bg-neutral-900/50'
           }`}
         >
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-800 text-emerald-400 mb-3 border border-slate-700/60">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-800 text-emerald-400 mb-3 border border-neutral-700/60">
             <FolderTree className="h-6 w-6" />
           </div>
           <h3 className="text-base font-semibold text-white">
             Arraste sua pasta de projeto ou arquivos aqui
           </h3>
-          <p className="mt-1 text-xs text-slate-400 max-w-md">
+          <p className="mt-1 text-xs text-neutral-400 max-w-md">
             O ToolDev identifica a estrutura real, preserva os caminhos exatos de cada arquivo, classifica por função provável e ignora automaticamente artefatos internos (.git, node_modules, etc.).
           </p>
 
@@ -474,14 +474,14 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-neutral-300 bg-neutral-800 hover:bg-neutral-700 rounded-lg transition-colors"
             >
               <UploadCloud className="h-4 w-4" />
               <span>Selecionar Arquivos</span>
             </button>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-[11px] text-slate-400">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-[11px] text-neutral-400">
             <span className="flex items-center gap-1">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
               Sem upload externo (100% local no navegador)
@@ -495,7 +495,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
       ) : (
         <div className="space-y-5">
           {/* Detected Project Structure & Stats Banner */}
-          <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-800 space-y-3">
+          <div className="p-4 rounded-xl bg-neutral-900/70 border border-neutral-800 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
@@ -510,7 +510,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                       {detectedStructure?.confidence === 'high' ? 'Identificação Confiável' : 'Analisado'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-neutral-400 mt-0.5">
                     {detectedStructure?.details || 'Estrutura analisada a partir dos arquivos presentes.'}
                   </p>
                 </div>
@@ -532,12 +532,12 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
 
             {/* Detected Assets Folders */}
             {detectedStructure && detectedStructure.detectedAssetFolders.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-1 border-t border-slate-800/80 text-slate-400">
-                <span className="text-slate-300 font-medium">Pastas de assets encontradas no projeto:</span>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-1 border-t border-neutral-800/80 text-neutral-400">
+                <span className="text-neutral-300 font-medium">Pastas de assets encontradas no projeto:</span>
                 {detectedStructure.detectedAssetFolders.map((dir) => (
                   <span
                     key={dir}
-                    className="px-2 py-0.5 rounded bg-slate-950 font-mono text-emerald-400 text-[10px] border border-slate-800"
+                    className="px-2 py-0.5 rounded bg-neutral-950 font-mono text-emerald-400 text-[10px] border border-neutral-800"
                   >
                     {dir}/
                   </span>
@@ -548,22 +548,22 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
 
           {/* Category Summary Cards (Section 2 & 5: Exact Counts by Probable Function) */}
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-            <div className="p-2.5 rounded-xl bg-slate-900/40 border border-slate-800">
-              <div className="flex items-center justify-between text-xs text-slate-400">
+            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
+              <div className="flex items-center justify-between text-xs text-neutral-400">
                 <span>Imagens</span>
                 <FileImage className="h-3.5 w-3.5 text-emerald-400" />
               </div>
               <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.images}</div>
-              <div className="text-[10px] text-slate-500">PNG, JPG, WebP</div>
+              <div className="text-[10px] text-neutral-500">PNG, JPG, WebP</div>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-slate-900/40 border border-slate-800">
-              <div className="flex items-center justify-between text-xs text-slate-400">
+            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
+              <div className="flex items-center justify-between text-xs text-neutral-400">
                 <span>Ícones / Vetores</span>
                 <Sparkles className="h-3.5 w-3.5 text-amber-400" />
               </div>
               <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.icons}</div>
-              <div className="text-[10px] text-slate-500">SVG, ICO, Logos</div>
+              <div className="text-[10px] text-neutral-500">SVG, ICO, Logos</div>
             </div>
 
             <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
@@ -599,40 +599,40 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                 <Settings className="h-3.5 w-3.5 text-neutral-400" />
               </div>
               <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.config}</div>
-              <div className="text-[10px] text-slate-500">JSON, YAML, ENV</div>
+              <div className="text-[10px] text-neutral-500">JSON, YAML, ENV</div>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-slate-900/40 border border-slate-800">
-              <div className="flex items-center justify-between text-xs text-slate-400">
+            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
+              <div className="flex items-center justify-between text-xs text-neutral-400">
                 <span>Outros</span>
-                <FileCode className="h-3.5 w-3.5 text-slate-400" />
+                <FileCode className="h-3.5 w-3.5 text-neutral-400" />
               </div>
               <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.other}</div>
-              <div className="text-[10px] text-slate-500">Não classificados</div>
+              <div className="text-[10px] text-neutral-500">Não classificados</div>
             </div>
           </div>
 
           {/* Mode Selector: Preserve Original Paths VS Reorganize for Framework */}
-          <div className="p-4 rounded-xl bg-slate-900/40 border border-slate-800 space-y-3">
+          <div className="p-4 rounded-xl bg-neutral-900/40 border border-neutral-800 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <label className="text-xs font-semibold text-white block">
                   Modo de Tratamento de Caminhos
                 </label>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-neutral-400">
                   {organizationMode === 'preserve'
                     ? 'Caminhos originais mantidos: cada arquivo fica exatamente em sua pasta real (ex: public/images/, src/scripts/).'
                     : 'Reorganização para framework: caminhos sugeridos pelo padrão selecionado.'}
                 </p>
               </div>
 
-              <div className="flex items-center gap-1.5 p-1 rounded-lg bg-slate-950 border border-slate-800 text-xs">
+              <div className="flex items-center gap-1.5 p-1 rounded-lg bg-neutral-950 border border-neutral-800 text-xs">
                 <button
                   onClick={() => setOrganizationMode('preserve')}
                   className={`px-3 py-1 rounded-md transition-colors ${
                     organizationMode === 'preserve'
                       ? 'bg-emerald-600 text-white font-medium shadow-sm'
-                      : 'text-slate-400 hover:text-white'
+                      : 'text-neutral-400 hover:text-white'
                   }`}
                 >
                   Preservar Caminhos Originais
@@ -642,7 +642,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                   className={`px-3 py-1 rounded-md transition-colors ${
                     organizationMode === 'reorganize'
                       ? 'bg-emerald-600 text-white font-medium shadow-sm'
-                      : 'text-slate-400 hover:text-white'
+                      : 'text-neutral-400 hover:text-white'
                   }`}
                 >
                   Reorganizar para Framework
@@ -652,8 +652,8 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
 
             {/* Framework selector only relevant if reorganizing or inspecting config snippet */}
             {organizationMode === 'reorganize' && (
-              <div className="pt-2 border-t border-slate-800/80">
-                <label className="block text-[11px] font-medium text-slate-400 mb-1.5">
+              <div className="pt-2 border-t border-neutral-800/80">
+                <label className="block text-[11px] font-medium text-neutral-400 mb-1.5">
                   Selecione o framework de destino:
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -666,7 +666,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                         className={`flex items-center justify-between p-2 rounded-lg border text-left text-xs ${
                           isSelected
                             ? 'border-emerald-500 bg-emerald-500/10 text-white font-semibold'
-                            : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-white'
+                            : 'border-neutral-800 bg-neutral-950 text-neutral-400 hover:border-neutral-700 hover:text-white'
                         }`}
                       >
                         <span className="truncate">{fw.name}</span>
@@ -680,9 +680,9 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
           </div>
 
           {/* Options Bar: Project Name & Controlled ZIP Export Options */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl bg-neutral-900/60 border border-neutral-800">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-neutral-300 mb-1">
                 Nome da Pasta Raiz no ZIP
               </label>
               <input
@@ -690,26 +690,26 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                 value={projectName}
                 onChange={(e) => setProjectName(e.target.value)}
                 placeholder="meu_projeto"
-                className="w-full px-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-1.5 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500"
               />
             </div>
 
             <div className="space-y-1.5 pt-1">
-              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-neutral-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeGeneratedConfigFile}
                   onChange={(e) => setIncludeGeneratedConfigFile(e.target.checked)}
-                  className="rounded border-slate-800 bg-slate-950 text-emerald-500 focus:ring-0"
+                  className="rounded border-neutral-800 bg-neutral-950 text-emerald-500 focus:ring-0"
                 />
                 <span>Incluir snippet <code className="text-emerald-400 font-mono text-[11px]">{generatedConfig.filename}</code></span>
               </label>
-              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-neutral-300 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={includeReadmeManifest}
                   onChange={(e) => setIncludeReadmeManifest(e.target.checked)}
-                  className="rounded border-slate-800 bg-slate-950 text-emerald-500 focus:ring-0"
+                  className="rounded border-neutral-800 bg-neutral-950 text-emerald-500 focus:ring-0"
                 />
                 <span>Incluir manifesto README.txt</span>
               </label>
@@ -718,7 +718,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 onClick={() => folderInputRef.current?.click()}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-neutral-800 hover:bg-neutral-700 rounded-lg transition-colors"
                 title="Adicionar mais pastas"
               >
                 <FolderPlus className="h-3.5 w-3.5" />
@@ -726,7 +726,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
               </button>
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-neutral-800 hover:bg-neutral-700 rounded-lg transition-colors"
                 title="Adicionar mais arquivos"
               >
                 <UploadCloud className="h-3.5 w-3.5" />
@@ -748,14 +748,14 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
           </div>
 
           {/* Tabbed View: Real Tree | Virtual Categories | Detailed Table | Ignored Files | Config Snippet */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/30 overflow-hidden">
+          <div className="rounded-xl border border-neutral-800 bg-neutral-900/30 overflow-hidden">
             {/* Tab Navigation */}
-            <div className="flex flex-wrap items-center justify-between border-b border-slate-800 px-4 py-2.5 bg-slate-950/60 gap-2">
+            <div className="flex flex-wrap items-center justify-between border-b border-neutral-800 px-4 py-2.5 bg-neutral-950/60 gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   onClick={() => setActiveTab('tree')}
                   className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                    activeTab === 'tree' ? 'bg-slate-800 text-white font-semibold' : 'text-slate-400 hover:text-white'
+                    activeTab === 'tree' ? 'bg-neutral-800 text-white font-semibold' : 'text-neutral-400 hover:text-white'
                   }`}
                 >
                   <FolderTree className="h-3.5 w-3.5 text-emerald-400" />
@@ -764,7 +764,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                 <button
                   onClick={() => setActiveTab('categories')}
                   className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                    activeTab === 'categories' ? 'bg-slate-800 text-white font-semibold' : 'text-slate-400 hover:text-white'
+                    activeTab === 'categories' ? 'bg-neutral-800 text-white font-semibold' : 'text-neutral-400 hover:text-white'
                   }`}
                 >
                   <Layers className="h-3.5 w-3.5 text-neutral-400" />
@@ -773,7 +773,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                 <button
                   onClick={() => setActiveTab('files')}
                   className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                    activeTab === 'files' ? 'bg-slate-800 text-white font-semibold' : 'text-slate-400 hover:text-white'
+                    activeTab === 'files' ? 'bg-neutral-800 text-white font-semibold' : 'text-neutral-400 hover:text-white'
                   }`}
                 >
                   <FileText className="h-3.5 w-3.5 text-amber-400" />
@@ -783,7 +783,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                   <button
                     onClick={() => setActiveTab('ignored')}
                     className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                      activeTab === 'ignored' ? 'bg-amber-500/20 text-amber-300 font-semibold' : 'text-slate-400 hover:text-amber-300'
+                      activeTab === 'ignored' ? 'bg-amber-500/20 text-amber-300 font-semibold' : 'text-neutral-400 hover:text-amber-300'
                     }`}
                   >
                     <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
@@ -793,7 +793,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                 <button
                   onClick={() => setActiveTab('config')}
                   className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                    activeTab === 'config' ? 'bg-slate-800 text-white font-semibold' : 'text-slate-400 hover:text-white'
+                    activeTab === 'config' ? 'bg-neutral-800 text-white font-semibold' : 'text-neutral-400 hover:text-white'
                   }`}
                 >
                   <FileCode className="h-3.5 w-3.5 text-neutral-400" />
@@ -804,7 +804,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
               {activeTab === 'config' && (
                 <button
                   onClick={handleCopyConfig}
-                  className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-md transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-neutral-200 bg-neutral-800 hover:bg-neutral-700 rounded-md transition-colors"
                 >
                   {copiedConfig ? (
                     <>
@@ -823,21 +823,21 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
 
             {/* TAB 1: Real Project Tree */}
             {activeTab === 'tree' && (
-              <div className="p-6 font-mono text-xs text-slate-300 space-y-4">
-                <div className="p-3 bg-slate-950 rounded-lg border border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+              <div className="p-6 font-mono text-xs text-neutral-300 space-y-4">
+                <div className="p-3 bg-neutral-950 rounded-lg border border-neutral-800/80 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Folder className="h-4 w-4 text-emerald-400" />
                     <span className="font-bold text-white">{projectName || currentFramework.defaultFolder}/</span>
-                    <span className="text-[11px] text-slate-400 font-sans">
+                    <span className="text-[11px] text-neutral-400 font-sans">
                       ({organizationMode === 'preserve' ? 'Pastas reais do projeto' : `Organizado para ${currentFramework.name}`})
                     </span>
                   </div>
-                  <span className="text-xs text-slate-400 font-sans">
+                  <span className="text-xs text-neutral-400 font-sans">
                     Total: <strong className="text-white font-mono">{files.length} arquivos</strong>
                   </span>
                 </div>
 
-                <div className="space-y-4 pl-3 sm:pl-4 border-l-2 border-slate-800">
+                <div className="space-y-4 pl-3 sm:pl-4 border-l-2 border-neutral-800">
                   {Object.keys(organizationMode === 'preserve' ? realFolderGroups : reorganizedFolderGroups)
                     .sort()
                     .map((folder) => {
@@ -849,29 +849,29 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                           <div className="flex items-center gap-2 text-emerald-400 font-semibold">
                             <Folder className="h-4 w-4" />
                             <span>{folder}/</span>
-                            <span className="text-[11px] text-slate-500 font-normal">
+                            <span className="text-[11px] text-neutral-500 font-normal">
                               ({groupFiles.length} {groupFiles.length === 1 ? 'arquivo' : 'arquivos'})
                             </span>
                           </div>
 
-                          <div className="pl-5 space-y-1.5 text-slate-300">
+                          <div className="pl-5 space-y-1.5 text-neutral-300">
                             {groupFiles.map((file) => {
                               const meta = getCategoryMeta(file.category);
                               return (
                                 <div
                                   key={file.id}
-                                  className="flex items-center justify-between py-1.5 px-3 rounded bg-slate-950/40 border border-slate-800/50 hover:border-slate-700"
+                                  className="flex items-center justify-between py-1.5 px-3 rounded bg-neutral-950/40 border border-neutral-800/50 hover:border-neutral-700"
                                 >
                                   <div className="flex items-center gap-2.5 truncate">
                                     {getCategoryIcon(file.category)}
-                                    <span className="text-slate-200">{file.newName}</span>
+                                    <span className="text-neutral-200">{file.newName}</span>
                                     <span
                                       className={`text-[9px] px-1.5 py-0.5 rounded border font-sans font-medium ${meta.badgeColor}`}
                                     >
                                       {meta.label}
                                     </span>
                                   </div>
-                                  <span className="text-[11px] text-slate-500 tabular-nums font-mono shrink-0 ml-2">
+                                  <span className="text-[11px] text-neutral-500 tabular-nums font-mono shrink-0 ml-2">
                                     {formatBytes(file.originalSize)}
                                   </span>
                                 </div>
@@ -897,7 +897,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
 
                 <div className="space-y-4">
                   {virtualCategoryGroups.map((group) => (
-                    <div key={group.category} className="rounded-lg border border-slate-800 bg-slate-950/40 p-3.5 space-y-2">
+                    <div key={group.category} className="rounded-lg border border-neutral-800 bg-neutral-950/40 p-3.5 space-y-2">
                       <div className="flex items-center justify-between text-xs font-semibold text-white">
                         <div className="flex items-center gap-2">
                           {getCategoryIcon(group.category)}
@@ -912,10 +912,10 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                         {group.items.map((file) => (
                           <div
                             key={file.id}
-                            className="flex items-center justify-between text-xs py-1 px-2 rounded hover:bg-slate-900/60 font-mono text-slate-300"
+                            className="flex items-center justify-between text-xs py-1 px-2 rounded hover:bg-neutral-900/60 font-mono text-neutral-300"
                           >
                             <span className="truncate max-w-md">{file.originalPath}</span>
-                            <span className="text-[11px] text-slate-500 shrink-0 ml-2">
+                            <span className="text-[11px] text-neutral-500 shrink-0 ml-2">
                               {formatBytes(file.originalSize)}
                             </span>
                           </div>
@@ -931,7 +931,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
             {activeTab === 'files' && (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-800 bg-slate-950/60 text-slate-400">
+                  <thead className="border-b border-neutral-800 bg-neutral-950/60 text-neutral-400">
                     <tr>
                       <th className="py-2.5 px-4 w-10 text-center">#</th>
                       <th className="py-2.5 px-4">Nome do Arquivo</th>
@@ -941,14 +941,14 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                       <th className="py-2.5 px-4 w-10 text-center">Ações</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/60 font-sans">
+                  <tbody className="divide-y divide-neutral-800/60 font-sans">
                     {files.map((file, idx) => (
-                      <tr key={file.id} className="hover:bg-slate-900/50 transition-colors">
-                        <td className="py-2.5 px-4 text-center font-mono text-slate-500">
+                      <tr key={file.id} className="hover:bg-neutral-900/50 transition-colors">
+                        <td className="py-2.5 px-4 text-center font-mono text-neutral-500">
                           {idx + 1}
                         </td>
                         <td className="py-2.5 px-4">
-                          <div className="flex items-center gap-2 font-mono text-slate-200">
+                          <div className="flex items-center gap-2 font-mono text-neutral-200">
                             {getCategoryIcon(file.category)}
                             <span className="truncate max-w-xs">{file.originalName}</span>
                           </div>
@@ -962,7 +962,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                             onChange={(e) =>
                               handleCategoryChange(file.id, e.target.value as AssetCategory)
                             }
-                            className="px-2 py-1 text-xs bg-slate-950 border border-slate-800 rounded text-slate-300 focus:outline-none focus:border-emerald-500"
+                            className="px-2 py-1 text-xs bg-neutral-950 border border-neutral-800 rounded text-neutral-300 focus:outline-none focus:border-emerald-500"
                           >
                             <option value="images">Imagens</option>
                             <option value="icons">Ícones e Vetores</option>
@@ -974,13 +974,13 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                             <option value="other">Outros</option>
                           </select>
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono text-slate-400 tabular-nums">
+                        <td className="py-2.5 px-4 text-right font-mono text-neutral-400 tabular-nums">
                           {formatBytes(file.originalSize)}
                         </td>
                         <td className="py-2.5 px-4 text-center">
                           <button
                             onClick={() => handleRemoveFile(file.id)}
-                            className="p-1 text-slate-500 hover:text-rose-400 transition-colors"
+                            className="p-1 text-neutral-500 hover:text-rose-400 transition-colors"
                             title="Remover arquivo"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -1008,23 +1008,23 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                   </span>
                 </div>
 
-                <div className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-950">
+                <div className="overflow-x-auto rounded-lg border border-neutral-800 bg-neutral-950">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-800 text-slate-400 bg-slate-900/60">
+                    <thead className="border-b border-neutral-800 text-neutral-400 bg-neutral-900/60">
                       <tr>
                         <th className="py-2.5 px-4">Caminho do Arquivo Ignorado</th>
                         <th className="py-2.5 px-4">Motivo da Exclusão</th>
                         <th className="py-2.5 px-4 text-right">Tamanho</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/60 font-mono text-slate-300">
+                    <tbody className="divide-y divide-neutral-800/60 font-mono text-neutral-300">
                       {ignoredFiles.map((item) => (
-                        <tr key={item.id} className="hover:bg-slate-900/40">
-                          <td className="py-2 px-4 text-slate-300">{item.originalPath}</td>
+                        <tr key={item.id} className="hover:bg-neutral-900/40">
+                          <td className="py-2 px-4 text-neutral-300">{item.originalPath}</td>
                           <td className="py-2 px-4 font-sans text-amber-400/90 text-[11px]">
                             {item.reason}
                           </td>
-                          <td className="py-2 px-4 text-right text-slate-500">
+                          <td className="py-2 px-4 text-right text-neutral-500">
                             {formatBytes(item.size)}
                           </td>
                         </tr>
@@ -1037,13 +1037,13 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
 
             {/* TAB 5: Framework Configuration Snippet */}
             {activeTab === 'config' && (
-              <div className="p-6 bg-slate-950 font-mono text-xs text-slate-300 space-y-4">
-                <div className="p-3 bg-slate-900 border border-slate-800 rounded-lg text-slate-300">
+              <div className="p-6 bg-neutral-950 font-mono text-xs text-neutral-300 space-y-4">
+                <div className="p-3 bg-neutral-900 border border-neutral-800 rounded-lg text-neutral-300">
                   <span className="text-emerald-400 font-semibold">// Snippet de Configuração:</span>{' '}
                   Você pode copiar este trecho para o seu projeto{' '}
                   <strong className="text-white">{currentFramework.name}</strong>. Se quiser incluí-lo automaticamente dentro do ZIP, marque a opção &quot;Incluir snippet {generatedConfig.filename}&quot; no topo.
                 </div>
-                <pre className="p-4 bg-slate-900 rounded-lg border border-slate-800 overflow-x-auto leading-relaxed max-h-96">
+                <pre className="p-4 bg-neutral-900 rounded-lg border border-neutral-800 overflow-x-auto leading-relaxed max-h-96">
                   {generatedConfig.code}
                 </pre>
               </div>
@@ -1051,7 +1051,7 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
           </div>
 
           {/* Bottom Export Card */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-xl bg-slate-900/90 border border-slate-800 shadow-xl">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-xl bg-neutral-900/90 border border-neutral-800 shadow-xl">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                 <FolderArchive className="h-6 w-6" />
@@ -1060,8 +1060,8 @@ Gerado por ToolDev — processamento 100% local no seu navegador.
                 <h4 className="text-sm font-semibold text-white">
                   Pronto para exportar {files.length} arquivos
                 </h4>
-                <p className="text-xs text-slate-400">
-                  Modo: <span className="text-emerald-400 font-semibold">{organizationMode === 'preserve' ? 'Caminhos Originais Preservados' : currentFramework.name}</span> · Arquivo: <span className="font-mono text-slate-300">{projectName}.zip</span>
+                <p className="text-xs text-neutral-400">
+                  Modo: <span className="text-emerald-400 font-semibold">{organizationMode === 'preserve' ? 'Caminhos Originais Preservados' : currentFramework.name}</span> · Arquivo: <span className="font-mono text-neutral-300">{projectName}.zip</span>
                 </p>
               </div>
             </div>

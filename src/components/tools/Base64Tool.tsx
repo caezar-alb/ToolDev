@@ -27,13 +27,13 @@ export const Base64Tool: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/40 p-5">
+    <div className="space-y-4 rounded-xl border border-neutral-800 bg-neutral-900/40 p-5">
       <div>
         <h3 className="text-sm font-semibold text-white flex items-center gap-2">
           <FileCode className="h-4 w-4 text-emerald-400" />
           <span>Conversor para Base64 / Data URI</span>
         </h3>
-        <p className="text-xs text-slate-400 mt-1">
+        <p className="text-xs text-neutral-400 mt-1">
           Codifique ícones SVG ou imagens pequenas para embutir diretamente em CSS ou HTML sem requisições HTTP adicionais.
         </p>
       </div>
@@ -41,7 +41,7 @@ export const Base64Tool: React.FC = () => {
       {!dataUri ? (
         <div
           onClick={() => fileInputRef.current?.click()}
-          className="cursor-pointer flex flex-col items-center justify-center p-8 border border-dashed border-slate-800 rounded-lg bg-slate-950/60 hover:border-slate-700 text-center"
+          className="cursor-pointer flex flex-col items-center justify-center p-8 border border-dashed border-neutral-800 rounded-lg bg-neutral-950/60 hover:border-neutral-700 text-center"
         >
           <input
             ref={fileInputRef}
@@ -51,18 +51,18 @@ export const Base64Tool: React.FC = () => {
             onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
           />
           <UploadCloud className="h-6 w-6 text-emerald-400 mb-2" />
-          <span className="text-xs font-medium text-slate-200">
+          <span className="text-xs font-medium text-neutral-200">
             Selecione uma imagem ou SVG para gerar Data URI
           </span>
-          <span className="text-[11px] text-slate-500 mt-0.5">
+          <span className="text-[11px] text-neutral-500 mt-0.5">
             Ideal para ícones pequenos e favicons
           </span>
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs text-slate-400">
+          <div className="flex items-center justify-between text-xs text-neutral-400">
             <span>
-              Arquivo: <strong className="text-slate-200 font-mono">{fileName}</strong> ({formatBytes(fileSize)})
+              Arquivo: <strong className="text-neutral-200 font-mono">{fileName}</strong> ({formatBytes(fileSize)})
             </span>
             <button
               onClick={() => {
@@ -80,7 +80,7 @@ export const Base64Tool: React.FC = () => {
               readOnly
               value={dataUri}
               rows={4}
-              className="w-full p-3 text-xs bg-slate-950 border border-slate-800 rounded-lg text-slate-300 font-mono resize-none"
+              className="w-full p-3 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-neutral-300 font-mono resize-none"
             />
             <button
               onClick={handleCopy}

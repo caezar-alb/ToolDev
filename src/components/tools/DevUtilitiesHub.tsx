@@ -10,23 +10,23 @@ export const DevUtilitiesHub: React.FC = () => {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="border-b border-slate-800/60 pb-4">
+      <div className="border-b border-neutral-800/60 pb-4">
         <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
           Utilidades Rápidas
         </h1>
-        <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+        <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
           Formatador JSON, Gerador de QR Code customizável e Codificador Base64.
         </p>
       </div>
 
       {/* Segmented Switcher */}
-      <div className="flex items-center gap-2 p-1 rounded-xl bg-slate-900 border border-slate-800 max-w-md">
+      <div className="flex items-center gap-2 p-1 rounded-xl bg-neutral-900 border border-neutral-800 max-w-md">
         <button
           onClick={() => setActiveUtil('json')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-medium rounded-lg transition-colors ${
             activeUtil === 'json'
-              ? 'bg-slate-800 text-white font-semibold shadow-sm'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-neutral-800 text-white font-semibold shadow-sm'
+              : 'text-neutral-400 hover:text-white'
           }`}
         >
           <FileCode className="h-4 w-4 text-emerald-400" />
@@ -37,8 +37,8 @@ export const DevUtilitiesHub: React.FC = () => {
           onClick={() => setActiveUtil('qr')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-medium rounded-lg transition-colors ${
             activeUtil === 'qr'
-              ? 'bg-slate-800 text-white font-semibold shadow-sm'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-neutral-800 text-white font-semibold shadow-sm'
+              : 'text-neutral-400 hover:text-white'
           }`}
         >
           <QrCode className="h-4 w-4 text-emerald-400" />
@@ -49,8 +49,8 @@ export const DevUtilitiesHub: React.FC = () => {
           onClick={() => setActiveUtil('base64')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-medium rounded-lg transition-colors ${
             activeUtil === 'base64'
-              ? 'bg-slate-800 text-white font-semibold shadow-sm'
-              : 'text-slate-400 hover:text-white'
+              ? 'bg-neutral-800 text-white font-semibold shadow-sm'
+              : 'text-neutral-400 hover:text-white'
           }`}
         >
           <Binary className="h-4 w-4 text-emerald-400" />

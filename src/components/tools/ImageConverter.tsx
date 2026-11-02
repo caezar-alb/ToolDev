@@ -176,12 +176,12 @@ export const ImageConverter: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/60 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-800/60 pb-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
             Conversor de Imagens
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+          <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
             Converta para WebP, PNG, JPEG, AVIF ou gere ícones ICO com preservação de qualidade.
           </p>
         </div>
@@ -191,7 +191,7 @@ export const ImageConverter: React.FC = () => {
       {items.length === 0 ? (
         <div
           onClick={() => fileInputRef.current?.click()}
-          className="cursor-pointer flex flex-col items-center justify-center p-10 border-2 border-dashed border-slate-800/80 rounded-2xl bg-slate-900/30 hover:border-slate-700 hover:bg-slate-900/50 transition-all text-center"
+          className="cursor-pointer flex flex-col items-center justify-center p-10 border-2 border-dashed border-neutral-800/80 rounded-2xl bg-neutral-900/30 hover:border-neutral-700 hover:bg-neutral-900/50 transition-all text-center"
         >
           <input
             ref={fileInputRef}
@@ -201,13 +201,13 @@ export const ImageConverter: React.FC = () => {
             className="hidden"
             onChange={(e) => e.target.files && handleFilesSelected(e.target.files)}
           />
-          <div className="h-12 w-12 rounded-full bg-slate-800 text-emerald-400 flex items-center justify-center mb-3 border border-slate-700/60">
+          <div className="h-12 w-12 rounded-full bg-neutral-800 text-emerald-400 flex items-center justify-center mb-3 border border-neutral-700/60">
             <UploadCloud className="h-6 w-6" />
           </div>
           <h3 className="text-base font-semibold text-white">
             Arraste suas imagens ou clique para selecionar
           </h3>
-          <p className="text-xs text-slate-400 mt-1 max-w-sm">
+          <p className="text-xs text-neutral-400 mt-1 max-w-sm">
             Suporta PNG, JPG, WebP, AVIF, BMP e SVG.
           </p>
           <div className="mt-4">
@@ -226,10 +226,10 @@ export const ImageConverter: React.FC = () => {
       ) : (
         <div className="space-y-6">
           {/* Advanced Options Bar */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-5 rounded-xl bg-slate-900/60 border border-slate-800">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-5 rounded-xl bg-neutral-900/60 border border-neutral-800">
             {/* Format Selector */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-300">
+              <label className="block text-xs font-medium text-neutral-300">
                 Formato de Destino
               </label>
               <div className="grid grid-cols-3 gap-1.5">
@@ -240,7 +240,7 @@ export const ImageConverter: React.FC = () => {
                     className={`py-1.5 text-xs font-semibold rounded-lg uppercase transition-colors ${
                       targetFormat === f.id
                         ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-950 text-slate-400 border border-slate-800 hover:text-white'
+                        : 'bg-neutral-950 text-neutral-400 border border-neutral-800 hover:text-white'
                     }`}
                   >
                     {f.name}
@@ -251,13 +251,13 @@ export const ImageConverter: React.FC = () => {
 
             {/* Dimension Presets */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-300">
+              <label className="block text-xs font-medium text-neutral-300">
                 Preset de Resolução
               </label>
               <select
                 value={dimensionPreset}
                 onChange={(e) => setDimensionPreset(e.target.value as any)}
-                className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-white focus:outline-none focus:border-emerald-500"
               >
                 <option value="original">Original (Preservar)</option>
                 <option value="favicon">Favicon (32x32 px)</option>
@@ -270,13 +270,13 @@ export const ImageConverter: React.FC = () => {
 
             {/* Color Filter */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-300">
+              <label className="block text-xs font-medium text-neutral-300">
                 Filtro de Cor
               </label>
               <select
                 value={colorFilter}
                 onChange={(e) => setColorFilter(e.target.value as any)}
-                className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-white focus:outline-none focus:border-emerald-500"
               >
                 <option value="none">Normal (Sem Filtro)</option>
                 <option value="grayscale">Preto e Branco (Grayscale)</option>
@@ -288,7 +288,7 @@ export const ImageConverter: React.FC = () => {
             {/* Quality Slider */}
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs">
-                <span className="font-medium text-slate-300">Qualidade</span>
+                <span className="font-medium text-neutral-300">Qualidade</span>
                 <span className="font-mono text-emerald-400 font-semibold">
                   {Math.round(quality * 100)}%
                 </span>
@@ -318,14 +318,14 @@ export const ImageConverter: React.FC = () => {
           </div>
 
           {/* List of Files */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/30 overflow-hidden divide-y divide-slate-800/60">
+          <div className="rounded-xl border border-neutral-800 bg-neutral-900/30 overflow-hidden divide-y divide-neutral-800/60">
             {items.map((item) => (
               <div
                 key={item.id}
-                className="p-4 flex flex-col sm:flex-row items-center justify-between gap-4 hover:bg-slate-900/50 transition-colors"
+                className="p-4 flex flex-col sm:flex-row items-center justify-between gap-4 hover:bg-neutral-900/50 transition-colors"
               >
                 <div className="flex items-center gap-3 w-full sm:w-auto">
-                  <div className="h-12 w-14 rounded bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center shrink-0">
+                  <div className="h-12 w-14 rounded bg-neutral-950 border border-neutral-800 overflow-hidden flex items-center justify-center shrink-0">
                     <img
                       src={item.convertedUrl || item.previewUrl}
                       alt={item.originalName}
@@ -336,7 +336,7 @@ export const ImageConverter: React.FC = () => {
                     <div className="text-xs font-mono text-white truncate max-w-xs">
                       {item.originalName}
                     </div>
-                    <div className="text-[11px] text-slate-400 font-sans">
+                    <div className="text-[11px] text-neutral-400 font-sans">
                       Original: {formatBytes(item.originalSize)}
                     </div>
                   </div>
@@ -348,12 +348,12 @@ export const ImageConverter: React.FC = () => {
                       <div className="text-xs font-semibold text-emerald-400 font-mono">
                         {formatBytes(item.convertedBlob.size)} ({item.targetFormat.toUpperCase()})
                       </div>
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-[10px] text-neutral-500">
                         Pronto para baixar
                       </div>
                     </div>
                   ) : (
-                    <span className="text-xs text-slate-500">Pendente de conversão</span>
+                    <span className="text-xs text-neutral-500">Pendente de conversão</span>
                   )}
 
                   <div className="flex items-center gap-2">
@@ -372,7 +372,7 @@ export const ImageConverter: React.FC = () => {
                         if (item.convertedUrl) URL.revokeObjectURL(item.convertedUrl);
                         setItems((prev) => prev.filter((i) => i.id !== item.id));
                       }}
-                      className="p-1.5 text-slate-500 hover:text-rose-400 rounded transition-colors"
+                      className="p-1.5 text-neutral-500 hover:text-rose-400 rounded transition-colors"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

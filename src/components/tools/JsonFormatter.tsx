@@ -70,13 +70,13 @@ export const JsonFormatter: React.FC = () => {
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
           Formatador & Validador JSON
         </h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-neutral-400">
           Valide payloads de APIs, identifique erros de sintaxe e embeleze ou minifique arquivos JSON em tempo real.
         </p>
       </div>
 
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-900/60 border border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-neutral-900/60 border border-neutral-800">
         <div className="flex items-center gap-2">
           <button
             onClick={handleFormat}
@@ -87,19 +87,19 @@ export const JsonFormatter: React.FC = () => {
           </button>
           <button
             onClick={handleMinify}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-neutral-800 hover:bg-neutral-700 rounded-lg transition-colors"
           >
             <Minimize2 className="h-3.5 w-3.5" />
             <span>Minificar</span>
           </button>
-          <div className="h-4 w-px bg-slate-800 mx-1" />
+          <div className="h-4 w-px bg-neutral-800 mx-1" />
           <select
             value={indent}
             onChange={(e) => {
               setIndent(parseInt(e.target.value));
               setTimeout(handleFormat, 0);
             }}
-            className="px-2.5 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-slate-300 focus:outline-none"
+            className="px-2.5 py-1.5 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-neutral-300 focus:outline-none"
           >
             <option value={2}>2 espaços</option>
             <option value={4}>4 espaços</option>
@@ -113,14 +113,14 @@ export const JsonFormatter: React.FC = () => {
               setInput('');
               setError(null);
             }}
-            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:text-rose-400 rounded-lg transition-colors"
+            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-neutral-400 hover:text-rose-400 rounded-lg transition-colors"
           >
             <Trash2 className="h-3.5 w-3.5" />
             <span>Limpar</span>
           </button>
           <button
             onClick={handleCopy}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-200 bg-neutral-800 hover:bg-neutral-700 rounded-lg transition-colors"
           >
             {copied ? (
               <>
@@ -148,13 +148,13 @@ export const JsonFormatter: React.FC = () => {
       )}
 
       {/* Editor Area */}
-      <div className="rounded-xl border border-slate-800 bg-slate-950 overflow-hidden shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-800/80 px-4 py-2 bg-slate-900/40 text-xs text-slate-400">
+      <div className="rounded-xl border border-neutral-800 bg-neutral-950 overflow-hidden shadow-sm">
+        <div className="flex items-center justify-between border-b border-neutral-800/80 px-4 py-2 bg-neutral-900/40 text-xs text-neutral-400">
           <div className="flex items-center gap-2">
             <FileCode className="h-3.5 w-3.5 text-emerald-400" />
             <span className="font-mono">payload.json</span>
           </div>
-          <span className="font-mono text-[11px] text-slate-500">
+          <span className="font-mono text-[11px] text-neutral-500">
             {input.length} caracteres · {input.split('\n').length} linhas
           </span>
         </div>
@@ -171,7 +171,7 @@ export const JsonFormatter: React.FC = () => {
           }}
           placeholder="Cole seu JSON aqui..."
           rows={18}
-          className="w-full bg-transparent p-4 font-mono text-xs text-slate-200 focus:outline-none resize-y leading-relaxed"
+          className="w-full bg-transparent p-4 font-mono text-xs text-neutral-200 focus:outline-none resize-y leading-relaxed"
           spellCheck={false}
         />
       </div>
