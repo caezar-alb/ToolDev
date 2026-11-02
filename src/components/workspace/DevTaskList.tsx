@@ -1339,7 +1339,7 @@ export const DevTaskList: React.FC = () => {
                       ) : (
                         <span className="text-[9px] uppercase font-bold tracking-wider text-neutral-500">{member.role === 'owner' ? 'Dono' : member.role === 'editor' ? 'Editor' : 'Leitor'}</span>
                       )}
-                      {isOwner && member.uid !== user.uid && <button onClick={() => void removeMember(member.uid)} title="Remover membro" className="p-1.5 text-neutral-600 hover:text-rose-400"><X className="w-3.5 h-3.5" /></button>
+                      {isOwner && member.uid !== user.uid && <button onClick={() => void removeMember(member.uid)} title="Remover membro" className="p-1.5 text-neutral-600 hover:text-rose-400"><X className="w-3.5 h-3.5" /></button>}
                     </div>
                   ))}
                 </div>
