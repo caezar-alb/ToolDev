@@ -9,6 +9,7 @@ on:
       - "src/components/tools/BackgroundRemover.tsx"
       - "src/utils/foliageNeuralMatting.ts"
       - "src/components/**"
+      - "src/App.tsx"
       - "src/components/workspace/DevTaskList.tsx"
       - "src/utils/seoRoutes.ts"
       - "firestore.rules"

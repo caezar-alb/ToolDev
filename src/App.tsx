@@ -106,7 +106,7 @@ export default function App() {
           <div className="absolute inset-0 pointer-events-none -z-10 overflow-hidden">
             {/* Top-center radial illumination providing spatial 3D depth */}
             <div
-              className={`absolute top-0 left-1/2 -translate-x-1/2 w-[1100px] h-[550px] blur-[60px] transition-all duration-500 ${
+              className={`absolute top-0 left-1/2 -tranneutral-x-1/2 w-[1100px] h-[550px] blur-[60px] transition-all duration-500 ${
                 isGlowActive
                   ? 'bg-[radial-gradient(ellipse_at_top,rgba(0,230,118,0.08)_0%,rgba(26,26,26,0.6)_50%,transparent_80%)] opacity-100'
                   : 'bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.03)_0%,rgba(26,26,26,0.4)_50%,transparent_80%)] opacity-70'
@@ -149,7 +149,7 @@ export default function App() {
                     }}
                     className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider transition-colors group text-neutral-400 hover:text-[#00e676]"
                   >
-                    <span className="text-base group-hover:-translate-x-1 transition-transform">←</span>
+                    <span className="text-base group-hover:-tranneutral-x-1 transition-transform">←</span>
                     <span>Voltar para o Painel</span>
                   </a>
                   <div className="text-[11px] font-mono tracking-wider font-semibold flex items-center gap-1.5 text-[#00e676]">

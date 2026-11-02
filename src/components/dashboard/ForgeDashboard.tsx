@@ -146,7 +146,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
         return (
           <div className="w-12 h-12 rounded-xl bg-[#00e676] text-black flex items-center justify-center shadow-[0_0_16px_rgba(0,230,118,0.4)] group-hover:shadow-[0_0_24px_rgba(0,230,118,0.7)] group-hover:scale-105 transition-all duration-300">
             <svg
-              className="w-7 h-7 fill-current text-slate-950 drop-shadow-[0_0_6px_rgba(0,0,0,0.5)]"
+              className="w-7 h-7 fill-current text-neutral-950 drop-shadow-[0_0_6px_rgba(0,0,0,0.5)]"
               viewBox="0 0 24 24"
             >
               <path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z" />
@@ -245,7 +245,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       */}
       <div className="absolute inset-0 pointer-events-none -z-10 overflow-hidden">
         {/* Top-center radial beam */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[450px] bg-[radial-gradient(ellipse_at_top,rgba(0,230,118,0.06)_0%,rgba(30,30,30,0.5)_45%,transparent_80%)] blur-[50px]" />
+        <div className="absolute top-0 left-1/2 -tranneutral-x-1/2 w-[900px] h-[450px] bg-[radial-gradient(ellipse_at_top,rgba(0,230,118,0.06)_0%,rgba(30,30,30,0.5)_45%,transparent_80%)] blur-[50px]" />
         
         {/* Top-right atmospheric emerald glow */}
         <div className="absolute top-0 right-0 w-[550px] h-[550px] bg-[radial-gradient(circle,rgba(0,230,118,0.05)_0%,transparent_75%)] rounded-full blur-[100px]" />
@@ -305,7 +305,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
                 e.preventDefault();
                 handleToolClick(tool);
               }}
-              className={`group relative rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 transform hover:-translate-y-1 min-h-[160px] sm:min-h-[175px] bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] hover:border-[#00e676]/70 shadow-lg shadow-black/40 overflow-hidden no-underline text-inherit ${
+              className={`group relative rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 transform hover:-tranneutral-y-1 min-h-[160px] sm:min-h-[175px] bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] hover:border-[#00e676]/70 shadow-lg shadow-black/40 overflow-hidden no-underline text-inherit ${
                 isGlowActive
                   ? 'hover:shadow-[0_8px_25px_rgba(0,230,118,0.22)]'
                   : 'hover:shadow-[0_8px_25px_rgba(0,0,0,0.6)]'

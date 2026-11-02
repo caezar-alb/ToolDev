@@ -249,7 +249,7 @@ export const AuthModal: React.FC = () => {
                 Nome (opcional)
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <User className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -tranneutral-y-1/2" />
                 <input
                   type="text"
                   value={displayName}
@@ -267,7 +267,7 @@ export const AuthModal: React.FC = () => {
               E-mail
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -tranneutral-y-1/2" />
               <input
                 type="email"
                 required
@@ -285,7 +285,7 @@ export const AuthModal: React.FC = () => {
               Senha {isSignUp && <span className="text-neutral-500 font-normal">(mín. 6 caracteres)</span>}
             </label>
             <div className="relative">
-              <KeyRound className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <KeyRound className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -tranneutral-y-1/2" />
               <input
                 type={showPassword ? 'text' : 'password'}
                 required
@@ -299,7 +299,7 @@ export const AuthModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-300 transition-colors"
+                className="absolute right-3 top-1/2 -tranneutral-y-1/2 text-neutral-500 hover:text-neutral-300 transition-colors"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>

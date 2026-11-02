@@ -36,7 +36,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Center: Centered Hammer Asset */}
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/3 pointer-events-auto hidden md:block">
+        <div className="absolute left-1/2 top-1/2 -tranneutral-x-1/2 -tranneutral-y-1/3 pointer-events-auto hidden md:block">
           <a
             href="/"
             onClick={(e) => {
