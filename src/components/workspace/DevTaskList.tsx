@@ -1043,7 +1043,7 @@ export const DevTaskList: React.FC = () => {
             {boards.filter((board) => board.ownerUid !== user.uid).map((board) => (
               <button
                 key={board.id}
-                onClick={() => setActiveBoardId(board.id)}
+                onClick={() => { setShowPersonalTodo(false); setActiveBoardId(board.id); }}
                 className={'w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors ' + (
                   activeBoardId === board.id
                     ? 'bg-[#2b2b2b] text-white border border-[#454545]'
