@@ -1,4 +1,5 @@
-import { consumeUsage, createUsageUserKey, type D1DatabaseLike } from "../_shared/usage";
+import { consumeUsage, createUsageUserKeyFromDeviceId, type D1DatabaseLike } from "../_shared/usage";
+import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
 
 type Env = { GROQ_API_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike };
 type Obj = Record<string, unknown>;
@@ -168,8 +169,15 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return reply({ error: "O limite de uso ainda não está configurado no servidor. Nenhuma chamada à IA foi feita." }, 503);
   }
 
-  const userKey = await createUsageUserKey(request);
-  if (!userKey) return reply({ error: "A identificação deste dispositivo não está disponível. Recarregue a página e tente novamente." }, 400);
+  let firebaseUid: string | null;
+  try {
+    firebaseUid = await verifyFirebaseIdToken(request);
+  } catch {
+    return reply({ error: "Não foi possível validar sua sessão Firebase agora. Tente novamente." }, 503);
+  }
+  if (!firebaseUid) return reply({ error: "Entre na sua conta para enviar uma solicitação à IA." }, 401);
+
+  const userKey = await createUsageUserKeyFromDeviceId(firebaseUid);
 
   let quota;
   try {
