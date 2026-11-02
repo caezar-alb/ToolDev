@@ -8,7 +8,6 @@ import {
   Download,
   Eye,
   FileJson,
-  FolderPlus,
   GripVertical,
   Kanban,
   ListTodo,
