@@ -1,5 +1,6 @@
 import { validateErrorInput } from "../../src/utils/errorInputValidation";
-import { consumeUsage, createUsageUserKey, type D1DatabaseLike } from "../_shared/usage";
+import { consumeUsage, createUsageUserKeyFromDeviceId, type D1DatabaseLike } from "../_shared/usage";
+import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
 
 type PagesFunctionContext = {
   request: Request;
@@ -277,13 +278,17 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     );
   }
 
-  const userKey = await createUsageUserKey(request);
-  if (!userKey) {
-    return jsonResponse(
-      { error: "A identificação deste dispositivo não está disponível. Recarregue a página e tente novamente." },
-      400
-    );
+  let firebaseUid: string | null;
+  try {
+    firebaseUid = await verifyFirebaseIdToken(request);
+  } catch {
+    return jsonResponse({ error: "Não foi possível validar sua sessão Firebase agora. Tente novamente." }, 503);
   }
+  if (!firebaseUid) {
+    return jsonResponse({ error: "Entre na sua conta para enviar uma solicitação à IA." }, 401);
+  }
+
+  const userKey = await createUsageUserKeyFromDeviceId(firebaseUid);
 
   let quota;
   try {
