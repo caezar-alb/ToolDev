@@ -123,6 +123,28 @@ service cloud.firestore {
         && request.resource.data.share.token == token;
     }
 
+    // Private personal task list: readable and writable only by its owner.
+    function isValidPersonalTodo(data, userId) {
+      return data.keys().hasOnly(['ownerUid', 'tasks', 'updatedAt'])
+        && data.ownerUid == userId
+        && data.tasks is map
+        && data.tasks.keys().size() <= 100
+        && data.updatedAt is int;
+    }
+
+    match /personalTodos/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && isValidPersonalTodo(request.resource.data, userId);
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && resource.data.ownerUid == userId
+        && isValidPersonalTodo(request.resource.data, userId);
+      allow delete: if false;
+    }
+
     match /kanbanBoards/{boardId} {
       // A signed-in user can open a board only as an owner, member, or via an active invite.
       allow get: if isSignedIn() && (
