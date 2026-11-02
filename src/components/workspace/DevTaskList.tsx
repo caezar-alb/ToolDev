@@ -150,12 +150,18 @@ function makeTask(title: string, status: TaskStatus, priority: TaskPriority, uid
 }
 
 function getErrorMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  if (message.includes('permission-denied')) {
-    return 'O Firebase bloqueou esta ação. Publique as regras de segurança atualizadas do arquivo firestore.rules.';
+  const details = error as { code?: string; message?: string };
+  const code = details?.code || '';
+  const message = details?.message || (error instanceof Error ? error.message : String(error));
+
+  if (code === 'permission-denied' || /missing or insufficient permissions/i.test(message)) {
+    return 'O Firestore recusou a gravação. Publique as regras do arquivo firestore.rules no banco nomeado do Google AI Studio e confira Settings → Integrations → Firebase.';
   }
-  if (message.includes('unavailable') || message.includes('offline')) {
-    return 'Não foi possível conectar ao Firestore. Confira sua conexão e tente novamente.';
+  if (code === 'unauthenticated') {
+    return 'Sua sessão expirou. Entre novamente para sincronizar este quadro.';
+  }
+  if (code === 'unavailable' || /offline|unavailable/i.test(message)) {
+    return 'Não foi possível conectar ao Firestore. Confira a conexão e tente novamente.';
   }
   return message;
 }
@@ -391,16 +397,11 @@ export const DevTaskList: React.FC = () => {
   }, [authLoading, user?.uid, openAuthModal, loadBoards]);
 
   const saveChanges = useCallback(async (
-    changes: Record<string, unknown>,
-    optimisticTasks?: Record<string, BoardTask>
-  ) => {
-    if (!activeBoard || !user || !canEdit) return;
+    changes: Record<string, unknown>
+  ): Promise<boolean> => {
+    if (!activeBoard || !user || !canEdit) return false;
     setSaveState('saving');
     setPageError('');
-
-    if (optimisticTasks) {
-      setActiveBoard((current) => current ? { ...current, tasks: optimisticTasks } : current);
-    }
 
     try {
       await updateDoc(doc(db, 'kanbanBoards', activeBoard.id), {
@@ -408,15 +409,18 @@ export const DevTaskList: React.FC = () => {
         updatedAt: Date.now(),
       } as DocumentData);
       setSaveState('saved');
+      return true;
     } catch (error) {
       setSaveState('error');
       setPageError(getErrorMessage(error));
+      // The Firestore listener stays the source of truth; no failed card is displayed as saved.
       try {
         const latest = await getDoc(doc(db, 'kanbanBoards', activeBoard.id));
         if (latest.exists()) setActiveBoard(readBoard(latest.id, latest.data()));
       } catch {
-        // Keep the original save error visible.
+        // Keep the original Firestore error visible.
       }
+      return false;
     }
   }, [activeBoard, user?.uid, canEdit]);
 
@@ -474,8 +478,8 @@ export const DevTaskList: React.FC = () => {
 
     const task = makeTask(title, status, newTaskPriority, user.uid);
     const nextTasks = { ...activeBoard.tasks, [task.id]: task };
-    await saveChanges({ ['tasks.' + task.id]: task }, nextTasks);
-    setNewTaskInputs((current) => ({ ...current, [status]: '' }));
+    const saved = await saveChanges({ ['tasks.' + task.id]: task });
+    if (saved) setNewTaskInputs((current) => ({ ...current, [status]: '' }));
   };
 
   const moveTask = async (task: BoardTask, status: TaskStatus) => {
@@ -487,14 +491,14 @@ export const DevTaskList: React.FC = () => {
       ['tasks.' + task.id + '.status']: status,
       ['tasks.' + task.id + '.completed']: status === 'done',
       ['tasks.' + task.id + '.updatedAt']: updatedAt,
-    }, nextTasks);
+    });
   };
 
   const deleteTask = async (taskId: string) => {
     if (!activeBoard || !canEdit) return;
     const nextTasks = { ...activeBoard.tasks };
     delete nextTasks[taskId];
-    await saveChanges({ ['tasks.' + taskId]: deleteField() }, nextTasks);
+    await saveChanges({ ['tasks.' + taskId]: deleteField() });
   };
 
   const openTaskEditor = (task: BoardTask) => {
@@ -518,8 +522,8 @@ export const DevTaskList: React.FC = () => {
       updatedAt: Date.now(),
     };
     const nextTasks = { ...activeBoard.tasks, [updated.id]: updated };
-    await saveChanges({ ['tasks.' + updated.id]: updated }, nextTasks);
-    setEditingTask(null);
+    const saved = await saveChanges({ ['tasks.' + updated.id]: updated });
+    if (saved) setEditingTask(null);
   };
 
   const clearCompleted = async () => {
@@ -532,7 +536,7 @@ export const DevTaskList: React.FC = () => {
       changes['tasks.' + task.id] = deleteField();
       delete nextTasks[task.id];
     });
-    await saveChanges(changes, nextTasks);
+    await saveChanges(changes);
   };
 
   const createShareLink = async () => {
@@ -594,6 +598,21 @@ export const DevTaskList: React.FC = () => {
         });
       });
       setShareMessage('Link revogado. Novas pessoas não poderão mais entrar por ele.');
+    } catch (error) {
+      setShareMessage(getErrorMessage(error));
+    }
+  };
+
+  const changeMemberRole = async (memberUid: string, role: 'editor' | 'viewer') => {
+    if (!activeBoard || !user || !isOwner || memberUid === user.uid) return;
+    try {
+      await updateDoc(doc(db, 'kanbanBoards', activeBoard.id), {
+        ['members.' + memberUid + '.role']: role,
+        updatedAt: Date.now(),
+      });
+      setShareMessage(role === 'viewer'
+        ? 'Permissão atualizada: esta pessoa agora pode apenas visualizar.'
+        : 'Permissão atualizada: esta pessoa pode visualizar e editar.');
     } catch (error) {
       setShareMessage(getErrorMessage(error));
     }
@@ -713,7 +732,8 @@ export const DevTaskList: React.FC = () => {
         nextTasks[task.id] = task;
       });
 
-      await saveChanges({ tasks: nextTasks }, nextTasks);
+      const saved = await saveChanges({ tasks: nextTasks });
+      if (!saved) throw new Error('O backup não foi salvo. Corrija a conexão com o Firestore e tente novamente.');
     } catch (error) {
       setPageError(error instanceof Error ? error.message : 'Não foi possível importar este arquivo JSON.');
     } finally {
@@ -828,37 +848,156 @@ export const DevTaskList: React.FC = () => {
     : '';
 
   return (
-    <div className="space-y-6 pb-10">
-      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 border-b border-[#303030] pb-5">
+    <div className="grid grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)] gap-5 min-h-[72vh] pb-10">
+      <aside className="rounded-2xl border border-[#303030] bg-[#181818] p-3.5 lg:sticky lg:top-5 lg:self-start">
+        <div className="flex items-center gap-3 px-2 pb-4 border-b border-[#2d2d2d]">
+          <div className="w-9 h-9 rounded-xl bg-[#252525] border border-[#393939] flex items-center justify-center text-[#00e676]">
+            <LayoutDashboard className="w-[18px] h-[18px]" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-white leading-tight">ForgeDev</p>
+            <p className="text-[10px] text-neutral-500 mt-0.5">Workspace / Kanban</p>
+          </div>
+        </div>
+
+        <div className="pt-4">
+          <div className="flex items-center justify-between px-2 mb-2">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-neutral-500">Meus projetos</p>
+            <span className="text-[10px] text-neutral-600">{ownedBoardCount}/{LIMITS.ownedBoards}</span>
+          </div>
+          <button
+            onClick={() => {
+              if (ownedBoardCount >= LIMITS.ownedBoards) {
+                setPageError('Você já atingiu o limite de 5 projetos próprios.');
+                return;
+              }
+              setShowCreateBoard(true);
+            }}
+            className="w-full flex items-center justify-center gap-2 rounded-lg border border-dashed border-[#454545] bg-[#202020] hover:bg-[#272727] hover:border-[#00e676]/50 px-3 py-2.5 text-xs font-semibold text-neutral-300 hover:text-[#00e676] transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" /> Novo projeto
+          </button>
+
+          <div className="mt-3 space-y-1">
+            {boards.filter((board) => board.ownerUid === user.uid).map((board) => (
+              <button
+                key={board.id}
+                onClick={() => setActiveBoardId(board.id)}
+                className={'group w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors ' + (
+                  activeBoardId === board.id
+                    ? 'bg-[#2b2b2b] text-white border border-[#454545]'
+                    : 'text-neutral-400 border border-transparent hover:bg-[#222222] hover:text-white'
+                )}
+              >
+                <span className={'w-1.5 h-7 rounded-full shrink-0 ' + (activeBoardId === board.id ? 'bg-[#00e676]' : 'bg-[#4a4a4a]')} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold truncate">{board.title}</span>
+                  <span className="block text-[10px] text-neutral-600 mt-0.5">{Object.keys(board.tasks || {}).length} cartões</span>
+                </span>
+                {activeBoardId === board.id && <span className="w-1.5 h-1.5 rounded-full bg-[#00e676]" />}
+              </button>
+            ))}
+            {boards.filter((board) => board.ownerUid === user.uid).length === 0 && (
+              <p className="px-3 py-3 text-[11px] text-neutral-600">Seus projetos aparecerão aqui.</p>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-5 pt-4 border-t border-[#2d2d2d]">
+          <div className="flex items-center justify-between px-2 mb-2">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-neutral-500">Compartilhados comigo</p>
+            <Users className="w-3.5 h-3.5 text-neutral-600" />
+          </div>
+          <div className="space-y-1">
+            {boards.filter((board) => board.ownerUid !== user.uid).map((board) => (
+              <button
+                key={board.id}
+                onClick={() => setActiveBoardId(board.id)}
+                className={'w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors ' + (
+                  activeBoardId === board.id
+                    ? 'bg-[#2b2b2b] text-white border border-[#454545]'
+                    : 'text-neutral-400 border border-transparent hover:bg-[#222222] hover:text-white'
+                )}
+              >
+                <Share2 className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold truncate">{board.title}</span>
+                  <span className="block text-[10px] text-neutral-600 mt-0.5">
+                    {board.members?.[user.uid]?.role === 'viewer' ? 'Somente leitura' : 'Pode editar'}
+                  </span>
+                </span>
+              </button>
+            ))}
+            {boards.filter((board) => board.ownerUid !== user.uid).length === 0 && (
+              <p className="px-3 py-3 text-[11px] text-neutral-600">Nenhum quadro compartilhado ainda.</p>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-6 rounded-xl border border-[#2d2d2d] bg-[#141414] p-3">
+          <div className="flex items-center gap-2 text-[10px] font-semibold text-neutral-400">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#00e676]" />
+            Sincronização Firestore
+          </div>
+          <p className="text-[10px] text-neutral-600 leading-relaxed mt-1.5">
+            Seus quadros ficam salvos na conta e podem ser abertos em outros dispositivos.
+          </p>
+        </div>
+      </aside>
+
+      <div className="min-w-0 space-y-6">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-[#303030] pb-5">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] font-bold text-[#00e676]">
-            <Kanban className="w-3.5 h-3.5" />
-            ForgeDev Workspace
-            <span className="text-neutral-600">/</span>
-            <span className="text-neutral-400 tracking-wider">Kanban</span>
+          <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] font-bold text-neutral-500">
+            <Kanban className="w-3.5 h-3.5 text-[#00e676]" />
+            Meu quadro
+            <span className="text-neutral-700">/</span>
+            <span className="text-neutral-300 tracking-wider">{activeBoard?.title || 'Selecione um projeto'}</span>
           </div>
           <div className="flex flex-wrap items-center gap-3 mt-2">
             <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              {activeBoard?.title || 'Seus quadros'}
+              {activeBoard?.title || 'Seus projetos'}
             </h1>
             {activeBoard && (
-              <span className="text-[10px] px-2.5 py-1 rounded-full bg-[#232323] border border-[#3a3a3a] text-neutral-300">
-                {currentRole === 'owner' ? 'Proprietário' : currentRole === 'editor' ? 'Editor' : 'Visualizador'}
+              <span className="text-[10px] px-2.5 py-1 rounded-full bg-[#252525] border border-[#424242] text-neutral-300">
+                {currentRole === 'owner' ? 'Proprietário' : currentRole === 'editor' ? 'Editor' : 'Somente leitura'}
               </span>
             )}
           </div>
-          <p className="text-sm text-neutral-400 mt-1.5">
-            Planeje o trabalho e acompanhe a evolução da equipe em um só lugar.
+          <p className="text-sm text-neutral-500 mt-1.5">
+            {activeBoard ? 'Organize tarefas, acompanhe o progresso e trabalhe em equipe.' : 'Escolha um projeto na barra lateral ou crie um novo quadro.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <div className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 bg-[#191919] border border-[#303030] text-[11px] text-neutral-400">
             <span className={'w-1.5 h-1.5 rounded-full ' + (saveState === 'error' ? 'bg-rose-400' : saveState === 'saving' ? 'bg-amber-400 animate-pulse' : 'bg-[#00e676]')} />
             {saveStatusText}
           </div>
           {activeBoard && (
             <>
+              <div className="hidden sm:flex items-center -space-x-2 mr-1">
+                {Object.values(activeBoard.members || {}).slice(0, 4).map((member) => (
+                  <span key={member.uid} title={member.name || member.email} className="w-7 h-7 rounded-full border-2 border-[#161616] bg-[#343434] flex items-center justify-center text-[9px] font-bold text-neutral-200">
+                    {(member.name || member.email || 'M').slice(0, 1).toUpperCase()}
+                  </span>
+                ))}
+                {activeBoard.memberUids.length > 4 && (
+                  <span className="w-7 h-7 rounded-full border-2 border-[#161616] bg-[#292929] flex items-center justify-center text-[9px] font-bold text-neutral-300">
+                    +{activeBoard.memberUids.length - 4}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => {
+                  setShareRole(activeBoard.share?.role || 'editor');
+                  setShareMessage('');
+                  setShowShare(true);
+                }}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#00e676] hover:bg-[#00c965] text-black text-xs font-bold transition-colors"
+              >
+                <Users className="w-3.5 h-3.5" /> Equipe e acesso
+              </button>
               <button onClick={exportBoard} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#353535] bg-[#1b1b1b] text-neutral-300 hover:text-white hover:border-[#555555] text-xs font-semibold transition-colors">
                 <Download className="w-3.5 h-3.5" /> Exportar
               </button>
@@ -868,16 +1007,11 @@ export const DevTaskList: React.FC = () => {
                 className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#353535] bg-[#1b1b1b] text-neutral-300 hover:text-white hover:border-[#555555] text-xs font-semibold transition-colors disabled:opacity-40"
               >
                 {importing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                Importar JSON
+                Importar
               </button>
               <input ref={fileInputRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => void importBackup(event)} />
               {isOwner && (
-                <button onClick={() => { setShowShare(true); setShareMessage(''); }} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#00e676] hover:bg-[#00c965] text-black text-xs font-bold transition-colors">
-                  <Share2 className="w-3.5 h-3.5" /> Equipe
-                </button>
-              )}
-              {isOwner && (
-                <button onClick={() => void deleteBoard()} title="Excluir quadro" className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#353535] bg-[#1b1b1b] text-neutral-500 hover:text-rose-400 hover:border-rose-500/40 transition-colors">
+                <button onClick={() => void deleteBoard()} title="Excluir projeto" className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#353535] bg-[#1b1b1b] text-neutral-500 hover:text-rose-400 hover:border-rose-500/40 transition-colors">
                   <Trash2 className="w-4 h-4" />
                 </button>
               )}
@@ -927,62 +1061,30 @@ export const DevTaskList: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mr-1">Meus quadros</span>
-              {boards.map((board) => (
-                <button
-                  key={board.id}
-                  onClick={() => setActiveBoardId(board.id)}
-                  className={'inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors ' + (
-                    activeBoardId === board.id
-                      ? 'bg-[#292929] border-[#555555] text-white'
-                      : 'bg-[#181818] border-[#303030] text-neutral-400 hover:text-white hover:border-[#4a4a4a]'
-                  )}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#00e676]" />
-                  {board.title}
-                  <span className="text-[10px] text-neutral-500">{Object.keys(board.tasks || {}).length}</span>
-                </button>
-              ))}
-              <button
-                onClick={() => {
-                  if (ownedBoardCount >= LIMITS.ownedBoards) {
-                    setPageError('O plano gratuito permite até 5 quadros próprios.');
-                    return;
-                  }
-                  setShowCreateBoard(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#454545] text-neutral-400 hover:text-[#00e676] hover:border-[#00e676]/50 text-xs font-semibold transition-colors"
-              >
-                <FolderPlus className="w-3.5 h-3.5" /> Novo quadro
-              </button>
-            </div>
-
-            {activeBoard && (
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative min-w-[170px]">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-500" />
-                  <input
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder="Buscar cartão…"
-                    className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#181818] border border-[#303030] text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#686868]"
-                  />
-                </div>
-                <select value={selectedPriority} onChange={(event) => setSelectedPriority(event.target.value as 'all' | TaskPriority)} className="px-3 py-2 rounded-lg bg-[#181818] border border-[#303030] text-xs text-neutral-300 outline-none">
-                  <option value="all">Todas as prioridades</option>
-                  <option value="high">Prioridade alta</option>
-                  <option value="medium">Prioridade média</option>
-                  <option value="low">Prioridade baixa</option>
-                </select>
-                <div className="inline-flex items-center p-1 rounded-lg bg-[#181818] border border-[#303030]">
-                  <button onClick={() => setViewMode('kanban')} className={'p-1.5 rounded-md ' + (viewMode === 'kanban' ? 'bg-[#333333] text-white' : 'text-neutral-500 hover:text-white')} title="Visualização Kanban"><Kanban className="w-4 h-4" /></button>
-                  <button onClick={() => setViewMode('list')} className={'p-1.5 rounded-md ' + (viewMode === 'list' ? 'bg-[#333333] text-white' : 'text-neutral-500 hover:text-white')} title="Visualização em lista"><ListTodo className="w-4 h-4" /></button>
-                </div>
-              </div>
-            )}
+          {activeBoard && (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-1 rounded-xl border border-[#303030] bg-[#191919] p-1">
+            <button onClick={() => setViewMode('kanban')} className={'inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ' + (viewMode === 'kanban' ? 'bg-[#303030] text-white' : 'text-neutral-500 hover:text-white')}>
+              <Kanban className="w-3.5 h-3.5" /> Quadro
+            </button>
+            <button onClick={() => setViewMode('list')} className={'inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ' + (viewMode === 'list' ? 'bg-[#303030] text-white' : 'text-neutral-500 hover:text-white')}>
+              <ListTodo className="w-3.5 h-3.5" /> Lista
+            </button>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[190px] flex-1 sm:flex-none">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-500" />
+              <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Buscar cartão…" className="w-full sm:w-[220px] pl-9 pr-3 py-2.5 rounded-lg bg-[#181818] border border-[#303030] text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#686868]" />
+            </div>
+            <select value={selectedPriority} onChange={(event) => setSelectedPriority(event.target.value as 'all' | TaskPriority)} className="px-3 py-2.5 rounded-lg bg-[#181818] border border-[#303030] text-xs text-neutral-300 outline-none">
+              <option value="all">Todas as prioridades</option>
+              <option value="high">Prioridade alta</option>
+              <option value="medium">Prioridade média</option>
+              <option value="low">Prioridade baixa</option>
+            </select>
+          </div>
+        </div>
+      )}
 
           {activeBoard ? (
             <>
@@ -1017,7 +1119,7 @@ export const DevTaskList: React.FC = () => {
               )}
 
               {viewMode === 'kanban' ? (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+                <div className="grid grid-flow-col auto-cols-[minmax(280px,1fr)] gap-4 items-start overflow-x-auto pb-3">
                   {COLUMNS.map((column) => {
                     const columnTasks = filteredTasks.filter((task) => task.status === column.id);
                     return (
@@ -1179,23 +1281,34 @@ export const DevTaskList: React.FC = () => {
                   </div>
                   <span className="text-[10px] text-neutral-500 whitespace-nowrap">{activeBoard.memberUids.length}/{LIMITS.membersPerBoard} pessoas</span>
                 </div>
-                {activeBoard.share?.active && shareUrl ? (
+                {isOwner ? (
                   <>
-                    <div className="flex gap-2 mt-4">
-                      <input readOnly value={shareUrl} className="min-w-0 flex-1 rounded-lg bg-[#101010] border border-[#353535] px-3 py-2.5 text-[10px] text-neutral-300 outline-none" />
-                      <button onClick={() => void copyShareLink()} className="shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 bg-[#00e676] text-black text-xs font-bold"><Copy className="w-3.5 h-3.5" /> Copiar</button>
+                    <div className="mt-4 flex flex-col sm:flex-row gap-2">
+                      <select value={shareRole} onChange={(event) => setShareRole(event.target.value as 'editor' | 'viewer')} className="flex-1 rounded-lg bg-[#111111] border border-[#353535] text-xs text-neutral-300 px-3 py-2.5 outline-none">
+                        <option value="editor">Visualizar e editar</option>
+                        <option value="viewer">Somente visualizar</option>
+                      </select>
+                      <button onClick={() => void createShareLink()} disabled={activeBoard.memberUids.length >= LIMITS.membersPerBoard} className="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 bg-[#00e676] text-black text-xs font-bold disabled:opacity-40">
+                        <Share2 className="w-3.5 h-3.5" /> {activeBoard.share?.active ? 'Atualizar link' : 'Gerar link'}
+                      </button>
                     </div>
-                    <p className="text-[10px] text-neutral-500 mt-2">Permissão: {activeBoard.share.role === 'editor' ? 'editar cartões' : 'somente visualizar'}.</p>
-                    <button onClick={() => void revokeShareLink()} className="mt-3 text-[11px] font-semibold text-rose-400 hover:text-rose-300">Revogar link atual</button>
+                    {activeBoard.share?.active && shareUrl && (
+                      <>
+                        <div className="flex gap-2 mt-4">
+                          <input readOnly value={shareUrl} className="min-w-0 flex-1 rounded-lg bg-[#101010] border border-[#353535] px-3 py-2.5 text-[10px] text-neutral-300 outline-none" />
+                          <button onClick={() => void copyShareLink()} className="shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 bg-[#00e676] text-black text-xs font-bold"><Copy className="w-3.5 h-3.5" /> Copiar</button>
+                        </div>
+                        <p className="text-[10px] text-neutral-500 mt-2">
+                          Link atual: {activeBoard.share.role === 'editor' ? 'pode visualizar e editar' : 'somente leitura'}. Atualizar o link revoga o anterior.
+                        </p>
+                        <button onClick={() => void revokeShareLink()} className="mt-3 text-[11px] font-semibold text-rose-400 hover:text-rose-300">Revogar link atual</button>
+                      </>
+                    )}
                   </>
                 ) : (
-                  <div className="mt-4 flex flex-col sm:flex-row gap-2">
-                    <select value={shareRole} onChange={(event) => setShareRole(event.target.value as 'editor' | 'viewer')} className="rounded-lg bg-[#111111] border border-[#353535] text-xs text-neutral-300 px-3 py-2.5 outline-none">
-                      <option value="editor">Pode editar</option>
-                      <option value="viewer">Somente visualizar</option>
-                    </select>
-                    <button onClick={() => void createShareLink()} disabled={activeBoard.memberUids.length >= LIMITS.membersPerBoard} className="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 bg-[#00e676] text-black text-xs font-bold disabled:opacity-40"><Share2 className="w-3.5 h-3.5" /> Gerar link</button>
-                  </div>
+                  <p className="mt-4 rounded-lg border border-[#303030] bg-[#101010] p-3 text-[11px] leading-relaxed text-neutral-500">
+                    Apenas o proprietário pode criar convites. Você está neste projeto como {currentRole === 'editor' ? 'editor' : 'visualizador'}.
+                  </p>
                 )}
                 {shareMessage && <p className="text-[11px] text-neutral-400 mt-3">{shareMessage}</p>}
               </div>
@@ -1213,8 +1326,20 @@ export const DevTaskList: React.FC = () => {
                         <p className="text-xs font-semibold text-neutral-200 truncate">{member.name || 'Membro'} {member.uid === user.uid && <span className="text-neutral-600">(você)</span>}</p>
                         <p className="text-[10px] text-neutral-600 truncate">{member.email || member.uid}</p>
                       </div>
-                      <span className="text-[9px] uppercase font-bold tracking-wider text-neutral-500">{member.role === 'owner' ? 'Dono' : member.role === 'editor' ? 'Editor' : 'Leitor'}</span>
-                      {isOwner && member.uid !== user.uid && <button onClick={() => void removeMember(member.uid)} title="Remover membro" className="p-1.5 text-neutral-600 hover:text-rose-400"><X className="w-3.5 h-3.5" /></button>}
+                      {isOwner && member.uid !== user.uid ? (
+                        <select
+                          value={member.role === 'viewer' ? 'viewer' : 'editor'}
+                          onChange={(event) => void changeMemberRole(member.uid, event.target.value as 'editor' | 'viewer')}
+                          className="rounded-lg bg-[#101010] border border-[#353535] px-2 py-1.5 text-[10px] text-neutral-300 outline-none"
+                          aria-label={'Permissão de ' + (member.name || 'membro')}
+                        >
+                          <option value="viewer">Só visualizar</option>
+                          <option value="editor">Editar</option>
+                        </select>
+                      ) : (
+                        <span className="text-[9px] uppercase font-bold tracking-wider text-neutral-500">{member.role === 'owner' ? 'Dono' : member.role === 'editor' ? 'Editor' : 'Leitor'}</span>
+                      )}
+                      {isOwner && member.uid !== user.uid && <button onClick={() => void removeMember(member.uid)} title="Remover membro" className="p-1.5 text-neutral-600 hover:text-rose-400"><X className="w-3.5 h-3.5" /></button>
                     </div>
                   ))}
                 </div>
@@ -1250,6 +1375,7 @@ export const DevTaskList: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };
