@@ -1,8 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Default deny all access
+    // Default deny: only explicitly declared collections are accessible.
     match /{document=**} {
       allow read, write: if false;
     }
@@ -12,15 +11,9 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
-
-    function incoming() {
-      return request.resource.data;
-    }
-
-    function existing() {
-      return resource.data;
+      return id is string
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function isValidToolUsage(t) {
@@ -53,8 +46,143 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
       allow list: if false;
-      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId && isValidUser(incoming());
-      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId && isValidUser(incoming()) && incoming().uid == existing().uid;
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(request.resource.data);
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(request.resource.data)
+        && request.resource.data.uid == resource.data.uid;
+      allow delete: if false;
+    }
+
+    function isBoardOwner() {
+      return isSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    function isBoardMember() {
+      return isSignedIn()
+        && resource.data.memberUids is list
+        && request.auth.uid in resource.data.memberUids;
+    }
+
+    function isBoardEditor() {
+      return isBoardMember()
+        && resource.data.members is map
+        && resource.data.members[request.auth.uid] is map
+        && resource.data.members[request.auth.uid].role == 'editor';
+    }
+
+    function isValidBoard(data) {
+      return data.keys().hasOnly([
+          'ownerUid', 'title', 'description', 'createdAt', 'updatedAt',
+          'tasks', 'memberUids', 'members', 'share', 'joinToken'
+        ])
+        && data.ownerUid is string
+        && data.ownerUid.size() > 0
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 80
+        && data.description is string && data.description.size() <= 600
+        && data.createdAt is int && data.updatedAt is int
+        && data.tasks is map && data.tasks.keys().size() <= 200
+        && data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 8
+        && data.members is map && data.members.keys().size() >= 1 && data.members.keys().size() <= 8
+        && (!('share' in data) || data.share == null || (
+          data.share is map
+          && data.share.keys().hasOnly(['token', 'role', 'active'])
+          && data.share.token is string && data.share.token.size() >= 32 && data.share.token.size() <= 64
+          && data.share.role in ['editor', 'viewer']
+          && data.share.active is bool
+        ))
+        && (!('joinToken' in data) || (data.joinToken is string && data.joinToken.size() >= 32 && data.joinToken.size() <= 64));
+    }
+
+    function isValidInviteJoin(boardId) {
+      let token = request.resource.data.joinToken;
+      let invitePath = /databases/$(database)/documents/kanbanInvites/$(token);
+      return isSignedIn()
+        && !(request.auth.uid in resource.data.memberUids)
+        && request.auth.uid in request.resource.data.memberUids
+        && request.resource.data.memberUids.size() == resource.data.memberUids.size() + 1
+        && request.resource.data.memberUids.size() <= 8
+        && request.resource.data.memberUids.hasAll(resource.data.memberUids)
+        && request.resource.data.members.keys().hasAll(resource.data.members.keys())
+        && request.resource.data.members[request.auth.uid] is map
+        && request.resource.data.members[request.auth.uid].uid == request.auth.uid
+        && request.resource.data.members[request.auth.uid].role in ['editor', 'viewer']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'members', 'joinToken', 'updatedAt'])
+        && exists(invitePath)
+        && get(invitePath).data.active == true
+        && get(invitePath).data.boardId == boardId
+        && get(invitePath).data.ownerUid == resource.data.ownerUid
+        && get(invitePath).data.role == request.resource.data.members[request.auth.uid].role
+        && request.resource.data.share is map
+        && request.resource.data.share.active == true
+        && request.resource.data.share.token == token;
+    }
+
+    match /kanbanBoards/{boardId} {
+      // A signed-in user can open a board only as an owner, member, or via an active invite.
+      allow get: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || request.auth.uid in resource.data.memberUids
+        || (resource.data.share is map && resource.data.share.active == true)
+      );
+
+      // The array-contains query in the app is scoped to the current user's membership.
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || request.auth.uid in resource.data.memberUids
+      );
+
+      allow create: if isSignedIn()
+        && isValidBoard(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids.size() == 1
+        && request.resource.data.memberUids[0] == request.auth.uid
+        && request.resource.data.members[request.auth.uid].uid == request.auth.uid
+        && request.resource.data.members[request.auth.uid].role == 'owner';
+
+      allow update: if isValidBoard(request.resource.data) && (
+        isBoardOwner()
+        || (
+          isBoardEditor()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tasks', 'updatedAt'])
+        )
+        || isValidInviteJoin(boardId)
+      );
+
+      allow delete: if isBoardOwner();
+    }
+
+    match /kanbanInvites/{token} {
+      // Invite token is unguessable; only authenticated users can redeem an active invite.
+      allow get: if isSignedIn() && resource.data.active == true;
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['token', 'boardId', 'ownerUid', 'role', 'active', 'createdAt'])
+        && request.resource.data.token == token
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.boardId is string
+        && request.resource.data.role in ['editor', 'viewer']
+        && request.resource.data.active == true
+        && request.resource.data.createdAt is int
+        && getAfter(/databases/$(database)/documents/kanbanBoards/$(request.resource.data.boardId)).data.ownerUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/kanbanBoards/$(request.resource.data.boardId)).data.share.token == token
+        && getAfter(/databases/$(database)/documents/kanbanBoards/$(request.resource.data.boardId)).data.share.active == true;
+
+      allow update: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.boardId == resource.data.boardId
+        && request.resource.data.token == token
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.active is bool
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+        && get(/databases/$(database)/documents/kanbanBoards/$(resource.data.boardId)).data.ownerUid == request.auth.uid;
+
       allow delete: if false;
     }
   }

@@ -1,953 +1,1251 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CheckCircle2,
-  Circle,
-  Plus,
-  Trash2,
-  Tag,
-  Sparkles,
+  AlertTriangle,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Copy,
+  Download,
+  Eye,
+  FileJson,
+  FolderPlus,
   GripVertical,
   Kanban,
   ListTodo,
-  Clock,
-  ArrowRight,
-  ArrowLeft,
+  Loader2,
+  Lock,
+  LogIn,
+  Pencil,
+  Plus,
   Search,
-  Filter,
-  Check,
-  Download,
+  Share2,
+  ShieldCheck,
+  Trash2,
   Upload,
-  RefreshCw,
-  FolderPlus,
-  AlertCircle,
-  ChevronRight,
-  Layers,
+  Users,
+  X,
 } from 'lucide-react';
-import { DevTask, DevProject } from '../../types/index.ts';
+import {
+  collection,
+  deleteField,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  query,
+  runTransaction,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+  type DocumentData,
+} from 'firebase/firestore';
+import { db } from '../../lib/firebase.ts';
+import { useAuth } from '../../context/AuthContext.tsx';
 
-const STORAGE_KEY_TASKS = 'tooldev_kanban_tasks_v3';
-const STORAGE_KEY_PROJECTS = 'tooldev_kanban_projects_v3';
+type TaskStatus = 'todo' | 'in_progress' | 'done';
+type TaskPriority = 'low' | 'medium' | 'high';
+type MemberRole = 'owner' | 'editor' | 'viewer';
+
+interface BoardTask {
+  id: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  completed: boolean;
+  createdAt: number;
+  updatedAt: number;
+  createdByUid: string;
+}
+
+interface BoardMember {
+  uid: string;
+  name: string;
+  email: string;
+  role: MemberRole;
+  joinedAt: number;
+}
+
+interface BoardShare {
+  token: string;
+  role: 'editor' | 'viewer';
+  active: boolean;
+}
+
+interface KanbanBoard {
+  id: string;
+  ownerUid: string;
+  title: string;
+  description: string;
+  createdAt: number;
+  updatedAt: number;
+  tasks: Record<string, BoardTask>;
+  memberUids: string[];
+  members: Record<string, BoardMember>;
+  share: BoardShare | null;
+  joinToken?: string;
+}
+
+const LIMITS = {
+  ownedBoards: 5,
+  tasksPerBoard: 200,
+  membersPerBoard: 8,
+  boardsLoaded: 20,
+  taskTitle: 120,
+  taskDescription: 600,
+};
+
+const COLUMNS: { id: TaskStatus; title: string; subtitle: string }[] = [
+  { id: 'todo', title: 'A fazer', subtitle: 'Próximas tarefas' },
+  { id: 'in_progress', title: 'Em andamento', subtitle: 'Em execução' },
+  { id: 'done', title: 'Concluído', subtitle: 'Finalizadas' },
+];
+
+const PRIORITY_LABELS: Record<TaskPriority, string> = {
+  high: 'Alta',
+  medium: 'Média',
+  low: 'Baixa',
+};
+
+const LEGACY_PROJECTS_KEY = 'tooldev_kanban_projects_v3';
+const LEGACY_TASKS_KEY = 'tooldev_kanban_tasks_v3';
+
+function createToken(): string {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes).map((value) => value.toString(16).padStart(2, '0')).join('');
+}
+
+function readBoard(id: string, data: DocumentData): KanbanBoard {
+  return {
+    id,
+    ownerUid: String(data.ownerUid || ''),
+    title: String(data.title || 'Projeto sem título'),
+    description: String(data.description || ''),
+    createdAt: Number(data.createdAt || Date.now()),
+    updatedAt: Number(data.updatedAt || Date.now()),
+    tasks: (data.tasks && typeof data.tasks === 'object' ? data.tasks : {}) as Record<string, BoardTask>,
+    memberUids: Array.isArray(data.memberUids) ? data.memberUids : [],
+    members: (data.members && typeof data.members === 'object' ? data.members : {}) as Record<string, BoardMember>,
+    share: data.share && typeof data.share === 'object' ? data.share as BoardShare : null,
+    joinToken: typeof data.joinToken === 'string' ? data.joinToken : undefined,
+  };
+}
+
+function makeTask(title: string, status: TaskStatus, priority: TaskPriority, uid: string, description = ''): BoardTask {
+  const now = Date.now();
+  const id = createToken().slice(0, 24);
+  return {
+    id,
+    title: title.trim().slice(0, LIMITS.taskTitle),
+    description: description.trim().slice(0, LIMITS.taskDescription),
+    status,
+    priority,
+    completed: status === 'done',
+    createdAt: now,
+    updatedAt: now,
+    createdByUid: uid,
+  };
+}
+
+function getErrorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  if (message.includes('permission-denied')) {
+    return 'O Firebase bloqueou esta ação. Publique as regras de segurança atualizadas do arquivo firestore.rules.';
+  }
+  if (message.includes('unavailable') || message.includes('offline')) {
+    return 'Não foi possível conectar ao Firestore. Confira sua conexão e tente novamente.';
+  }
+  return message;
+}
+
+function getLegacyData(): { projects: any[]; tasks: any[] } | null {
+  try {
+    const projects = JSON.parse(localStorage.getItem(LEGACY_PROJECTS_KEY) || 'null');
+    const tasks = JSON.parse(localStorage.getItem(LEGACY_TASKS_KEY) || 'null');
+    if (!Array.isArray(projects) || !Array.isArray(tasks) || projects.length === 0) return null;
+    return { projects, tasks };
+  } catch {
+    return null;
+  }
+}
 
 export const DevTaskList: React.FC = () => {
+  const { user, loading: authLoading, openAuthModal } = useAuth();
+  const [boards, setBoards] = useState<KanbanBoard[]>([]);
+  const [activeBoardId, setActiveBoardId] = useState<string | null>(null);
+  const [activeBoard, setActiveBoard] = useState<KanbanBoard | null>(null);
+  const [loadingBoards, setLoadingBoards] = useState(true);
+  const [joiningInvite, setJoiningInvite] = useState(false);
+  const [inviteError, setInviteError] = useState('');
+  const [pageError, setPageError] = useState('');
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedPriority, setSelectedPriority] = useState<'all' | 'high' | 'medium' | 'low'>('all');
-
-  const [projects, setProjects] = useState<DevProject[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_PROJECTS);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // fallback
-    }
-    return [
-      { id: 'proj-1', name: 'Web & Landing' },
-      { id: 'proj-2', name: 'App Flutter' },
-      { id: 'proj-3', name: 'Design & Assets' },
-    ];
+  const [selectedPriority, setSelectedPriority] = useState<'all' | TaskPriority>('all');
+  const [newTaskInputs, setNewTaskInputs] = useState<Record<TaskStatus, string>>({
+    todo: '',
+    in_progress: '',
+    done: '',
   });
+  const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
 
-  const [activeProjectId, setActiveProjectId] = useState<string>('all');
+  const [showCreateBoard, setShowCreateBoard] = useState(false);
+  const [newBoardName, setNewBoardName] = useState('');
+  const [showShare, setShowShare] = useState(false);
+  const [shareRole, setShareRole] = useState<'editor' | 'viewer'>('editor');
+  const [shareMessage, setShareMessage] = useState('');
+  const [editingTask, setEditingTask] = useState<BoardTask | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editPriority, setEditPriority] = useState<TaskPriority>('medium');
+  const [importing, setImporting] = useState(false);
+  const [legacyAvailable, setLegacyAvailable] = useState(false);
 
-  const [tasks, setTasks] = useState<DevTask[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_TASKS);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // fallback
-    }
-    return [
-      {
-        id: 't-1',
-        projectId: 'proj-1',
-        title: 'Preparar imagens em lote para WebP com Asset Organizer',
-        completed: false,
-        status: 'todo',
-        priority: 'high',
-        createdAt: Date.now() - 3600000 * 4,
-      },
-      {
-        id: 't-2',
-        projectId: 'proj-3',
-        title: 'Remover fundo da foto principal de produto (100% local com IA)',
-        completed: false,
-        status: 'in_progress',
-        priority: 'high',
-        createdAt: Date.now() - 3600000 * 2,
-      },
-      {
-        id: 't-3',
-        projectId: 'proj-1',
-        title: 'Gerar QR Code customizado do localhost para teste no celular',
-        completed: true,
-        status: 'done',
-        priority: 'medium',
-        createdAt: Date.now() - 3600000 * 8,
-      },
-      {
-        id: 't-4',
-        projectId: 'proj-2',
-        title: 'Estruturar pastas de assets e registrar no pubspec.yaml',
-        completed: true,
-        status: 'done',
-        priority: 'high',
-        createdAt: Date.now() - 3600000 * 6,
-      },
-      {
-        id: 't-5',
-        projectId: 'proj-1',
-        title: 'Validar pontuação de LCP e Core Web Vitals no PageSpeed',
-        completed: false,
-        status: 'todo',
-        priority: 'medium',
-        createdAt: Date.now() - 3600000 * 1,
-      },
-    ];
-  });
-
-  // Drag and drop state
-  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
-  const [dragOverColumn, setDragOverColumn] = useState<'todo' | 'in_progress' | 'done' | null>(null);
-
-  // New task inline state
-  const [columnNewTaskInput, setColumnNewTaskInput] = useState<{ [key: string]: string }>({});
-  const [columnNewTaskPriority, setColumnNewTaskPriority] = useState<{ [key: string]: 'low' | 'medium' | 'high' }>({
-    todo: 'medium',
-    in_progress: 'medium',
-    done: 'low',
-  });
-
-  const [newProjectName, setNewProjectName] = useState('');
-  const [showNewProjectInput, setShowNewProjectInput] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const processedInviteRef = useRef<string | null>(null);
+  const authPromptedRef = useRef(false);
 
-  // Sync to localStorage
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_TASKS, JSON.stringify(tasks));
-  }, [tasks]);
+  const isOwner = Boolean(user && activeBoard && activeBoard.ownerUid === user.uid);
+  const currentRole: MemberRole = isOwner
+    ? 'owner'
+    : ((user && activeBoard?.members?.[user.uid]?.role) || 'viewer');
+  const canEdit = isOwner || currentRole === 'editor';
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(projects));
-  }, [projects]);
+  const taskValues = useMemo(() => Object.values(activeBoard?.tasks || {}), [activeBoard?.tasks]);
+  const filteredTasks = useMemo(() => {
+    const term = searchQuery.trim().toLowerCase();
+    return taskValues
+      .filter((task) => selectedPriority === 'all' || task.priority === selectedPriority)
+      .filter((task) => !term || task.title.toLowerCase().includes(term) || task.description.toLowerCase().includes(term))
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }, [taskValues, searchQuery, selectedPriority]);
 
-  // Filter tasks
-  const filteredTasks = tasks.filter((t) => {
-    const matchesProject = activeProjectId === 'all' ? true : t.projectId === activeProjectId;
-    const matchesPriority = selectedPriority === 'all' ? true : t.priority === selectedPriority;
-    const matchesSearch = searchQuery.trim() === ''
-      ? true
-      : t.title.toLowerCase().includes(searchQuery.toLowerCase().trim());
-    return matchesProject && matchesPriority && matchesSearch;
-  });
+  const counts = useMemo(() => ({
+    todo: taskValues.filter((task) => task.status === 'todo').length,
+    in_progress: taskValues.filter((task) => task.status === 'in_progress').length,
+    done: taskValues.filter((task) => task.status === 'done').length,
+  }), [taskValues]);
 
-  const getProjectName = (projId: string) => {
-    const p = projects.find((item) => item.id === projId);
-    return p ? p.name : 'Geral';
-  };
+  const progress = taskValues.length ? Math.round((counts.done / taskValues.length) * 100) : 0;
+  const ownedBoardCount = boards.filter((board) => board.ownerUid === user?.uid).length;
 
-  // Drag Handlers
-  const handleDragStart = (e: React.DragEvent, id: string) => {
-    e.dataTransfer.setData('text/plain', id);
-    setDraggedTaskId(id);
-  };
-
-  const handleDragOver = (e: React.DragEvent, column: 'todo' | 'in_progress' | 'done') => {
-    e.preventDefault();
-    setDragOverColumn(column);
-  };
-
-  const handleDragLeave = () => {
-    setDragOverColumn(null);
-  };
-
-  const handleDrop = (e: React.DragEvent, targetStatus: 'todo' | 'in_progress' | 'done') => {
-    e.preventDefault();
-    setDragOverColumn(null);
-    const taskId = draggedTaskId || e.dataTransfer.getData('text/plain');
-    if (!taskId) return;
-
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id === taskId) {
-          return {
-            ...t,
-            status: targetStatus,
-            completed: targetStatus === 'done',
-          };
-        }
-        return t;
-      })
-    );
-    setDraggedTaskId(null);
-  };
-
-  // 1-Click Status Moves (No drag required!)
-  const handleMoveStatus = (id: string, newStatus: 'todo' | 'in_progress' | 'done') => {
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id === id) {
-          return {
-            ...t,
-            status: newStatus,
-            completed: newStatus === 'done',
-          };
-        }
-        return t;
-      })
-    );
-  };
-
-  const handleToggleCompleted = (id: string) => {
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id === id) {
-          const nextCompleted = !t.completed;
-          return {
-            ...t,
-            completed: nextCompleted,
-            status: nextCompleted ? 'done' : 'todo',
-          };
-        }
-        return t;
-      })
-    );
-  };
-
-  const handleDeleteTask = (id: string) => {
-    setTasks((prev) => prev.filter((t) => t.id !== id));
-  };
-
-  const handleAddInlineTask = (status: 'todo' | 'in_progress' | 'done') => {
-    const title = (columnNewTaskInput[status] || '').trim();
-    if (!title) return;
-
-    const targetProject = activeProjectId === 'all' ? (projects[0]?.id || 'proj-1') : activeProjectId;
-    const priority = columnNewTaskPriority[status] || 'medium';
-
-    const newTask: DevTask = {
-      id: `task-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      projectId: targetProject,
-      title,
-      completed: status === 'done',
-      status,
-      priority,
-      createdAt: Date.now(),
-    };
-
-    setTasks((prev) => [...prev, newTask]);
-    setColumnNewTaskInput((prev) => ({ ...prev, [status]: '' }));
-  };
-
-  const handleCreateProject = () => {
-    if (!newProjectName.trim()) return;
-    const newProj: DevProject = {
-      id: `proj-${Date.now()}`,
-      name: newProjectName.trim(),
-    };
-    setProjects((prev) => [...prev, newProj]);
-    setActiveProjectId(newProj.id);
-    setNewProjectName('');
-    setShowNewProjectInput(false);
-  };
-
-  const handleClearCompleted = () => {
-    if (window.confirm('Deseja realmente remover todas as tarefas concluídas?')) {
-      setTasks((prev) => prev.filter((t) => !t.completed && t.status !== 'done'));
-    }
-  };
-
-  const handleAddPresetTasks = (presetType: 'assets' | 'performance' | 'flutter') => {
-    const targetProject = activeProjectId === 'all' ? (projects[0]?.id || 'proj-1') : activeProjectId;
-
-    let presets: { title: string; status: 'todo' | 'in_progress' | 'done'; priority: 'low' | 'medium' | 'high' }[] = [];
-
-    if (presetType === 'assets') {
-      presets = [
-        { title: 'Organizar fotos brutas com padrão kebab-case no Asset Organizer', status: 'todo', priority: 'high' },
-        { title: 'Remover fundo das fotos de produtos com IA local', status: 'in_progress', priority: 'high' },
-        { title: 'Converter para WebP com 85% de qualidade e baixar ZIP', status: 'done', priority: 'medium' },
-        { title: 'Importar snippets em React/Next.js no código-fonte', status: 'todo', priority: 'medium' },
-      ];
-    } else if (presetType === 'performance') {
-      presets = [
-        { title: 'Testar pontuação Core Web Vitals no Lighthouse (LCP < 2.5s)', status: 'todo', priority: 'high' },
-        { title: 'Garantir dimensões explícitas (width/height) nas tags de imagem', status: 'in_progress', priority: 'high' },
-        { title: 'Verificar suporte a fallback WebP/AVIF em navegadores antigos', status: 'done', priority: 'low' },
-        { title: 'Implementar lazy loading nativo (loading="lazy")', status: 'todo', priority: 'medium' },
-      ];
-    } else {
-      presets = [
-        { title: 'Criar estrutura de pastas assets/images/ e assets/icons/ no Flutter', status: 'todo', priority: 'high' },
-        { title: 'Atualizar pubspec.yaml declarando caminhos de assets', status: 'in_progress', priority: 'high' },
-        { title: 'Gerar ícones 2x e 3x para telas de alta densidade', status: 'todo', priority: 'medium' },
-        { title: 'Testar carregamento em dispositivo físico via QR Code', status: 'done', priority: 'low' },
-      ];
+  const loadBoards = useCallback(async () => {
+    if (!user) {
+      setBoards([]);
+      setActiveBoardId(null);
+      setActiveBoard(null);
+      setLoadingBoards(false);
+      return;
     }
 
-    const newTasks: DevTask[] = presets.map((p, idx) => ({
-      id: `task-preset-${Date.now()}-${idx}`,
-      projectId: targetProject,
-      title: p.title,
-      completed: p.status === 'done',
-      status: p.status,
-      priority: p.priority,
-      createdAt: Date.now() + idx,
-    }));
+    setLoadingBoards(true);
+    setPageError('');
+    try {
+      // One bounded query loads boards where the user is a member (including owned boards).
+      const boardQuery = query(
+        collection(db, 'kanbanBoards'),
+        where('memberUids', 'array-contains', user.uid),
+        limit(LIMITS.boardsLoaded)
+      );
+      const snapshot = await getDocs(boardQuery);
+      const loaded = snapshot.docs.map((item) => readBoard(item.id, item.data()));
+      setBoards(loaded);
+      setActiveBoardId((current) => current && loaded.some((board) => board.id === current)
+        ? current
+        : (loaded[0]?.id || null));
+    } catch (error) {
+      setPageError(getErrorMessage(error));
+    } finally {
+      setLoadingBoards(false);
+    }
+  }, [user?.uid]);
 
-    setTasks((prev) => [...prev, ...newTasks]);
-  };
+  useEffect(() => {
+    setLegacyAvailable(Boolean(getLegacyData()));
+    void loadBoards();
+  }, [loadBoards]);
 
-  const handleExportJson = () => {
-    const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify({ tasks, projects }, null, 2));
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', dataStr);
-    downloadAnchor.setAttribute('download', `tooldev-tasks-backup-${new Date().toISOString().split('T')[0]}.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
-  };
+  // Only the active board listens in real time. Other board summaries are fetched once.
+  useEffect(() => {
+    if (!user || !activeBoardId) {
+      setActiveBoard(null);
+      return;
+    }
 
-  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const unsubscribe = onSnapshot(
+      doc(db, 'kanbanBoards', activeBoardId),
+      (snapshot) => {
+        if (!snapshot.exists()) {
+          setActiveBoard(null);
+          setBoards((current) => current.filter((board) => board.id !== activeBoardId));
+          setActiveBoardId(null);
+          return;
+        }
+        const nextBoard = readBoard(snapshot.id, snapshot.data());
+        setActiveBoard(nextBoard);
+        setBoards((current) => {
+          const exists = current.some((board) => board.id === nextBoard.id);
+          return exists
+            ? current.map((board) => board.id === nextBoard.id ? nextBoard : board)
+            : [nextBoard, ...current];
+        });
+        setSaveState('saved');
+      },
+      (error) => {
+        setSaveState('error');
+        setPageError(getErrorMessage(error));
+      }
+    );
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
+    return () => unsubscribe();
+  }, [user?.uid, activeBoardId]);
+
+  // Invite links only add a person after authentication and an explicit join transaction.
+  useEffect(() => {
+    if (authLoading || typeof window === 'undefined') return;
+    const token = new URLSearchParams(window.location.search).get('invite');
+    if (!token || processedInviteRef.current === token) return;
+
+    if (!user) {
+      if (!authPromptedRef.current) {
+        authPromptedRef.current = true;
+        openAuthModal('signin', 'Entre ou crie sua conta gratuita para participar do quadro compartilhado.');
+      }
+      return;
+    }
+
+    processedInviteRef.current = token;
+    setJoiningInvite(true);
+    setInviteError('');
+
+    const joinBoard = async () => {
       try {
-        const parsed = JSON.parse(event.target?.result as string);
-        if (parsed.tasks && Array.isArray(parsed.tasks)) {
-          setTasks(parsed.tasks);
-          if (parsed.projects && Array.isArray(parsed.projects)) {
-            setProjects(parsed.projects);
-          }
+        const inviteRef = doc(db, 'kanbanInvites', token);
+        const inviteSnapshot = await getDoc(inviteRef);
+        if (!inviteSnapshot.exists() || inviteSnapshot.data().active !== true) {
+          throw new Error('Este link de convite não está mais ativo.');
         }
-      } catch (err) {
-        alert('Arquivo JSON inválido.');
+
+        const boardId = String(inviteSnapshot.data().boardId || '');
+        if (!boardId) throw new Error('Convite inválido.');
+        const boardRef = doc(db, 'kanbanBoards', boardId);
+
+        await runTransaction(db, async (transaction) => {
+          const freshInvite = await transaction.get(inviteRef);
+          const freshBoard = await transaction.get(boardRef);
+          if (!freshInvite.exists() || freshInvite.data().active !== true) {
+            throw new Error('Este convite foi revogado ou expirou.');
+          }
+          if (!freshBoard.exists() || freshBoard.data().share?.active !== true) {
+            throw new Error('O quadro não está mais aceitando convites.');
+          }
+
+          const boardData = freshBoard.data();
+          const memberUids: string[] = Array.isArray(boardData.memberUids) ? boardData.memberUids : [];
+          if (memberUids.includes(user.uid)) return;
+          if (memberUids.length >= LIMITS.membersPerBoard) {
+            throw new Error('Este quadro já atingiu o limite gratuito de 8 pessoas.');
+          }
+
+          const role: MemberRole = freshInvite.data().role === 'viewer' ? 'viewer' : 'editor';
+          const members = (boardData.members || {}) as Record<string, BoardMember>;
+          const member: BoardMember = {
+            uid: user.uid,
+            name: user.displayName || user.email?.split('@')[0] || 'Membro',
+            email: user.email || '',
+            role,
+            joinedAt: Date.now(),
+          };
+
+          transaction.update(boardRef, {
+            memberUids: [...memberUids, user.uid],
+            members: { ...members, [user.uid]: member },
+            joinToken: token,
+            updatedAt: Date.now(),
+          });
+        });
+
+        setActiveBoardId(boardId);
+        await loadBoards();
+        // Keep the canonical URL clean after consuming the invite.
+        window.history.replaceState({ tab: 'kanban' }, '', '/quadro-kanban');
+      } catch (error) {
+        setInviteError(getErrorMessage(error));
+        processedInviteRef.current = null;
+      } finally {
+        setJoiningInvite(false);
       }
     };
-    reader.readAsText(file);
-    e.target.value = '';
+
+    void joinBoard();
+  }, [authLoading, user?.uid, openAuthModal, loadBoards]);
+
+  const saveChanges = useCallback(async (
+    changes: Record<string, unknown>,
+    optimisticTasks?: Record<string, BoardTask>
+  ) => {
+    if (!activeBoard || !user || !canEdit) return;
+    setSaveState('saving');
+    setPageError('');
+
+    if (optimisticTasks) {
+      setActiveBoard((current) => current ? { ...current, tasks: optimisticTasks } : current);
+    }
+
+    try {
+      await updateDoc(doc(db, 'kanbanBoards', activeBoard.id), {
+        ...changes,
+        updatedAt: Date.now(),
+      } as DocumentData);
+      setSaveState('saved');
+    } catch (error) {
+      setSaveState('error');
+      setPageError(getErrorMessage(error));
+      try {
+        const latest = await getDoc(doc(db, 'kanbanBoards', activeBoard.id));
+        if (latest.exists()) setActiveBoard(readBoard(latest.id, latest.data()));
+      } catch {
+        // Keep the original save error visible.
+      }
+    }
+  }, [activeBoard, user?.uid, canEdit]);
+
+  const createBoard = async () => {
+    const title = newBoardName.trim();
+    if (!user || !title) return;
+    if (ownedBoardCount >= LIMITS.ownedBoards) {
+      setPageError('O plano gratuito permite até 5 quadros próprios.');
+      return;
+    }
+
+    try {
+      const boardRef = doc(collection(db, 'kanbanBoards'));
+      const now = Date.now();
+      const owner: BoardMember = {
+        uid: user.uid,
+        name: user.displayName || user.email?.split('@')[0] || 'Proprietário',
+        email: user.email || '',
+        role: 'owner',
+        joinedAt: now,
+      };
+      const newBoard = {
+        ownerUid: user.uid,
+        title: title.slice(0, 80),
+        description: '',
+        createdAt: now,
+        updatedAt: now,
+        tasks: {},
+        memberUids: [user.uid],
+        members: { [user.uid]: owner },
+        share: null,
+      };
+
+      await setDoc(boardRef, newBoard);
+      const created = { ...newBoard, id: boardRef.id } as KanbanBoard;
+      setBoards((current) => [created, ...current]);
+      setActiveBoardId(boardRef.id);
+      setActiveBoard(created);
+      setNewBoardName('');
+      setShowCreateBoard(false);
+      setPageError('');
+    } catch (error) {
+      setPageError(getErrorMessage(error));
+    }
   };
 
-  const columns: {
-    id: 'todo' | 'in_progress' | 'done';
-    title: string;
-    subtitle: string;
-    color: string;
-    badgeColor: string;
-  }[] = [
-    {
-      id: 'todo',
-      title: 'A Fazer',
-      subtitle: 'Backlog & Próximas',
-      color: 'border-slate-800',
-      badgeColor: 'bg-slate-800 text-slate-300',
-    },
-    {
-      id: 'in_progress',
-      title: 'Em Progresso',
-      subtitle: 'Sendo executadas agora',
-      color: 'border-amber-500/30',
-      badgeColor: 'bg-amber-500/10 text-amber-400',
-    },
-    {
-      id: 'done',
-      title: 'Concluído',
-      subtitle: 'Finalizadas com sucesso',
-      color: 'border-emerald-500/30',
-      badgeColor: 'bg-emerald-500/10 text-emerald-400',
-    },
-  ];
+  const addTask = async (status: TaskStatus) => {
+    if (!activeBoard || !user || !canEdit) return;
+    const title = newTaskInputs[status].trim();
+    if (!title) return;
+    if (Object.keys(activeBoard.tasks || {}).length >= LIMITS.tasksPerBoard) {
+      setPageError('Este quadro atingiu o limite de 200 cartões. Exclua cartões antigos para continuar.');
+      return;
+    }
 
-  const totalCount = filteredTasks.length;
-  const doneCount = filteredTasks.filter((t) => t.status === 'done' || t.completed).length;
-  const inProgressCount = filteredTasks.filter((t) => t.status === 'in_progress').length;
-  const todoCount = filteredTasks.filter((t) => (t.status === 'todo' || !t.status) && !t.completed).length;
-  const progressPercent = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
+    const task = makeTask(title, status, newTaskPriority, user.uid);
+    const nextTasks = { ...activeBoard.tasks, [task.id]: task };
+    await saveChanges({ ['tasks.' + task.id]: task }, nextTasks);
+    setNewTaskInputs((current) => ({ ...current, [status]: '' }));
+  };
+
+  const moveTask = async (task: BoardTask, status: TaskStatus) => {
+    if (!activeBoard || !canEdit || task.status === status) return;
+    const updatedAt = Date.now();
+    const nextTask = { ...task, status, completed: status === 'done', updatedAt };
+    const nextTasks = { ...activeBoard.tasks, [task.id]: nextTask };
+    await saveChanges({
+      ['tasks.' + task.id + '.status']: status,
+      ['tasks.' + task.id + '.completed']: status === 'done',
+      ['tasks.' + task.id + '.updatedAt']: updatedAt,
+    }, nextTasks);
+  };
+
+  const deleteTask = async (taskId: string) => {
+    if (!activeBoard || !canEdit) return;
+    const nextTasks = { ...activeBoard.tasks };
+    delete nextTasks[taskId];
+    await saveChanges({ ['tasks.' + taskId]: deleteField() }, nextTasks);
+  };
+
+  const openTaskEditor = (task: BoardTask) => {
+    if (!canEdit) return;
+    setEditingTask(task);
+    setEditTitle(task.title);
+    setEditDescription(task.description || '');
+    setEditPriority(task.priority);
+  };
+
+  const saveTaskEditor = async () => {
+    if (!activeBoard || !editingTask || !canEdit) return;
+    const title = editTitle.trim();
+    if (!title) return;
+
+    const updated: BoardTask = {
+      ...editingTask,
+      title: title.slice(0, LIMITS.taskTitle),
+      description: editDescription.trim().slice(0, LIMITS.taskDescription),
+      priority: editPriority,
+      updatedAt: Date.now(),
+    };
+    const nextTasks = { ...activeBoard.tasks, [updated.id]: updated };
+    await saveChanges({ ['tasks.' + updated.id]: updated }, nextTasks);
+    setEditingTask(null);
+  };
+
+  const clearCompleted = async () => {
+    if (!activeBoard || !canEdit || counts.done === 0) return;
+    if (!window.confirm('Remover todos os cartões concluídos deste quadro?')) return;
+
+    const changes: Record<string, unknown> = {};
+    const nextTasks = { ...activeBoard.tasks };
+    Object.values(nextTasks).filter((task) => task.status === 'done').forEach((task) => {
+      changes['tasks.' + task.id] = deleteField();
+      delete nextTasks[task.id];
+    });
+    await saveChanges(changes, nextTasks);
+  };
+
+  const createShareLink = async () => {
+    if (!activeBoard || !user || !isOwner) return;
+    const token = createToken();
+    const boardRef = doc(db, 'kanbanBoards', activeBoard.id);
+    const inviteRef = doc(db, 'kanbanInvites', token);
+
+    try {
+      await runTransaction(db, async (transaction) => {
+        const boardSnapshot = await transaction.get(boardRef);
+        if (!boardSnapshot.exists() || boardSnapshot.data().ownerUid !== user.uid) {
+          throw new Error('Somente o proprietário pode compartilhar este quadro.');
+        }
+
+        const oldToken = boardSnapshot.data().share?.token;
+        if (oldToken) {
+          const oldInviteRef = doc(db, 'kanbanInvites', String(oldToken));
+          const oldInvite = await transaction.get(oldInviteRef);
+          if (oldInvite.exists()) transaction.update(oldInviteRef, { active: false });
+        }
+
+        transaction.set(inviteRef, {
+          token,
+          boardId: activeBoard.id,
+          ownerUid: user.uid,
+          role: shareRole,
+          active: true,
+          createdAt: Date.now(),
+        });
+        transaction.update(boardRef, {
+          share: { token, role: shareRole, active: true },
+          updatedAt: Date.now(),
+        });
+      });
+      setShareMessage('Link criado. Compartilhe apenas com pessoas autorizadas.');
+    } catch (error) {
+      setShareMessage(getErrorMessage(error));
+    }
+  };
+
+  const revokeShareLink = async () => {
+    if (!activeBoard || !user || !isOwner || !activeBoard.share?.token) return;
+    const token = activeBoard.share.token;
+    const boardRef = doc(db, 'kanbanBoards', activeBoard.id);
+    const inviteRef = doc(db, 'kanbanInvites', token);
+
+    try {
+      await runTransaction(db, async (transaction) => {
+        const boardSnapshot = await transaction.get(boardRef);
+        const inviteSnapshot = await transaction.get(inviteRef);
+        if (!boardSnapshot.exists() || boardSnapshot.data().ownerUid !== user.uid) {
+          throw new Error('Somente o proprietário pode revogar o link.');
+        }
+        if (inviteSnapshot.exists()) transaction.update(inviteRef, { active: false });
+        transaction.update(boardRef, {
+          share: { ...boardSnapshot.data().share, active: false },
+          updatedAt: Date.now(),
+        });
+      });
+      setShareMessage('Link revogado. Novas pessoas não poderão mais entrar por ele.');
+    } catch (error) {
+      setShareMessage(getErrorMessage(error));
+    }
+  };
+
+  const removeMember = async (memberUid: string) => {
+    if (!activeBoard || !user || !isOwner || memberUid === user.uid) return;
+    if (!window.confirm('Remover esta pessoa do quadro? Ela perderá o acesso imediatamente.')) return;
+
+    const boardRef = doc(db, 'kanbanBoards', activeBoard.id);
+    try {
+      await runTransaction(db, async (transaction) => {
+        const boardSnapshot = await transaction.get(boardRef);
+        if (!boardSnapshot.exists() || boardSnapshot.data().ownerUid !== user.uid) {
+          throw new Error('Somente o proprietário pode remover membros.');
+        }
+
+        const data = boardSnapshot.data();
+        const members = { ...(data.members || {}) } as Record<string, BoardMember>;
+        delete members[memberUid];
+        const memberUids = (data.memberUids || []).filter((uid: string) => uid !== memberUid);
+        const changes: Record<string, unknown> = {
+          members,
+          memberUids,
+          updatedAt: Date.now(),
+        };
+
+        // Revoke the current link too, so a removed person cannot rejoin using the old URL.
+        const token = data.share?.token;
+        if (token && data.share?.active) {
+          const inviteRef = doc(db, 'kanbanInvites', String(token));
+          const inviteSnapshot = await transaction.get(inviteRef);
+          if (inviteSnapshot.exists()) transaction.update(inviteRef, { active: false });
+          changes.share = { ...data.share, active: false };
+        }
+
+        transaction.update(boardRef, changes);
+      });
+      setShareMessage('Acesso removido. O link de convite anterior também foi revogado.');
+    } catch (error) {
+      setShareMessage(getErrorMessage(error));
+    }
+  };
+
+  const deleteBoard = async () => {
+    if (!activeBoard || !user || !isOwner) return;
+    if (!window.confirm('Excluir este quadro permanentemente? Os cartões e o link de convite também deixarão de funcionar.')) return;
+
+    const boardRef = doc(db, 'kanbanBoards', activeBoard.id);
+    try {
+      const batch = writeBatch(db);
+      if (activeBoard.share?.token) {
+        batch.update(doc(db, 'kanbanInvites', activeBoard.share.token), { active: false });
+      }
+      batch.delete(boardRef);
+      await batch.commit();
+
+      const remaining = boards.filter((board) => board.id !== activeBoard.id);
+      setBoards(remaining);
+      setActiveBoardId(remaining[0]?.id || null);
+      setActiveBoard(null);
+      setShowShare(false);
+    } catch (error) {
+      setPageError(getErrorMessage(error));
+    }
+  };
+
+  const copyShareLink = async () => {
+    if (!activeBoard?.share?.active || !activeBoard.share.token) return;
+    const url = window.location.origin + '/quadro-kanban?invite=' + activeBoard.share.token;
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareMessage('Link copiado para a área de transferência.');
+    } catch {
+      setShareMessage('Não foi possível copiar automaticamente. Selecione o endereço e copie manualmente.');
+    }
+  };
+
+  const exportBoard = () => {
+    if (!activeBoard) return;
+    const backup = {
+      title: activeBoard.title,
+      exportedAt: new Date().toISOString(),
+      tasks: Object.values(activeBoard.tasks || {}),
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'forgedev-kanban-' + activeBoard.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json';
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !activeBoard || !user || !canEdit) return;
+
+    setImporting(true);
+    try {
+      const parsed = JSON.parse(await file.text());
+      const imported = Array.isArray(parsed.tasks)
+        ? parsed.tasks
+        : (parsed.tasks && typeof parsed.tasks === 'object' ? Object.values(parsed.tasks) : []);
+      const freeSlots = LIMITS.tasksPerBoard - Object.keys(activeBoard.tasks || {}).length;
+      if (freeSlots <= 0) throw new Error('Este quadro já possui 200 cartões.');
+
+      const nextTasks = { ...activeBoard.tasks };
+      imported.slice(0, freeSlots).forEach((item: any) => {
+        const status: TaskStatus = item.status === 'in_progress' || item.status === 'done'
+          ? item.status
+          : (item.completed ? 'done' : 'todo');
+        const priority: TaskPriority = item.priority === 'high' || item.priority === 'low' ? item.priority : 'medium';
+        const title = String(item.title || '').trim();
+        if (!title) return;
+        const task = makeTask(title, status, priority, user.uid, String(item.description || ''));
+        nextTasks[task.id] = task;
+      });
+
+      await saveChanges({ tasks: nextTasks }, nextTasks);
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : 'Não foi possível importar este arquivo JSON.');
+    } finally {
+      setImporting(false);
+      event.target.value = '';
+    }
+  };
+
+  const importLegacyBoards = async () => {
+    if (!user) return;
+    const legacy = getLegacyData();
+    if (!legacy) {
+      setLegacyAvailable(false);
+      return;
+    }
+    const projects = legacy.projects.slice(0, LIMITS.ownedBoards);
+    try {
+      const batch = writeBatch(db);
+      const importedBoards: KanbanBoard[] = [];
+      projects.forEach((project: any) => {
+        const boardRef = doc(collection(db, 'kanbanBoards'));
+        const now = Date.now();
+        const owner: BoardMember = {
+          uid: user.uid,
+          name: user.displayName || user.email?.split('@')[0] || 'Proprietário',
+          email: user.email || '',
+          role: 'owner',
+          joinedAt: now,
+        };
+        const oldTasks = legacy.tasks.filter((task: any) => task.projectId === project.id).slice(0, LIMITS.tasksPerBoard);
+        const tasks: Record<string, BoardTask> = {};
+        oldTasks.forEach((task: any) => {
+          const status: TaskStatus = task.status === 'in_progress' || task.status === 'done'
+            ? task.status
+            : (task.completed ? 'done' : 'todo');
+          const priority: TaskPriority = task.priority === 'high' || task.priority === 'low' ? task.priority : 'medium';
+          if (!String(task.title || '').trim()) return;
+          const created = makeTask(String(task.title), status, priority, user.uid);
+          tasks[created.id] = created;
+        });
+        const data = {
+          ownerUid: user.uid,
+          title: String(project.name || 'Projeto importado').trim().slice(0, 80),
+          description: 'Importado do Kanban local anterior.',
+          createdAt: now,
+          updatedAt: now,
+          tasks,
+          memberUids: [user.uid],
+          members: { [user.uid]: owner },
+          share: null,
+        };
+        batch.set(boardRef, data);
+        importedBoards.push({ ...data, id: boardRef.id } as KanbanBoard);
+      });
+
+      if (!importedBoards.length) throw new Error('Não encontrei projetos antigos para importar.');
+      await batch.commit();
+      setBoards(importedBoards);
+      setActiveBoardId(importedBoards[0].id);
+      setActiveBoard(importedBoards[0]);
+      setLegacyAvailable(false);
+      setPageError('');
+      localStorage.setItem('forgedev_kanban_cloud_migrated_v1', 'true');
+    } catch (error) {
+      setPageError(getErrorMessage(error));
+    }
+  };
+
+  const saveStatusText = saveState === 'saving'
+    ? 'Salvando alterações…'
+    : saveState === 'error'
+      ? 'Erro ao sincronizar'
+      : 'Sincronizado na nuvem';
+
+  if (authLoading || loadingBoards || joiningInvite) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="flex items-center gap-3 text-sm text-neutral-400">
+          <Loader2 className="w-5 h-5 animate-spin text-[#00e676]" />
+          {joiningInvite ? 'Entrando no quadro compartilhado…' : 'Carregando seus quadros…'}
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="max-w-2xl mx-auto py-20 px-5 text-center">
+        <div className="w-16 h-16 rounded-2xl mx-auto mb-5 flex items-center justify-center bg-[#1d1d1d] border border-[#343434] text-[#00e676]">
+          <Lock className="w-7 h-7" />
+        </div>
+        <h1 className="text-2xl font-bold text-white">Seus quadros, em qualquer lugar</h1>
+        <p className="text-sm text-neutral-400 mt-3 leading-relaxed">
+          Entre gratuitamente para salvar projetos na nuvem, continuar em outro dispositivo e compartilhar quadros com sua equipe.
+        </p>
+        <button
+          onClick={() => openAuthModal('signin', 'Entre para salvar e compartilhar seus quadros Kanban.')}
+          className="mt-7 inline-flex items-center gap-2 rounded-xl px-5 py-3 bg-[#00e676] hover:bg-[#00c965] text-black font-bold text-sm transition-colors"
+        >
+          <LogIn className="w-4 h-4" />
+          Entrar ou criar conta
+        </button>
+        {new URLSearchParams(window.location.search).has('invite') && (
+          <p className="text-xs text-neutral-500 mt-4">O convite será processado assim que você entrar.</p>
+        )}
+      </div>
+    );
+  }
+
+  const shareUrl = activeBoard?.share?.active && activeBoard.share.token
+    ? window.location.origin + '/quadro-kanban?invite=' + activeBoard.share.token
+    : '';
 
   return (
-    <div className="space-y-6">
-      {/* Clean Lightweight Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/60 pb-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            <span>Kanban & Tarefas</span>
-            <span className="text-xs font-mono font-normal text-slate-400 bg-slate-900 px-2 py-0.5 rounded-full border border-slate-800">
-              {doneCount}/{totalCount} concluídas ({progressPercent}%)
-            </span>
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
-            Arraste os cartões entre as colunas ou use os botões rápidos de ação.
+    <div className="space-y-6 pb-10">
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4 border-b border-[#303030] pb-5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] font-bold text-[#00e676]">
+            <Kanban className="w-3.5 h-3.5" />
+            ForgeDev Workspace
+            <span className="text-neutral-600">/</span>
+            <span className="text-neutral-400 tracking-wider">Kanban</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 mt-2">
+            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+              {activeBoard?.title || 'Seus quadros'}
+            </h1>
+            {activeBoard && (
+              <span className="text-[10px] px-2.5 py-1 rounded-full bg-[#232323] border border-[#3a3a3a] text-neutral-300">
+                {currentRole === 'owner' ? 'Proprietário' : currentRole === 'editor' ? 'Editor' : 'Visualizador'}
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-neutral-400 mt-1.5">
+            Planeje o trabalho e acompanhe a evolução da equipe em um só lugar.
           </p>
         </div>
 
-        {/* View Mode & Actions */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center p-1 rounded-xl bg-slate-950 border border-slate-800 text-xs">
-            <button
-              onClick={() => setViewMode('kanban')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
-                viewMode === 'kanban'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Kanban className="h-3.5 w-3.5" />
-              <span>Kanban</span>
-            </button>
-            <button
-              onClick={() => setViewMode('list')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium transition-all ${
-                viewMode === 'list'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <ListTodo className="h-3.5 w-3.5" />
-              <span>Lista</span>
-            </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 bg-[#191919] border border-[#303030] text-[11px] text-neutral-400">
+            <span className={'w-1.5 h-1.5 rounded-full ' + (saveState === 'error' ? 'bg-rose-400' : saveState === 'saving' ? 'bg-amber-400 animate-pulse' : 'bg-[#00e676]')} />
+            {saveStatusText}
           </div>
+          {activeBoard && (
+            <>
+              <button onClick={exportBoard} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#353535] bg-[#1b1b1b] text-neutral-300 hover:text-white hover:border-[#555555] text-xs font-semibold transition-colors">
+                <Download className="w-3.5 h-3.5" /> Exportar
+              </button>
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={!canEdit || importing}
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#353535] bg-[#1b1b1b] text-neutral-300 hover:text-white hover:border-[#555555] text-xs font-semibold transition-colors disabled:opacity-40"
+              >
+                {importing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                Importar JSON
+              </button>
+              <input ref={fileInputRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => void importBackup(event)} />
+              {isOwner && (
+                <button onClick={() => { setShowShare(true); setShareMessage(''); }} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#00e676] hover:bg-[#00c965] text-black text-xs font-bold transition-colors">
+                  <Share2 className="w-3.5 h-3.5" /> Equipe
+                </button>
+              )}
+              {isOwner && (
+                <button onClick={() => void deleteBoard()} title="Excluir quadro" className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#353535] bg-[#1b1b1b] text-neutral-500 hover:text-rose-400 hover:border-rose-500/40 transition-colors">
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+            </>
+          )}
         </div>
       </div>
 
-      {/* Project Selector, Search and Filter Bar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-          {/* Project Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-            <span className="text-slate-400 font-medium whitespace-nowrap mr-1">Projeto:</span>
-            <button
-              onClick={() => setActiveProjectId('all')}
-              className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap text-xs ${
-                activeProjectId === 'all'
-                  ? 'bg-emerald-600 text-white font-semibold'
-                  : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-              }`}
-            >
-              Todos ({tasks.length})
-            </button>
-            {projects.map((proj) => (
-              <button
-                key={proj.id}
-                onClick={() => setActiveProjectId(proj.id)}
-                className={`px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap text-xs ${
-                  activeProjectId === proj.id
-                    ? 'bg-emerald-600 text-white font-semibold'
-                    : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                }`}
-              >
-                {proj.name}
-              </button>
-            ))}
+      {pageError && (
+        <div className="flex items-start gap-2 rounded-xl border border-rose-500/25 bg-rose-500/5 px-4 py-3 text-sm text-rose-300">
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+          <span>{pageError}</span>
+          <button onClick={() => setPageError('')} className="ml-auto text-rose-300/70 hover:text-rose-200"><X className="w-4 h-4" /></button>
+        </div>
+      )}
+      {inviteError && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 text-sm text-amber-300">
+          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+          <span>{inviteError}</span>
+          <button onClick={() => setInviteError('')} className="ml-auto"><X className="w-4 h-4" /></button>
+        </div>
+      )}
 
-            {showNewProjectInput ? (
-              <div className="flex items-center gap-1 shrink-0">
-                <input
-                  type="text"
-                  value={newProjectName}
-                  onChange={(e) => setNewProjectName(e.target.value)}
-                  placeholder="Nome do projeto..."
-                  className="w-32 px-2.5 py-1 text-xs bg-slate-950 border border-slate-700 rounded-lg text-white font-mono"
-                  onKeyDown={(e) => e.key === 'Enter' && handleCreateProject()}
-                  autoFocus
-                />
-                <button
-                  onClick={handleCreateProject}
-                  className="px-2.5 py-1 text-xs bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-medium"
-                >
-                  Criar
-                </button>
-                <button
-                  onClick={() => setShowNewProjectInput(false)}
-                  className="px-2 py-1 text-xs text-slate-400 hover:text-white"
-                >
-                  Cancelar
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={() => setShowNewProjectInput(true)}
-                className="px-2.5 py-1.5 text-xs text-slate-400 hover:text-emerald-400 bg-slate-950/60 border border-dashed border-slate-800 rounded-lg flex items-center gap-1 shrink-0 transition-colors"
-              >
-                <FolderPlus className="h-3.5 w-3.5" />
-                <span>+ Novo Projeto</span>
+      {!boards.length ? (
+        <div className="max-w-3xl mx-auto py-10">
+          <div className="text-center rounded-3xl border border-[#303030] bg-[#181818] p-8 sm:p-12">
+            <div className="w-16 h-16 rounded-2xl mx-auto mb-5 flex items-center justify-center bg-[#222222] border border-[#383838] text-[#00e676]">
+              <Kanban className="w-8 h-8" />
+            </div>
+            <p className="text-[10px] font-bold tracking-[0.24em] uppercase text-[#00e676]">ForgeDev Workspace</p>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white mt-3">Crie seu primeiro quadro</h2>
+            <p className="text-sm text-neutral-400 mt-3 max-w-lg mx-auto leading-relaxed">
+              Organize suas tarefas por etapas, acompanhe o progresso e convide sua equipe por link.
+            </p>
+            <button onClick={() => setShowCreateBoard(true)} className="mt-7 inline-flex items-center gap-2 rounded-xl px-5 py-3 bg-[#00e676] hover:bg-[#00c965] text-black font-bold text-sm transition-colors">
+              <Plus className="w-4 h-4" /> Criar quadro
+            </button>
+            {legacyAvailable && localStorage.getItem('forgedev_kanban_cloud_migrated_v1') !== 'true' && (
+              <button onClick={() => void importLegacyBoards()} className="mt-4 mx-auto flex items-center gap-2 text-xs text-neutral-400 hover:text-white transition-colors">
+                <FileJson className="w-3.5 h-3.5" /> Importar também meus projetos do Kanban antigo
               </button>
+            )}
+            <p className="text-[11px] text-neutral-500 mt-5">
+              Gratuito: {LIMITS.ownedBoards} quadros próprios · {LIMITS.tasksPerBoard} cartões por quadro · {LIMITS.membersPerBoard} pessoas por equipe
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 mr-1">Meus quadros</span>
+              {boards.map((board) => (
+                <button
+                  key={board.id}
+                  onClick={() => setActiveBoardId(board.id)}
+                  className={'inline-flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold transition-colors ' + (
+                    activeBoardId === board.id
+                      ? 'bg-[#292929] border-[#555555] text-white'
+                      : 'bg-[#181818] border-[#303030] text-neutral-400 hover:text-white hover:border-[#4a4a4a]'
+                  )}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#00e676]" />
+                  {board.title}
+                  <span className="text-[10px] text-neutral-500">{Object.keys(board.tasks || {}).length}</span>
+                </button>
+              ))}
+              <button
+                onClick={() => {
+                  if (ownedBoardCount >= LIMITS.ownedBoards) {
+                    setPageError('O plano gratuito permite até 5 quadros próprios.');
+                    return;
+                  }
+                  setShowCreateBoard(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[#454545] text-neutral-400 hover:text-[#00e676] hover:border-[#00e676]/50 text-xs font-semibold transition-colors"
+              >
+                <FolderPlus className="w-3.5 h-3.5" /> Novo quadro
+              </button>
+            </div>
+
+            {activeBoard && (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[170px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-500" />
+                  <input
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    placeholder="Buscar cartão…"
+                    className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#181818] border border-[#303030] text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#686868]"
+                  />
+                </div>
+                <select value={selectedPriority} onChange={(event) => setSelectedPriority(event.target.value as 'all' | TaskPriority)} className="px-3 py-2 rounded-lg bg-[#181818] border border-[#303030] text-xs text-neutral-300 outline-none">
+                  <option value="all">Todas as prioridades</option>
+                  <option value="high">Prioridade alta</option>
+                  <option value="medium">Prioridade média</option>
+                  <option value="low">Prioridade baixa</option>
+                </select>
+                <div className="inline-flex items-center p-1 rounded-lg bg-[#181818] border border-[#303030]">
+                  <button onClick={() => setViewMode('kanban')} className={'p-1.5 rounded-md ' + (viewMode === 'kanban' ? 'bg-[#333333] text-white' : 'text-neutral-500 hover:text-white')} title="Visualização Kanban"><Kanban className="w-4 h-4" /></button>
+                  <button onClick={() => setViewMode('list')} className={'p-1.5 rounded-md ' + (viewMode === 'list' ? 'bg-[#333333] text-white' : 'text-neutral-500 hover:text-white')} title="Visualização em lista"><ListTodo className="w-4 h-4" /></button>
+                </div>
+              </div>
             )}
           </div>
 
-          {/* Search, Filter and Presets */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Search Input */}
-            <div className="relative flex-1 sm:flex-initial">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar tarefa..."
-                className="w-full sm:w-44 pl-8 pr-3 py-1.5 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-
-            {/* Priority Filter */}
-            <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-0.5 text-xs">
-              <button
-                onClick={() => setSelectedPriority('all')}
-                className={`px-2 py-1 rounded text-[11px] ${
-                  selectedPriority === 'all' ? 'bg-slate-800 text-white font-medium' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Todas
-              </button>
-              <button
-                onClick={() => setSelectedPriority('high')}
-                className={`px-2 py-1 rounded text-[11px] ${
-                  selectedPriority === 'high' ? 'bg-rose-500/20 text-rose-300 font-medium' : 'text-slate-400 hover:text-rose-400'
-                }`}
-              >
-                Alta
-              </button>
-              <button
-                onClick={() => setSelectedPriority('medium')}
-                className={`px-2 py-1 rounded text-[11px] ${
-                  selectedPriority === 'medium' ? 'bg-amber-500/20 text-amber-300 font-medium' : 'text-slate-400 hover:text-amber-400'
-                }`}
-              >
-                Média
-              </button>
-            </div>
-
-            {/* Presets Dropdown / Buttons */}
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => handleAddPresetTasks('assets')}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-slate-950 border border-slate-800 text-amber-400 hover:text-amber-300 hover:border-amber-500/40 rounded-lg transition-colors"
-                title="Carregar tarefas pré-definidas para preparação de assets"
-              >
-                <Sparkles className="h-3 w-3" />
-                <span>Preset Assets</span>
-              </button>
-
-              <button
-                onClick={() => handleAddPresetTasks('performance')}
-                className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-slate-950 border border-slate-800 text-emerald-400 hover:text-emerald-300 hover:border-emerald-500/40 rounded-lg transition-colors"
-                title="Carregar tarefas de otimização de performance"
-              >
-                <Sparkles className="h-3 w-3" />
-                <span>Preset Web Vitals</span>
-              </button>
-
-              <button
-                onClick={handleExportJson}
-                className="p-1.5 bg-slate-950 border border-slate-800 text-slate-400 hover:text-white rounded-lg transition-colors"
-                title="Exportar backup em JSON"
-              >
-                <Download className="h-3.5 w-3.5" />
-              </button>
-
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleImportJson}
-                accept=".json"
-                className="hidden"
-              />
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="p-1.5 bg-slate-950 border border-slate-800 text-slate-400 hover:text-white rounded-lg transition-colors"
-                title="Importar backup de tarefas JSON"
-              >
-                <Upload className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-      {/* ======================================================== */}
-      {/* 1. KANBAN BOARD VIEW (DRAGGABLE + 1-CLICK MOVE ARROWS)   */}
-      {/* ======================================================== */}
-      {viewMode === 'kanban' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {columns.map((col) => {
-            const columnTasks = filteredTasks.filter(
-              (t) => (t.status || (t.completed ? 'done' : 'todo')) === col.id
-            );
-            const isTarget = dragOverColumn === col.id;
-
-            return (
-              <div
-                key={col.id}
-                onDragOver={(e) => handleDragOver(e, col.id)}
-                onDragLeave={handleDragLeave}
-                onDrop={(e) => handleDrop(e, col.id)}
-                className={`flex flex-col rounded-2xl border bg-slate-900/50 p-4 transition-all min-h-[480px] shadow-sm ${
-                  isTarget
-                    ? 'border-emerald-500 bg-emerald-500/5 ring-2 ring-emerald-500/30'
-                    : 'border-slate-800/80 hover:border-slate-700/80'
-                }`}
-              >
-                {/* Column Header */}
-                <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-white">{col.title}</span>
-                      <span
-                        className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-full ${col.badgeColor}`}
-                      >
-                        {columnTasks.length}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500">{col.subtitle}</p>
-                  </div>
-
-                  <span className="text-[10px] text-slate-500 bg-slate-950/60 px-2 py-1 rounded border border-slate-800 font-mono">
-                    {col.id === 'todo' ? '📌 Início' : col.id === 'in_progress' ? '⚡ Ativo' : '✓ Pronto'}
-                  </span>
+          {activeBoard ? (
+            <>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-xl border border-[#303030] bg-[#1a1a1a] p-4">
+                  <p className="text-[10px] uppercase tracking-wider font-bold text-neutral-500">Cartões</p>
+                  <p className="text-2xl font-bold text-white mt-1 tabular-nums">{taskValues.length}<span className="text-xs text-neutral-600 font-medium"> / {LIMITS.tasksPerBoard}</span></p>
                 </div>
+                <div className="rounded-xl border border-[#303030] bg-[#1a1a1a] p-4">
+                  <p className="text-[10px] uppercase tracking-wider font-bold text-neutral-500">A fazer</p>
+                  <p className="text-2xl font-bold text-white mt-1 tabular-nums">{counts.todo}</p>
+                </div>
+                <div className="rounded-xl border border-[#303030] bg-[#1a1a1a] p-4">
+                  <p className="text-[10px] uppercase tracking-wider font-bold text-neutral-500">Em andamento</p>
+                  <p className="text-2xl font-bold text-white mt-1 tabular-nums">{counts.in_progress}</p>
+                </div>
+                <div className="rounded-xl border border-[#303030] bg-[#1a1a1a] p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] uppercase tracking-wider font-bold text-neutral-500">Progresso</p>
+                    <span className="text-xs font-bold text-[#00e676]">{progress}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-[#333333] mt-3 overflow-hidden">
+                    <div className="h-full rounded-full bg-[#00e676] transition-all" style={{ width: progress + '%' }} />
+                  </div>
+                </div>
+              </div>
 
-                {/* Task Cards Container */}
-                <div className="flex-1 space-y-3 overflow-y-auto max-h-[500px] pr-1">
-                  {columnTasks.map((task) => (
-                    <div
-                      key={task.id}
-                      draggable={true}
-                      onDragStart={(e) => handleDragStart(e, task.id)}
-                      className={`group relative p-3.5 rounded-xl border bg-slate-950 border-slate-800/90 shadow hover:border-slate-700 transition-all cursor-grab active:cursor-grabbing ${
-                        draggedTaskId === task.id ? 'opacity-35 scale-95 border-emerald-500' : 'opacity-100'
-                      }`}
-                    >
-                      {/* Top Tag & Priority */}
-                      <div className="flex items-center justify-between text-[11px] mb-2">
-                        <span className="font-mono text-slate-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-800 truncate max-w-[140px]">
-                          {getProjectName(task.projectId)}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`uppercase font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded ${
-                              task.priority === 'high'
-                                ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                                : task.priority === 'medium'
-                                ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                                : 'bg-slate-800 text-slate-400'
-                            }`}
-                          >
-                            {task.priority === 'high'
-                              ? 'Alta'
-                              : task.priority === 'medium'
-                              ? 'Média'
-                              : 'Baixa'}
-                          </span>
+              {!canEdit && (
+                <div className="flex items-center gap-2 rounded-lg border border-[#363636] bg-[#1b1b1b] px-4 py-3 text-xs text-neutral-400">
+                  <Eye className="w-4 h-4" /> Você está neste quadro como visualizador. As alterações estão desativadas.
+                </div>
+              )}
+
+              {viewMode === 'kanban' ? (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+                  {COLUMNS.map((column) => {
+                    const columnTasks = filteredTasks.filter((task) => task.status === column.id);
+                    return (
+                      <section
+                        key={column.id}
+                        onDragOver={(event) => event.preventDefault()}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          const taskId = event.dataTransfer.getData('text/plain');
+                          const moved = activeBoard.tasks[taskId];
+                          if (moved) void moveTask(moved, column.id);
+                        }}
+                        className="rounded-2xl border border-[#303030] bg-[#171717] p-3.5 min-w-0"
+                      >
+                        <div className="flex items-center justify-between px-1 pb-3 border-b border-[#303030]">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className={'w-2 h-2 rounded-full ' + (column.id === 'todo' ? 'bg-neutral-400' : column.id === 'in_progress' ? 'bg-amber-400' : 'bg-[#00e676]')} />
+                              <h2 className="text-sm font-bold text-white">{column.title}</h2>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#292929] text-neutral-400">{columnTasks.length}</span>
+                            </div>
+                            <p className="text-[10px] text-neutral-600 mt-1 ml-4">{column.subtitle}</p>
+                          </div>
+                          {canEdit && <button onClick={() => document.getElementById('new-task-' + column.id)?.focus()} className="w-7 h-7 flex items-center justify-center rounded-lg text-neutral-500 hover:text-[#00e676] hover:bg-[#252525]"><Plus className="w-4 h-4" /></button>}
                         </div>
-                      </div>
 
-                      {/* Title & Grip */}
-                      <div className="flex items-start gap-2.5">
-                        <GripVertical className="h-4 w-4 text-slate-600 group-hover:text-slate-400 shrink-0 mt-0.5" />
-                        <span
-                          className={`text-xs sm:text-sm font-medium text-slate-200 select-none leading-snug flex-1 ${
-                            task.completed ? 'line-through text-slate-500' : ''
-                          }`}
-                        >
-                          {task.title}
-                        </span>
-                      </div>
-
-                      {/* Card Action Controls: 1-Click Fast Move Buttons */}
-                      <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-800/80 text-xs">
-                        {/* Status Jump / Move Buttons */}
-                        <div className="flex items-center gap-1.5">
-                          {col.id === 'todo' && (
-                            <button
-                              type="button"
-                              onClick={() => handleMoveStatus(task.id, 'in_progress')}
-                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 rounded transition-colors"
-                              title="Mover para Em Progresso"
+                        <div className="space-y-2.5 py-3 min-h-[100px]">
+                          {columnTasks.map((task) => (
+                            <article
+                              key={task.id}
+                              draggable={canEdit}
+                              onDragStart={(event) => event.dataTransfer.setData('text/plain', task.id)}
+                              className="group rounded-xl border border-[#353535] bg-[#202020] hover:bg-[#252525] hover:border-[#555555] p-3.5 transition-colors"
                             >
-                              <span>Iniciar</span>
-                              <ArrowRight className="h-3 w-3" />
-                            </button>
-                          )}
-
-                          {col.id === 'in_progress' && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleMoveStatus(task.id, 'todo')}
-                                className="inline-flex items-center gap-1 px-1.5 py-1 text-[11px] text-slate-400 hover:text-white bg-slate-900 rounded transition-colors"
-                                title="Voltar para A Fazer"
-                              >
-                                <ArrowLeft className="h-3 w-3" />
-                                <span>Voltar</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleMoveStatus(task.id, 'done')}
-                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 rounded transition-colors"
-                                title="Mover para Concluído"
-                              >
-                                <span>Concluir</span>
-                                <Check className="h-3 w-3" />
-                              </button>
-                            </>
-                          )}
-
-                          {col.id === 'done' && (
-                            <button
-                              type="button"
-                              onClick={() => handleMoveStatus(task.id, 'todo')}
-                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-slate-400 hover:text-white bg-slate-900 rounded transition-colors"
-                              title="Reabrir tarefa em A Fazer"
-                            >
-                              <RefreshCw className="h-3 w-3" />
-                              <span>Reabrir</span>
-                            </button>
-                          )}
+                              <div className="flex items-start gap-2">
+                                {canEdit && <GripVertical className="w-3.5 h-4 mt-0.5 text-neutral-700 group-hover:text-neutral-500 cursor-grab shrink-0" />}
+                                <button onClick={() => openTaskEditor(task)} className="text-left flex-1 min-w-0">
+                                  <span className={'block text-sm font-semibold leading-snug break-words ' + (task.status === 'done' ? 'text-neutral-500 line-through' : 'text-neutral-100')}>{task.title}</span>
+                                  {task.description && <span className="block text-[11px] leading-relaxed text-neutral-500 mt-1.5 line-clamp-3">{task.description}</span>}
+                                </button>
+                                {canEdit && <button onClick={() => openTaskEditor(task)} title="Editar cartão" className="opacity-0 group-hover:opacity-100 text-neutral-600 hover:text-white transition-all"><Pencil className="w-3.5 h-3.5" /></button>}
+                              </div>
+                              <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-[#353535]">
+                                <span className={'text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded ' + (task.priority === 'high' ? 'bg-rose-500/10 text-rose-300' : task.priority === 'medium' ? 'bg-amber-500/10 text-amber-300' : 'bg-[#303030] text-neutral-400')}>{PRIORITY_LABELS[task.priority]}</span>
+                                <div className="flex items-center gap-1">
+                                  {canEdit && column.id !== 'todo' && <button onClick={() => void moveTask(task, column.id === 'done' ? 'in_progress' : 'todo')} className="text-neutral-600 hover:text-neutral-200 p-1" title="Mover para trás"><ArrowLeft className="w-3.5 h-3.5" /></button>}
+                                  {canEdit && column.id !== 'done' && <button onClick={() => void moveTask(task, column.id === 'todo' ? 'in_progress' : 'done')} className="text-neutral-600 hover:text-[#00e676] p-1" title="Avançar"><ArrowRight className="w-3.5 h-3.5" /></button>}
+                                  {canEdit && <button onClick={() => void deleteTask(task.id)} className="text-neutral-700 hover:text-rose-400 p-1" title="Excluir cartão"><Trash2 className="w-3.5 h-3.5" /></button>}
+                                </div>
+                              </div>
+                            </article>
+                          ))}
+                          {columnTasks.length === 0 && <div className="rounded-xl border border-dashed border-[#383838] p-6 text-center text-[11px] text-neutral-600">Nenhum cartão nesta coluna</div>}
                         </div>
 
-                        {/* Complete & Delete Controls */}
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleCompleted(task.id)}
-                            className="p-1 text-slate-500 hover:text-emerald-400 transition-colors"
-                            title={task.completed ? 'Marcar como não concluída' : 'Marcar como concluída'}
-                          >
-                            {task.completed ? (
-                              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                            ) : (
-                              <Circle className="h-4 w-4" />
-                            )}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteTask(task.id)}
-                            className="p-1 text-slate-600 hover:text-rose-400 transition-colors"
-                            title="Excluir tarefa"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        {canEdit && (
+                          <div className="pt-3 border-t border-[#303030] space-y-2">
+                            <input
+                              id={'new-task-' + column.id}
+                              value={newTaskInputs[column.id]}
+                              onChange={(event) => setNewTaskInputs((current) => ({ ...current, [column.id]: event.target.value }))}
+                              onKeyDown={(event) => event.key === 'Enter' && void addTask(column.id)}
+                              placeholder="Adicionar cartão…"
+                              maxLength={LIMITS.taskTitle}
+                              className="w-full rounded-lg bg-[#111111] border border-[#363636] px-3 py-2.5 text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#777777]"
+                            />
+                            <div className="flex items-center justify-between gap-2">
+                              <select value={newTaskPriority} onChange={(event) => setNewTaskPriority(event.target.value as TaskPriority)} className="bg-transparent text-[10px] text-neutral-500 outline-none">
+                                <option value="low">Prioridade baixa</option>
+                                <option value="medium">Prioridade média</option>
+                                <option value="high">Prioridade alta</option>
+                              </select>
+                              <button onClick={() => void addTask(column.id)} disabled={!newTaskInputs[column.id].trim()} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#00e676] text-black text-[10px] font-bold disabled:opacity-30 hover:bg-[#00c965]">
+                                <Plus className="w-3 h-3" /> Adicionar
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-[#303030] bg-[#191919] overflow-hidden">
+                  <div className="grid grid-cols-[minmax(0,1fr)_130px_100px_70px] gap-3 px-4 py-3 bg-[#222222] text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                    <span>Cartão</span><span>Status</span><span>Prioridade</span><span className="text-right">Ação</span>
+                  </div>
+                  {filteredTasks.map((task) => (
+                    <div key={task.id} className="grid grid-cols-[minmax(0,1fr)_130px_100px_70px] gap-3 items-center px-4 py-3 border-t border-[#2d2d2d] hover:bg-[#202020]">
+                      <button onClick={() => openTaskEditor(task)} className="min-w-0 text-left">
+                        <span className={'block text-xs font-semibold truncate ' + (task.status === 'done' ? 'line-through text-neutral-500' : 'text-neutral-200')}>{task.title}</span>
+                        {task.description && <span className="block text-[10px] text-neutral-600 truncate mt-1">{task.description}</span>}
+                      </button>
+                      <select disabled={!canEdit} value={task.status} onChange={(event) => void moveTask(task, event.target.value as TaskStatus)} className="bg-[#111111] border border-[#363636] rounded-md px-2 py-1.5 text-[10px] text-neutral-300 disabled:opacity-50">
+                        <option value="todo">A fazer</option><option value="in_progress">Em andamento</option><option value="done">Concluído</option>
+                      </select>
+                      <span className={'text-[10px] font-semibold ' + (task.priority === 'high' ? 'text-rose-300' : task.priority === 'medium' ? 'text-amber-300' : 'text-neutral-500')}>{PRIORITY_LABELS[task.priority]}</span>
+                      <div className="flex justify-end gap-2">
+                        <button disabled={!canEdit} onClick={() => openTaskEditor(task)} className="text-neutral-500 hover:text-white disabled:opacity-30"><Pencil className="w-3.5 h-3.5" /></button>
+                        <button disabled={!canEdit} onClick={() => void deleteTask(task.id)} className="text-neutral-600 hover:text-rose-400 disabled:opacity-30"><Trash2 className="w-3.5 h-3.5" /></button>
                       </div>
                     </div>
                   ))}
-
-                  {columnTasks.length === 0 && (
-                    <div className="flex flex-col items-center justify-center h-36 border border-dashed border-slate-800 rounded-xl text-slate-500 text-xs text-center p-4">
-                      <span>Nenhuma tarefa nesta coluna</span>
-                      <span className="text-[10px] text-slate-600 mt-1">
-                        Arraste um card aqui ou adicione abaixo
-                      </span>
-                    </div>
-                  )}
+                  {!filteredTasks.length && <div className="p-10 text-center text-xs text-neutral-600">Nenhum cartão encontrado.</div>}
                 </div>
+              )}
 
-                {/* Inline Add Task at Bottom of Column */}
-                <div className="pt-3 mt-3 border-t border-slate-800 space-y-2">
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      value={columnNewTaskInput[col.id] || ''}
-                      onChange={(e) =>
-                        setColumnNewTaskInput({
-                          ...columnNewTaskInput,
-                          [col.id]: e.target.value,
-                        })
-                      }
-                      onKeyDown={(e) => e.key === 'Enter' && handleAddInlineTask(col.id)}
-                      placeholder={`+ Adicionar tarefa em ${col.title}...`}
-                      className="w-full px-3 py-2 text-xs bg-slate-950 border border-slate-800 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-                    />
-                    <button
-                      onClick={() => handleAddInlineTask(col.id)}
-                      className="p-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-colors shrink-0"
-                      title="Adicionar"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-
-                  {/* Priority selector for next task */}
-                  <div className="flex items-center justify-between text-[11px] px-1 text-slate-500">
-                    <span>Prioridade:</span>
-                    <div className="flex items-center gap-1 font-mono text-[10px]">
-                      {(['low', 'medium', 'high'] as const).map((pr) => (
-                        <button
-                          key={pr}
-                          type="button"
-                          onClick={() =>
-                            setColumnNewTaskPriority({
-                              ...columnNewTaskPriority,
-                              [col.id]: pr,
-                            })
-                          }
-                          className={`px-1.5 py-0.5 rounded capitalize ${
-                            (columnNewTaskPriority[col.id] || 'medium') === pr
-                              ? pr === 'high'
-                                ? 'bg-rose-500/20 text-rose-300 font-bold'
-                                : pr === 'medium'
-                                ? 'bg-amber-500/20 text-amber-300 font-bold'
-                                : 'bg-slate-700 text-white font-bold'
-                              : 'text-slate-500 hover:text-slate-300'
-                          }`}
-                        >
-                          {pr === 'high' ? 'Alta' : pr === 'medium' ? 'Média' : 'Baixa'}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <div className="text-[11px] text-neutral-600 flex items-center gap-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#00e676]" />
+                  Alterações sincronizadas na nuvem para os membros conectados.
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* ======================================================== */}
-      {/* 2. CLASSIC LIST VIEW (TO-DO LIST COM CHECKBOXES)         */}
-      {/* ======================================================== */}
-      {viewMode === 'list' && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-            <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <ListTodo className="h-4 w-4 text-emerald-400" />
-              <span>Lista de Tarefas do Desenvolvedor</span>
-            </h3>
-            <span className="text-xs text-slate-400 font-mono">
-              {filteredTasks.length} {filteredTasks.length === 1 ? 'item' : 'itens'}
-            </span>
-          </div>
-
-          {/* Quick Add Bar in List View */}
-          <div className="flex items-center gap-2 bg-slate-950 p-2 rounded-xl border border-slate-800">
-            <input
-              type="text"
-              value={columnNewTaskInput['todo'] || ''}
-              onChange={(e) =>
-                setColumnNewTaskInput({
-                  ...columnNewTaskInput,
-                  todo: e.target.value,
-                })
-              }
-              onKeyDown={(e) => e.key === 'Enter' && handleAddInlineTask('todo')}
-              placeholder="O que você precisa desenvolver ou otimizar agora? Digite e pressione Enter..."
-              className="flex-1 px-3 py-2 text-xs bg-transparent border-0 text-white placeholder-slate-500 focus:outline-none"
-            />
-            <button
-              onClick={() => handleAddInlineTask('todo')}
-              className="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg flex items-center gap-1.5 transition-colors"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Adicionar Tarefa</span>
-            </button>
-          </div>
-
-          {/* Task Rows */}
-          <div className="space-y-2">
-            {filteredTasks.map((task) => (
-              <div
-                key={task.id}
-                className={`flex items-center justify-between p-3.5 rounded-xl border transition-all group ${
-                  task.completed
-                    ? 'bg-slate-950/40 border-slate-900 opacity-60'
-                    : 'bg-slate-950 border-slate-800 hover:border-slate-700'
-                }`}
-              >
-                <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleCompleted(task.id)}
-                    className={`shrink-0 transition-colors ${
-                      task.completed ? 'text-emerald-400' : 'text-slate-600 hover:text-slate-400'
-                    }`}
-                  >
-                    {task.completed ? (
-                      <CheckCircle2 className="h-5 w-5" />
-                    ) : (
-                      <Circle className="h-5 w-5" />
-                    )}
+                {canEdit && counts.done > 0 && (
+                  <button onClick={() => void clearCompleted()} className="inline-flex items-center gap-1.5 text-[11px] text-neutral-500 hover:text-rose-400">
+                    <Trash2 className="w-3.5 h-3.5" /> Limpar {counts.done} concluídas
                   </button>
-
-                  <div className="min-w-0 flex-1">
-                    <span
-                      className={`text-xs sm:text-sm font-medium block leading-snug ${
-                        task.completed ? 'line-through text-slate-500' : 'text-slate-200'
-                      }`}
-                    >
-                      {task.title}
-                    </span>
-                    <span className="text-[10px] text-slate-500 font-mono">
-                      Projeto: {getProjectName(task.projectId)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 shrink-0 ml-3">
-                  {/* Status Dropdown/Toggle */}
-                  <select
-                    value={task.status || (task.completed ? 'done' : 'todo')}
-                    onChange={(e) =>
-                      handleMoveStatus(task.id, e.target.value as 'todo' | 'in_progress' | 'done')
-                    }
-                    className="text-[11px] font-mono bg-slate-900 border border-slate-800 text-slate-300 rounded px-2 py-1 focus:outline-none focus:border-emerald-500"
-                  >
-                    <option value="todo">A Fazer</option>
-                    <option value="in_progress">Em Progresso</option>
-                    <option value="done">Concluído</option>
-                  </select>
-
-                  {/* Priority Tag */}
-                  <span
-                    className={`text-[10px] uppercase font-mono px-2 py-0.5 rounded font-semibold ${
-                      task.priority === 'high'
-                        ? 'bg-rose-500/10 text-rose-400'
-                        : task.priority === 'medium'
-                        ? 'bg-amber-500/10 text-amber-400'
-                        : 'bg-slate-800 text-slate-400'
-                    }`}
-                  >
-                    {task.priority === 'high' ? 'Alta' : task.priority === 'medium' ? 'Média' : 'Baixa'}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteTask(task.id)}
-                    className="p-1.5 text-slate-600 hover:text-rose-400 rounded-md transition-colors"
-                    title="Excluir"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
+                )}
               </div>
-            ))}
-
-            {filteredTasks.length === 0 && (
-              <div className="text-center py-12 text-slate-500 text-xs">
-                Nenhuma tarefa encontrada com os filtros selecionados.
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Footer Controls: Clear Completed & Privacy Note */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 pt-2 px-1">
-        <div className="flex items-center gap-2">
-          <span>💡 <strong>Dica:</strong> Arraste e solte cartões no Kanban ou use os botões de ação rápida para alternar estados.</span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {doneCount > 0 && (
-            <button
-              onClick={handleClearCompleted}
-              className="text-rose-400 hover:underline flex items-center gap-1 font-medium"
-            >
-              <Trash2 className="h-3 w-3" />
-              <span>Limpar {doneCount} tarefas concluídas</span>
-            </button>
+            </>
+          ) : (
+            <div className="py-16 text-center text-neutral-500 text-sm">Selecione um quadro para abrir.</div>
           )}
-          <span>Salvo no LocalStorage</span>
+        </>
+      )}
+
+      {showCreateBoard && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-[#1b1b1b] border border-[#383838] p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-white">Novo quadro</h2>
+              <button onClick={() => setShowCreateBoard(false)} className="text-neutral-400 hover:text-white"><X className="w-5 h-5" /></button>
+            </div>
+            <p className="text-xs text-neutral-500 mt-1">Você pode criar até {LIMITS.ownedBoards} quadros próprios.</p>
+            <input autoFocus value={newBoardName} onChange={(event) => setNewBoardName(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && void createBoard()} maxLength={80} placeholder="Ex.: Site da empresa" className="mt-5 w-full rounded-xl bg-[#111111] border border-[#363636] px-4 py-3 text-sm text-white placeholder:text-neutral-600 outline-none focus:border-[#777777]" />
+            <div className="flex justify-end gap-2 mt-5">
+              <button onClick={() => setShowCreateBoard(false)} className="px-4 py-2 rounded-lg text-sm text-neutral-400 hover:text-white">Cancelar</button>
+              <button onClick={() => void createBoard()} disabled={!newBoardName.trim()} className="px-4 py-2 rounded-lg text-sm font-bold bg-[#00e676] text-black disabled:opacity-40">Criar quadro</button>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+
+      {showShare && activeBoard && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onMouseDown={(event) => event.target === event.currentTarget && setShowShare(false)}>
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-[#1b1b1b] border border-[#383838] shadow-2xl">
+            <div className="flex items-center justify-between p-5 border-b border-[#303030]">
+              <div>
+                <div className="flex items-center gap-2 text-[#00e676] text-[10px] font-bold uppercase tracking-[0.2em]"><Users className="w-3.5 h-3.5" /> Equipe do quadro</div>
+                <h2 className="text-lg font-bold text-white mt-1">Compartilhar projeto</h2>
+              </div>
+              <button onClick={() => setShowShare(false)} className="text-neutral-500 hover:text-white"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="p-5 space-y-5">
+              <div className="rounded-xl border border-[#333333] bg-[#151515] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-white">Link de convite</p>
+                    <p className="text-[11px] text-neutral-500 mt-1">A pessoa precisa entrar em uma conta ForgeDev para participar.</p>
+                  </div>
+                  <span className="text-[10px] text-neutral-500 whitespace-nowrap">{activeBoard.memberUids.length}/{LIMITS.membersPerBoard} pessoas</span>
+                </div>
+                {activeBoard.share?.active && shareUrl ? (
+                  <>
+                    <div className="flex gap-2 mt-4">
+                      <input readOnly value={shareUrl} className="min-w-0 flex-1 rounded-lg bg-[#101010] border border-[#353535] px-3 py-2.5 text-[10px] text-neutral-300 outline-none" />
+                      <button onClick={() => void copyShareLink()} className="shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 bg-[#00e676] text-black text-xs font-bold"><Copy className="w-3.5 h-3.5" /> Copiar</button>
+                    </div>
+                    <p className="text-[10px] text-neutral-500 mt-2">Permissão: {activeBoard.share.role === 'editor' ? 'editar cartões' : 'somente visualizar'}.</p>
+                    <button onClick={() => void revokeShareLink()} className="mt-3 text-[11px] font-semibold text-rose-400 hover:text-rose-300">Revogar link atual</button>
+                  </>
+                ) : (
+                  <div className="mt-4 flex flex-col sm:flex-row gap-2">
+                    <select value={shareRole} onChange={(event) => setShareRole(event.target.value as 'editor' | 'viewer')} className="rounded-lg bg-[#111111] border border-[#353535] text-xs text-neutral-300 px-3 py-2.5 outline-none">
+                      <option value="editor">Pode editar</option>
+                      <option value="viewer">Somente visualizar</option>
+                    </select>
+                    <button onClick={() => void createShareLink()} disabled={activeBoard.memberUids.length >= LIMITS.membersPerBoard} className="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 bg-[#00e676] text-black text-xs font-bold disabled:opacity-40"><Share2 className="w-3.5 h-3.5" /> Gerar link</button>
+                  </div>
+                )}
+                {shareMessage && <p className="text-[11px] text-neutral-400 mt-3">{shareMessage}</p>}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400">Membros</h3>
+                  <span className="text-[10px] text-neutral-600">Máximo de 8 pessoas</span>
+                </div>
+                <div className="space-y-2">
+                  {Object.values(activeBoard.members || {}).map((member) => (
+                    <div key={member.uid} className="flex items-center gap-3 rounded-xl border border-[#303030] bg-[#171717] px-3 py-2.5">
+                      <div className="w-8 h-8 rounded-full bg-[#292929] border border-[#3d3d3d] flex items-center justify-center text-xs font-bold text-neutral-300">{(member.name || member.email || 'M').slice(0, 1).toUpperCase()}</div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-neutral-200 truncate">{member.name || 'Membro'} {member.uid === user.uid && <span className="text-neutral-600">(você)</span>}</p>
+                        <p className="text-[10px] text-neutral-600 truncate">{member.email || member.uid}</p>
+                      </div>
+                      <span className="text-[9px] uppercase font-bold tracking-wider text-neutral-500">{member.role === 'owner' ? 'Dono' : member.role === 'editor' ? 'Editor' : 'Leitor'}</span>
+                      {isOwner && member.uid !== user.uid && <button onClick={() => void removeMember(member.uid)} title="Remover membro" className="p-1.5 text-neutral-600 hover:text-rose-400"><X className="w-3.5 h-3.5" /></button>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <p className="text-[10px] leading-relaxed text-neutral-600">O proprietário pode revogar o link ou remover pessoas. Quem já entrou permanece na equipe até ser removido.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editingTask && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-[#1b1b1b] border border-[#383838] p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-[#00e676] font-bold">Cartão</p>
+                <h2 className="text-lg font-bold text-white mt-1">Editar tarefa</h2>
+              </div>
+              <button onClick={() => setEditingTask(null)} className="text-neutral-500 hover:text-white"><X className="w-5 h-5" /></button>
+            </div>
+            <label className="block text-[11px] text-neutral-400 mt-5 mb-1.5">Título</label>
+            <input autoFocus maxLength={LIMITS.taskTitle} value={editTitle} onChange={(event) => setEditTitle(event.target.value)} className="w-full rounded-lg bg-[#111111] border border-[#353535] px-3 py-2.5 text-sm text-white outline-none focus:border-[#777777]" />
+            <label className="block text-[11px] text-neutral-400 mt-4 mb-1.5">Descrição (opcional)</label>
+            <textarea maxLength={LIMITS.taskDescription} rows={4} value={editDescription} onChange={(event) => setEditDescription(event.target.value)} placeholder="Detalhes desta tarefa…" className="w-full resize-none rounded-lg bg-[#111111] border border-[#353535] px-3 py-2.5 text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#777777]" />
+            <label className="block text-[11px] text-neutral-400 mt-4 mb-1.5">Prioridade</label>
+            <select value={editPriority} onChange={(event) => setEditPriority(event.target.value as TaskPriority)} className="w-full rounded-lg bg-[#111111] border border-[#353535] px-3 py-2.5 text-xs text-neutral-200 outline-none">
+              <option value="low">Baixa</option><option value="medium">Média</option><option value="high">Alta</option>
+            </select>
+            <div className="flex justify-end gap-2 mt-5">
+              <button onClick={() => setEditingTask(null)} className="px-4 py-2 rounded-lg text-xs text-neutral-400 hover:text-white">Cancelar</button>
+              <button onClick={() => void saveTaskEditor()} disabled={!editTitle.trim()} className="px-4 py-2 rounded-lg text-xs font-bold bg-[#00e676] text-black disabled:opacity-40">Salvar alterações</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
