@@ -489,11 +489,13 @@ export const DevTaskList: React.FC = () => {
     setSaveState('saving');
     setPageError('');
     try {
+      // Replace the entire tasks map. A recursive merge would keep keys that
+      // were removed from nextTasks (for example, completed tasks being cleared).
       await setDoc(doc(db, 'personalTodos', user.uid), {
         ownerUid: user.uid,
         tasks: nextTasks,
         updatedAt: Date.now(),
-      }, { merge: true });
+      });
       setSaveState('saved');
       return true;
     } catch (error) {
@@ -773,12 +775,14 @@ export const DevTaskList: React.FC = () => {
       return;
     }
 
-    if (!activeBoard || !canEdit || counts.done === 0) return;
-    const changes: Record<string, unknown> = {};
-    Object.values(activeBoard.tasks).filter((task) => task.status === 'done').forEach((task) => {
-      changes['tasks.' + task.id] = deleteField();
-    });
-    await saveChanges(changes);
+    if (!activeBoard || !canEdit) return;
+    const remainingTasks = Object.fromEntries(
+      Object.entries(activeBoard.tasks || {}).filter(([, task]) => task.status !== 'done')
+    ) as Record<string, BoardTask>;
+    if (Object.keys(remainingTasks).length === Object.keys(activeBoard.tasks || {}).length) return;
+
+    // Replace the map in one update so every completed card is removed together.
+    await saveChanges({ tasks: remainingTasks });
   };
 
   const createShareLink = async () => {
