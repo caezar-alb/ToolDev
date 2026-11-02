@@ -60,6 +60,7 @@ interface BoardTask {
   createdAt: number;
   updatedAt: number;
   createdByUid: string;
+  sortOrder?: number;
 }
 
 interface BoardMember {
@@ -152,6 +153,18 @@ function makeTask(title: string, status: TaskStatus, priority: TaskPriority, uid
   };
 }
 
+function compareTaskOrder(a: BoardTask, b: BoardTask): number {
+  const aHasOrder = typeof a.sortOrder === 'number';
+  const bHasOrder = typeof b.sortOrder === 'number';
+  if (aHasOrder && bHasOrder) return (a.sortOrder as number) - (b.sortOrder as number) || b.createdAt - a.createdAt;
+  if (aHasOrder !== bHasOrder) return aHasOrder ? -1 : 1;
+  return b.createdAt - a.createdAt;
+}
+
+function sortColumnTasks(tasks: BoardTask[]): BoardTask[] {
+  return [...tasks].sort(compareTaskOrder);
+}
+
 function getErrorMessage(error: unknown): string {
   const details = error as { code?: string; message?: string };
   const code = details?.code || '';
@@ -193,6 +206,8 @@ export const DevTaskList: React.FC = () => {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
+  const [draggedTask, setDraggedTask] = useState<{ id: string; height: number } | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ columnId: TaskStatus; index: number } | null>(null);
   const [showPersonalTodo, setShowPersonalTodo] = useState(false);
   const [personalTasks, setPersonalTasks] = useState<Record<string, BoardTask>>({});
   const [personalTodoLoading, setPersonalTodoLoading] = useState(false);
@@ -233,7 +248,7 @@ export const DevTaskList: React.FC = () => {
     return taskValues
       .filter((task) => selectedPriority === 'all' || task.priority === selectedPriority)
       .filter((task) => !term || task.title.toLowerCase().includes(term) || task.description.toLowerCase().includes(term))
-      .sort((a, b) => b.createdAt - a.createdAt);
+      .sort((a, b) => a.status === b.status ? compareTaskOrder(a, b) : b.createdAt - a.createdAt);
   }, [taskValues, searchQuery, selectedPriority]);
 
   const counts = useMemo(() => ({
@@ -547,6 +562,12 @@ export const DevTaskList: React.FC = () => {
     if (!title) return;
 
     const task = makeTask(title, status, newTaskPriority, user.uid, createTaskDescription);
+    if (!showPersonalTodo && activeBoard) {
+      const existingColumnTasks = sortColumnTasks(Object.values(activeBoard.tasks || {}).filter((item) => item.status === status));
+      if (existingColumnTasks.some((item) => typeof item.sortOrder === 'number')) {
+        task.sortOrder = existingColumnTasks.length;
+      }
+    }
     let saved = false;
 
     if (showPersonalTodo) {
@@ -573,23 +594,133 @@ export const DevTaskList: React.FC = () => {
     }
   };
 
-  const moveTask = async (task: BoardTask, status: TaskStatus) => {
-    if (!user || task.status === status) return;
-    const updatedAt = Date.now();
-    const nextTask = { ...task, status, completed: status === 'done', updatedAt };
-
+  const moveTask = async (task: BoardTask, status: TaskStatus, targetIndex?: number) => {
+    if (!user) return;
     if (showPersonalTodo) {
-      const nextTasks = { ...personalTasks, [task.id]: nextTask };
-      await savePersonalTaskMap(nextTasks);
+      if (task.status === status) return;
+      const nextTask = { ...task, status, completed: status === 'done', updatedAt: Date.now() };
+      await savePersonalTaskMap({ ...personalTasks, [task.id]: nextTask });
       return;
     }
 
-    if (!activeBoard || !canEdit) return;
-    await saveChanges({
+    if (!activeBoard || !canEdit || (task.status === status && targetIndex === undefined)) return;
+    const updatedAt = Date.now();
+    const sourceStatus = task.status;
+    const sourceTasks = sortColumnTasks(
+      Object.values(activeBoard.tasks || {}).filter((item) => item.status === sourceStatus && item.id !== task.id)
+    );
+    const destinationTasks = sourceStatus === status
+      ? sourceTasks
+      : sortColumnTasks(Object.values(activeBoard.tasks || {}).filter((item) => item.status === status && item.id !== task.id));
+    const insertionIndex = typeof targetIndex === 'number'
+      ? Math.max(0, Math.min(targetIndex, destinationTasks.length))
+      : destinationTasks.length;
+    const updatedTask: BoardTask = {
+      ...task,
+      status,
+      completed: status === 'done',
+      updatedAt,
+    };
+    destinationTasks.splice(insertionIndex, 0, updatedTask);
+
+    const changes: Record<string, unknown> = {
       ['tasks.' + task.id + '.status']: status,
       ['tasks.' + task.id + '.completed']: status === 'done',
       ['tasks.' + task.id + '.updatedAt']: updatedAt,
+    };
+    if (sourceStatus !== status) {
+      sourceTasks.forEach((item, index) => {
+        changes['tasks.' + item.id + '.sortOrder'] = index;
+      });
+    }
+    destinationTasks.forEach((item, index) => {
+      changes['tasks.' + item.id + '.sortOrder'] = index;
     });
+    await saveChanges(changes);
+  };
+
+  const handleTaskDragStart = (event: React.DragEvent<HTMLElement>, task: BoardTask) => {
+    if (!canEdit) {
+      event.preventDefault();
+      return;
+    }
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', task.id);
+    setDraggedTask({ id: task.id, height: Math.ceil(event.currentTarget.getBoundingClientRect().height) });
+    setDropTarget(null);
+  };
+
+  const handleColumnDragOver = (event: React.DragEvent<HTMLElement>, columnId: TaskStatus) => {
+    if (!canEdit || !draggedTask || !activeBoard) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+
+    const cardElements = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>('[data-kanban-card="true"]')
+    ).filter((element) => element.dataset.taskId !== draggedTask.id);
+
+    let visibleIndex = cardElements.length;
+    for (let index = 0; index < cardElements.length; index += 1) {
+      const bounds = cardElements[index].getBoundingClientRect();
+      if (event.clientY < bounds.top + bounds.height / 2) {
+        visibleIndex = index;
+        break;
+      }
+    }
+
+    const fullTargetTasks = sortColumnTasks(
+      Object.values(activeBoard.tasks || {}).filter((item) => item.status === columnId && item.id !== draggedTask.id)
+    );
+    let insertionIndex = fullTargetTasks.length;
+    if (cardElements.length > 0 && visibleIndex < cardElements.length) {
+      const nextTaskId = cardElements[visibleIndex].dataset.taskId;
+      const fullIndex = fullTargetTasks.findIndex((item) => item.id === nextTaskId);
+      if (fullIndex >= 0) insertionIndex = fullIndex;
+    } else if (cardElements.length > 0) {
+      const lastTaskId = cardElements[cardElements.length - 1].dataset.taskId;
+      const fullIndex = fullTargetTasks.findIndex((item) => item.id === lastTaskId);
+      if (fullIndex >= 0) insertionIndex = fullIndex + 1;
+    }
+
+    setDropTarget((current) => current?.columnId === columnId && current.index === insertionIndex
+      ? current
+      : { columnId, index: insertionIndex });
+  };
+
+  const handleColumnDrop = (event: React.DragEvent<HTMLElement>, columnId: TaskStatus) => {
+    event.preventDefault();
+    const taskId = draggedTask?.id || event.dataTransfer.getData('text/plain');
+    const moved = activeBoard?.tasks?.[taskId];
+    const insertionIndex = dropTarget?.columnId === columnId ? dropTarget.index : undefined;
+    if (moved) void moveTask(moved, columnId, insertionIndex);
+    setDraggedTask(null);
+    setDropTarget(null);
+  };
+
+  const renderDropPlaceholder = (columnId: TaskStatus, index: number) => {
+    if (!draggedTask || dropTarget?.columnId !== columnId || dropTarget.index !== index) return null;
+    const previewTask = activeBoard?.tasks?.[draggedTask.id];
+    return (
+      <div
+        key={'drop-placeholder-' + columnId + '-' + index}
+        aria-hidden="true"
+        className="pointer-events-none flex flex-col justify-between overflow-hidden rounded-xl border-2 border-dashed border-[#00e676]/40 bg-[#00e676]/[0.045] p-3.5 opacity-60"
+        style={{
+          height: draggedTask.height + 'px',
+          ['--drop-placeholder-height' as string]: draggedTask.height + 'px',
+          animation: 'kanbanDropPlaceholderOpen 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        }}
+      >
+        <div className="min-w-0">
+          <span className="block truncate text-sm font-semibold text-neutral-200/60">{previewTask?.title || 'Mover cartão'}</span>
+          {previewTask?.description && <span className="mt-1.5 block line-clamp-2 text-[11px] text-neutral-500/60">{previewTask.description}</span>}
+        </div>
+        <div className="mt-3 flex items-center justify-between border-t border-dashed border-[#00e676]/20 pt-2.5">
+          <span className="rounded bg-[#00e676]/10 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-[#00e676]/55">{previewTask ? PRIORITY_LABELS[previewTask.priority] : 'Tarefa'}</span>
+          <span className="text-[9px] font-semibold uppercase tracking-wider text-[#00e676]/45">Posição prevista</span>
+        </div>
+      </div>
+    );
   };
 
   const deleteTask = async (taskId: string) => {
@@ -960,6 +1091,7 @@ export const DevTaskList: React.FC = () => {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)] gap-5 min-h-[72vh] pb-10">
+      <style>{'@keyframes kanbanDropPlaceholderOpen { from { height: 0; opacity: 0; transform: scaleY(0.96); } to { height: var(--drop-placeholder-height); opacity: 0.6; transform: scaleY(1); } }'}</style>
       <aside className="rounded-2xl border border-[#303030] bg-[#181818] p-3.5 lg:sticky lg:top-5 lg:self-start">
         <div className="flex items-center gap-3 px-2 pb-4 border-b border-[#2d2d2d]">
           <div className="w-9 h-9 rounded-xl bg-[#252525] border border-[#393939] flex items-center justify-center text-[#00e676]">
@@ -1335,14 +1467,13 @@ export const DevTaskList: React.FC = () => {
                     return (
                       <section
                         key={column.id}
-                        onDragOver={(event) => event.preventDefault()}
-                        onDrop={(event) => {
-                          event.preventDefault();
-                          const taskId = event.dataTransfer.getData('text/plain');
-                          const moved = activeBoard.tasks[taskId];
-                          if (moved) void moveTask(moved, column.id);
-                        }}
-                        className="rounded-2xl border border-[#303030] bg-[#141414] shadow-[inset_0_4px_18px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.025)] p-3.5 min-w-0"
+                        onDragOver={(event) => handleColumnDragOver(event, column.id)}
+                        onDrop={(event) => handleColumnDrop(event, column.id)}
+                        className={'rounded-2xl border bg-[#141414] p-3.5 min-w-0 transition-colors duration-200 ' + (
+                          dropTarget?.columnId === column.id
+                            ? 'border-[#00e676]/35 shadow-[inset_0_4px_18px_rgba(0,230,118,0.07),inset_0_1px_0_rgba(255,255,255,0.025)]'
+                            : 'border-[#303030] shadow-[inset_0_4px_18px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.025)]'
+                        )}
                       >
                         <div className="flex items-center justify-between px-1 pb-3 border-b border-[#303030]">
                           <div>
@@ -1357,13 +1488,19 @@ export const DevTaskList: React.FC = () => {
                         </div>
 
                         <div className="space-y-2.5 py-3 min-h-[100px]">
-                          {columnTasks.map((task) => (
-                            <article
-                              key={task.id}
-                              draggable={canEdit}
-                              onDragStart={(event) => event.dataTransfer.setData('text/plain', task.id)}
-                              className="group rounded-xl border border-[#303030] bg-[#191919] shadow-[inset_0_2px_9px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.025)] hover:bg-[#1d1d1d] hover:border-[#454545] p-3.5 transition-colors"
-                            >
+                          {columnTasks.map((task, index) => (
+                            <React.Fragment key={task.id}>
+                              {renderDropPlaceholder(column.id, index)}
+                              <article
+                                data-kanban-card="true"
+                                data-task-id={task.id}
+                                draggable={canEdit}
+                                onDragStart={(event) => handleTaskDragStart(event, task)}
+                                onDragEnd={() => { setDraggedTask(null); setDropTarget(null); }}
+                                className={'group rounded-xl border border-[#303030] bg-[#191919] shadow-[inset_0_2px_9px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.025)] hover:bg-[#1d1d1d] hover:border-[#454545] p-3.5 transition-all duration-200 ease-out ' + (
+                                  draggedTask?.id === task.id ? 'opacity-35 scale-[0.985] cursor-grabbing' : canEdit ? 'cursor-grab' : ''
+                                )}
+                              >
                               <div className="flex items-start gap-2">
                                 {canEdit && <GripVertical className="w-3.5 h-4 mt-0.5 text-neutral-700 group-hover:text-neutral-500 cursor-grab shrink-0" />}
                                 <button onClick={() => openTaskEditor(task)} className="text-left flex-1 min-w-0">
@@ -1380,9 +1517,11 @@ export const DevTaskList: React.FC = () => {
                                   {canEdit && <button onClick={() => void deleteTask(task.id)} className="text-neutral-700 hover:text-rose-400 p-1" title="Excluir cartão"><Trash2 className="w-3.5 h-3.5" /></button>}
                                 </div>
                               </div>
-                            </article>
+                              </article>
+                            </React.Fragment>
                           ))}
-                          {columnTasks.length === 0 && <div className="rounded-xl border border-dashed border-[#383838] p-6 text-center text-[11px] text-neutral-600">Nenhum cartão nesta coluna</div>}
+                          {renderDropPlaceholder(column.id, columnTasks.length)}
+                          {columnTasks.length === 0 && !(draggedTask && dropTarget?.columnId === column.id) && <div className="rounded-xl border border-dashed border-[#383838] p-6 text-center text-[11px] text-neutral-600">Nenhum cartão nesta coluna</div>}
                         </div>
 
                         {canEdit && (
