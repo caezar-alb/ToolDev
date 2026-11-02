@@ -21,8 +21,14 @@ const fakeUsageDb = createFakeUsageDb();
 const originalFetch = globalThis.fetch;
 
 async function testAmbiguousTimeoutIsNeverGuessed() {
-  globalThis.fetch = async () =>
-    new Response(
+  globalThis.fetch = async (_input) => {
+    if (String(_input).includes("identitytoolkit.googleapis.com")) {
+      return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(
       JSON.stringify({
         choices: [
           {
@@ -57,6 +63,7 @@ async function testAmbiguousTimeoutIsNeverGuessed() {
       }),
       { status: 200, headers: { "Content-Type": "application/json" } }
     );
+  };
 
   try {
     const origin = "https://tooldev.example";
@@ -65,6 +72,7 @@ async function testAmbiguousTimeoutIsNeverGuessed() {
       headers: {
         Origin: origin,
         "Content-Type": "application/json",
+        Authorization: "Bearer test-firebase-token",
         Cookie: "forge_device=test-device-id-1234567890",
       },
       body: JSON.stringify({
@@ -112,8 +120,14 @@ async function testAmbiguousTimeoutIsNeverGuessed() {
 }
 
 async function testResponseTextIsNormalized() {
-  globalThis.fetch = async () =>
-    new Response(
+  globalThis.fetch = async (_input) => {
+    if (String(_input).includes("identitytoolkit.googleapis.com")) {
+      return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(
       JSON.stringify({
         choices: [
           {
@@ -145,12 +159,18 @@ async function testResponseTextIsNormalized() {
       }),
       { status: 200, headers: { "Content-Type": "application/json" } }
     );
+  };
 
   try {
     const origin = "https://tooldev.example";
     const request = new Request(origin + "/api/ai", {
       method: "POST",
-      headers: { Origin: origin, "Content-Type": "application/json", Cookie: "forge_device=test-device-id-1234567890" },
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        Authorization: "Bearer test-firebase-token",
+        Cookie: "forge_device=test-device-id-1234567890",
+      },
       body: JSON.stringify({
         type: "explain",
         error: "ExampleError: operation failed",
@@ -228,6 +248,37 @@ function testErrorInputValidator() {
   }
 }
 
+async function testFirebaseLoginIsRequiredForValidAnalysis() {
+  let externalCalls = 0;
+  globalThis.fetch = async () => {
+    externalCalls += 1;
+    throw new Error("Unauthenticated request must not call external services");
+  };
+
+  try {
+    const origin = "https://tooldev.example";
+    const request = new Request(origin + "/api/ai", {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "explain",
+        error: "TypeError: Cannot read properties of undefined (reading 'map')",
+      }),
+    });
+    const response = await onRequestPost({
+      request,
+      env: { GROQ_API_KEY: "test-key", FORGE_USAGE_DB: fakeUsageDb },
+    });
+    const data = await response.json() as { error?: string };
+    if (response.status !== 401 || !data.error?.includes("Entre na sua conta")) {
+      throw new Error("Valid AI analysis without Firebase login must return HTTP 401");
+    }
+    if (externalCalls !== 0) throw new Error("Unauthenticated analysis must not reach Firebase or Groq");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
 async function testNonErrorInputNeverReachesGroq() {
   const original = globalThis.fetch;
   let groqCalls = 0;
@@ -296,7 +347,8 @@ async function testFreeChatApiIsDisabled() {
 }
 
 testErrorInputValidator();
-testNonErrorInputNeverReachesGroq()
+testFirebaseLoginIsRequiredForValidAnalysis()
+  .then(testNonErrorInputNeverReachesGroq)
   .then(testFreeChatApiIsDisabled)
   .then(testAmbiguousTimeoutIsNeverGuessed)
   .then(testResponseTextIsNormalized)
