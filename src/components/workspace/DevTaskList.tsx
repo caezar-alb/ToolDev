@@ -10,6 +10,7 @@ import {
   FileJson,
   GripVertical,
   Kanban,
+  LayoutDashboard,
   ListTodo,
   Loader2,
   Lock,
