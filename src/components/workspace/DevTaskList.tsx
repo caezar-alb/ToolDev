@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  CheckCircle2,
+  Circle,
   Copy,
   Download,
   Eye,
@@ -190,13 +192,16 @@ export const DevTaskList: React.FC = () => {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
+  const [showPersonalTodo, setShowPersonalTodo] = useState(false);
+  const [personalTasks, setPersonalTasks] = useState<Record<string, BoardTask>>({});
+  const [personalTodoLoading, setPersonalTodoLoading] = useState(false);
+  const [personalFilter, setPersonalFilter] = useState<'open' | 'all' | 'done'>('open');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPriority, setSelectedPriority] = useState<'all' | TaskPriority>('all');
-  const [newTaskInputs, setNewTaskInputs] = useState<Record<TaskStatus, string>>({
-    todo: '',
-    in_progress: '',
-    done: '',
-  });
+  const [showCreateTask, setShowCreateTask] = useState(false);
+  const [createTaskStatus, setCreateTaskStatus] = useState<TaskStatus>('todo');
+  const [createTaskTitle, setCreateTaskTitle] = useState('');
+  const [createTaskDescription, setCreateTaskDescription] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
 
   const [showCreateBoard, setShowCreateBoard] = useState(false);
@@ -219,7 +224,7 @@ export const DevTaskList: React.FC = () => {
   const currentRole: MemberRole = isOwner
     ? 'owner'
     : ((user && activeBoard?.members?.[user.uid]?.role) || 'viewer');
-  const canEdit = isOwner || currentRole === 'editor';
+  const canEdit = showPersonalTodo || isOwner || currentRole === 'editor';
 
   const taskValues = useMemo(() => Object.values(activeBoard?.tasks || {}), [activeBoard?.tasks]);
   const filteredTasks = useMemo(() => {
@@ -236,7 +241,15 @@ export const DevTaskList: React.FC = () => {
     done: taskValues.filter((task) => task.status === 'done').length,
   }), [taskValues]);
 
-  const progress = taskValues.length ? Math.round((counts.done / taskValues.length) * 100) : 0;
+  const personalTaskValues = useMemo(() => Object.values(personalTasks), [personalTasks]);
+  const filteredPersonalTasks = useMemo(() => {
+    const term = searchQuery.trim().toLowerCase();
+    return personalTaskValues
+      .filter((task) => personalFilter === 'all' || (personalFilter === 'done' ? task.status === 'done' : task.status !== 'done'))
+      .filter((task) => selectedPriority === 'all' || task.priority === selectedPriority)
+      .filter((task) => !term || task.title.toLowerCase().includes(term) || task.description.toLowerCase().includes(term))
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }, [personalTaskValues, personalFilter, selectedPriority, searchQuery]);
   const ownedBoardCount = boards.filter((board) => board.ownerUid === user?.uid).length;
 
   const loadBoards = useCallback(async () => {
@@ -274,6 +287,35 @@ export const DevTaskList: React.FC = () => {
     setLegacyAvailable(Boolean(getLegacyData()));
     void loadBoards();
   }, [loadBoards]);
+
+  useEffect(() => {
+    if (!user || !showPersonalTodo) {
+      setPersonalTodoLoading(false);
+      return;
+    }
+
+    setPersonalTodoLoading(true);
+    const personalRef = doc(db, 'personalTodos', user.uid);
+    const unsubscribe = onSnapshot(
+      personalRef,
+      (snapshot) => {
+        const data = snapshot.exists() ? snapshot.data() : {};
+        const tasks = data.tasks && typeof data.tasks === 'object'
+          ? data.tasks as Record<string, BoardTask>
+          : {};
+        setPersonalTasks(tasks);
+        setPersonalTodoLoading(false);
+        setSaveState('saved');
+      },
+      (error) => {
+        setPersonalTodoLoading(false);
+        setSaveState('error');
+        setPageError(getErrorMessage(error));
+      }
+    );
+
+    return () => unsubscribe();
+  }, [user?.uid, showPersonalTodo]);
 
   // Only the active board listens in real time. Other board summaries are fetched once.
   useEffect(() => {
@@ -382,6 +424,7 @@ export const DevTaskList: React.FC = () => {
           });
         });
 
+        setShowPersonalTodo(false);
         setActiveBoardId(boardId);
         await loadBoards();
         // Keep the canonical URL clean after consuming the invite.
@@ -425,6 +468,33 @@ export const DevTaskList: React.FC = () => {
     }
   }, [activeBoard, user?.uid, canEdit]);
 
+  const savePersonalTaskMap = async (nextTasks: Record<string, BoardTask>): Promise<boolean> => {
+    if (!user) return false;
+    setSaveState('saving');
+    setPageError('');
+    try {
+      await setDoc(doc(db, 'personalTodos', user.uid), {
+        ownerUid: user.uid,
+        tasks: nextTasks,
+        updatedAt: Date.now(),
+      }, { merge: true });
+      setSaveState('saved');
+      return true;
+    } catch (error) {
+      setSaveState('error');
+      setPageError(getErrorMessage(error));
+      return false;
+    }
+  };
+
+  const openTaskCreation = (status: TaskStatus = 'todo') => {
+    setCreateTaskStatus(status);
+    setCreateTaskTitle('');
+    setCreateTaskDescription('');
+    setNewTaskPriority('medium');
+    setShowCreateTask(true);
+  };
+
   const createBoard = async () => {
     const title = newBoardName.trim();
     if (!user || !title) return;
@@ -458,6 +528,7 @@ export const DevTaskList: React.FC = () => {
       await setDoc(boardRef, newBoard);
       const created = { ...newBoard, id: boardRef.id } as KanbanBoard;
       setBoards((current) => [created, ...current]);
+      setShowPersonalTodo(false);
       setActiveBoardId(boardRef.id);
       setActiveBoard(created);
       setNewBoardName('');
@@ -469,25 +540,47 @@ export const DevTaskList: React.FC = () => {
   };
 
   const addTask = async (status: TaskStatus) => {
-    if (!activeBoard || !user || !canEdit) return;
-    const title = newTaskInputs[status].trim();
+    if (!user || (!showPersonalTodo && (!activeBoard || !canEdit))) return;
+    const title = createTaskTitle.trim();
     if (!title) return;
-    if (Object.keys(activeBoard.tasks || {}).length >= LIMITS.tasksPerBoard) {
-      setPageError('Este quadro atingiu o limite de 200 cartões. Exclua cartões antigos para continuar.');
-      return;
+
+    const task = makeTask(title, status, newTaskPriority, user.uid, createTaskDescription);
+    let saved = false;
+
+    if (showPersonalTodo) {
+      if (Object.keys(personalTasks).length >= 100) {
+        setPageError('Seu To-do pessoal atingiu o limite de 100 tarefas.');
+        return;
+      }
+      saved = await savePersonalTaskMap({ ...personalTasks, [task.id]: task });
+    } else {
+      if (!activeBoard) return;
+      if (Object.keys(activeBoard.tasks || {}).length >= LIMITS.tasksPerBoard) {
+        setPageError('Este quadro atingiu o limite de 200 cartões.');
+        return;
+      }
+      saved = await saveChanges({ ['tasks.' + task.id]: task });
     }
 
-    const task = makeTask(title, status, newTaskPriority, user.uid);
-    const nextTasks = { ...activeBoard.tasks, [task.id]: task };
-    const saved = await saveChanges({ ['tasks.' + task.id]: task });
-    if (saved) setNewTaskInputs((current) => ({ ...current, [status]: '' }));
+    if (saved) {
+      setCreateTaskTitle('');
+      setCreateTaskDescription('');
+      setShowCreateTask(false);
+    }
   };
 
   const moveTask = async (task: BoardTask, status: TaskStatus) => {
-    if (!activeBoard || !canEdit || task.status === status) return;
+    if (!user || task.status === status) return;
     const updatedAt = Date.now();
     const nextTask = { ...task, status, completed: status === 'done', updatedAt };
-    const nextTasks = { ...activeBoard.tasks, [task.id]: nextTask };
+
+    if (showPersonalTodo) {
+      const nextTasks = { ...personalTasks, [task.id]: nextTask };
+      await savePersonalTaskMap(nextTasks);
+      return;
+    }
+
+    if (!activeBoard || !canEdit) return;
     await saveChanges({
       ['tasks.' + task.id + '.status']: status,
       ['tasks.' + task.id + '.completed']: status === 'done',
@@ -496,14 +589,20 @@ export const DevTaskList: React.FC = () => {
   };
 
   const deleteTask = async (taskId: string) => {
+    if (!user) return;
+    if (showPersonalTodo) {
+      const nextTasks = { ...personalTasks };
+      delete nextTasks[taskId];
+      await savePersonalTaskMap(nextTasks);
+      return;
+    }
+
     if (!activeBoard || !canEdit) return;
-    const nextTasks = { ...activeBoard.tasks };
-    delete nextTasks[taskId];
     await saveChanges({ ['tasks.' + taskId]: deleteField() });
   };
 
   const openTaskEditor = (task: BoardTask) => {
-    if (!canEdit) return;
+    if (!showPersonalTodo && !canEdit) return;
     setEditingTask(task);
     setEditTitle(task.title);
     setEditDescription(task.description || '');
@@ -511,7 +610,7 @@ export const DevTaskList: React.FC = () => {
   };
 
   const saveTaskEditor = async () => {
-    if (!activeBoard || !editingTask || !canEdit) return;
+    if (!editingTask || (!showPersonalTodo && (!activeBoard || !canEdit))) return;
     const title = editTitle.trim();
     if (!title) return;
 
@@ -522,20 +621,27 @@ export const DevTaskList: React.FC = () => {
       priority: editPriority,
       updatedAt: Date.now(),
     };
-    const nextTasks = { ...activeBoard.tasks, [updated.id]: updated };
-    const saved = await saveChanges({ ['tasks.' + updated.id]: updated });
+
+    const saved = showPersonalTodo
+      ? await savePersonalTaskMap({ ...personalTasks, [updated.id]: updated })
+      : await saveChanges({ ['tasks.' + updated.id]: updated });
+
     if (saved) setEditingTask(null);
   };
 
   const clearCompleted = async () => {
-    if (!activeBoard || !canEdit || counts.done === 0) return;
-    if (!window.confirm('Remover todos os cartões concluídos deste quadro?')) return;
+    if (!window.confirm('Remover todas as tarefas concluídas?')) return;
 
+    if (showPersonalTodo) {
+      const nextTasks = Object.fromEntries(Object.entries(personalTasks).filter(([, task]) => task.status !== 'done'));
+      await savePersonalTaskMap(nextTasks);
+      return;
+    }
+
+    if (!activeBoard || !canEdit || counts.done === 0) return;
     const changes: Record<string, unknown> = {};
-    const nextTasks = { ...activeBoard.tasks };
-    Object.values(nextTasks).filter((task) => task.status === 'done').forEach((task) => {
+    Object.values(activeBoard.tasks).filter((task) => task.status === 'done').forEach((task) => {
       changes['tasks.' + task.id] = deleteField();
-      delete nextTasks[task.id];
     });
     await saveChanges(changes);
   };
@@ -861,6 +967,30 @@ export const DevTaskList: React.FC = () => {
           </div>
         </div>
 
+        <div className="pt-4 pb-4 border-b border-[#2d2d2d]">
+          <button
+            onClick={() => {
+              setShowPersonalTodo(true);
+              setActiveBoardId(null);
+              setPageError('');
+              setSearchQuery('');
+              setPersonalFilter('open');
+            }}
+            className={'w-full flex items-center gap-2.5 rounded-lg px-3 py-3 text-left transition-colors ' + (
+              showPersonalTodo
+                ? 'bg-[#2b2b2b] border border-[#454545] text-white'
+                : 'border border-transparent text-neutral-300 hover:bg-[#222222] hover:text-white'
+            )}
+          >
+            <ListTodo className="w-4 h-4 text-[#00e676]" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold">To-do pessoal</span>
+              <span className="block text-[10px] text-neutral-600 mt-0.5">{personalTaskValues.filter((task) => task.status !== 'done').length} pendentes · privado</span>
+            </span>
+            {showPersonalTodo && <span className="w-1.5 h-1.5 rounded-full bg-[#00e676]" />}
+          </button>
+        </div>
+
         <div className="pt-4">
           <div className="flex items-center justify-between px-2 mb-2">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-neutral-500">Meus projetos</p>
@@ -883,7 +1013,7 @@ export const DevTaskList: React.FC = () => {
             {boards.filter((board) => board.ownerUid === user.uid).map((board) => (
               <button
                 key={board.id}
-                onClick={() => setActiveBoardId(board.id)}
+                onClick={() => { setShowPersonalTodo(false); setActiveBoardId(board.id); }}
                 className={'group w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors ' + (
                   activeBoardId === board.id
                     ? 'bg-[#2b2b2b] text-white border border-[#454545]'
@@ -953,11 +1083,11 @@ export const DevTaskList: React.FC = () => {
             <Kanban className="w-3.5 h-3.5 text-[#00e676]" />
             Meu quadro
             <span className="text-neutral-700">/</span>
-            <span className="text-neutral-300 tracking-wider">{activeBoard?.title || 'Selecione um projeto'}</span>
+            <span className="text-neutral-300 tracking-wider">{showPersonalTodo ? 'To-do pessoal' : activeBoard?.title || 'Selecione um projeto'}</span>
           </div>
           <div className="flex flex-wrap items-center gap-3 mt-2">
             <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-              {activeBoard?.title || 'Seus projetos'}
+              {showPersonalTodo ? 'To-do pessoal' : activeBoard?.title || 'Seus projetos'}
             </h1>
             {activeBoard && (
               <span className="text-[10px] px-2.5 py-1 rounded-full bg-[#252525] border border-[#424242] text-neutral-300">
@@ -966,7 +1096,7 @@ export const DevTaskList: React.FC = () => {
             )}
           </div>
           <p className="text-sm text-neutral-500 mt-1.5">
-            {activeBoard ? 'Organize tarefas, acompanhe o progresso e trabalhe em equipe.' : 'Escolha um projeto na barra lateral ou crie um novo quadro.'}
+            {showPersonalTodo ? 'Sua lista privada, separada dos projetos e compartilhamentos.' : activeBoard ? 'Organize tarefas, acompanhe o progresso e trabalhe em equipe.' : 'Escolha um projeto na barra lateral ou crie um novo quadro.'}
           </p>
         </div>
 
@@ -975,6 +1105,11 @@ export const DevTaskList: React.FC = () => {
             <span className={'w-1.5 h-1.5 rounded-full ' + (saveState === 'error' ? 'bg-rose-400' : saveState === 'saving' ? 'bg-amber-400 animate-pulse' : 'bg-[#00e676]')} />
             {saveStatusText}
           </div>
+          {showPersonalTodo && (
+            <button onClick={() => openTaskCreation('todo')} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#00e676] hover:bg-[#00c965] text-black text-xs font-bold transition-colors">
+              <Plus className="w-3.5 h-3.5" /> Nova tarefa
+            </button>
+          )}
           {activeBoard && (
             <>
               <div className="hidden sm:flex items-center -space-x-2 mr-1">
@@ -1036,7 +1171,7 @@ export const DevTaskList: React.FC = () => {
         </div>
       )}
 
-      {!boards.length ? (
+      {!boards.length && !showPersonalTodo ? (
         <div className="max-w-3xl mx-auto py-10">
           <div className="text-center rounded-3xl border border-[#303030] bg-[#181818] p-8 sm:p-12">
             <div className="w-16 h-16 rounded-2xl mx-auto mb-5 flex items-center justify-center bg-[#222222] border border-[#383838] text-[#00e676]">
@@ -1062,57 +1197,97 @@ export const DevTaskList: React.FC = () => {
         </div>
       ) : (
         <>
-          {activeBoard && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-1 rounded-xl border border-[#303030] bg-[#191919] p-1">
-            <button onClick={() => setViewMode('kanban')} className={'inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ' + (viewMode === 'kanban' ? 'bg-[#303030] text-white' : 'text-neutral-500 hover:text-white')}>
-              <Kanban className="w-3.5 h-3.5" /> Quadro
-            </button>
-            <button onClick={() => setViewMode('list')} className={'inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ' + (viewMode === 'list' ? 'bg-[#303030] text-white' : 'text-neutral-500 hover:text-white')}>
-              <ListTodo className="w-3.5 h-3.5" /> Lista
-            </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[190px] flex-1 sm:flex-none">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-500" />
-              <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Buscar cartão…" className="w-full sm:w-[220px] pl-9 pr-3 py-2.5 rounded-lg bg-[#181818] border border-[#303030] text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#686868]" />
+          {(activeBoard || showPersonalTodo) && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {activeBoard && (
+                <div className="inline-flex items-center gap-1 rounded-lg border border-[#303030] bg-[#191919] p-1">
+                  <button onClick={() => setViewMode('kanban')} className={'inline-flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold transition-colors ' + (viewMode === 'kanban' ? 'bg-[#303030] text-white' : 'text-neutral-500 hover:text-white')}>
+                    <Kanban className="w-3.5 h-3.5" /> Quadro
+                  </button>
+                  <button onClick={() => setViewMode('list')} className={'inline-flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold transition-colors ' + (viewMode === 'list' ? 'bg-[#303030] text-white' : 'text-neutral-500 hover:text-white')}>
+                    <ListTodo className="w-3.5 h-3.5" /> Lista
+                  </button>
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[190px] flex-1 sm:flex-none">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-500" />
+                  <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={showPersonalTodo ? 'Buscar tarefa pessoal…' : 'Buscar cartão…'} className="w-full sm:w-[220px] pl-9 pr-3 py-2.5 rounded-lg bg-[#181818] border border-[#303030] text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#686868]" />
+                </div>
+                <select value={selectedPriority} onChange={(event) => setSelectedPriority(event.target.value as 'all' | TaskPriority)} className="px-3 py-2.5 rounded-lg bg-[#181818] border border-[#303030] text-xs text-neutral-300 outline-none">
+                  <option value="all">Todas as prioridades</option>
+                  <option value="high">Prioridade alta</option>
+                  <option value="medium">Prioridade média</option>
+                  <option value="low">Prioridade baixa</option>
+                </select>
+              </div>
             </div>
-            <select value={selectedPriority} onChange={(event) => setSelectedPriority(event.target.value as 'all' | TaskPriority)} className="px-3 py-2.5 rounded-lg bg-[#181818] border border-[#303030] text-xs text-neutral-300 outline-none">
-              <option value="all">Todas as prioridades</option>
-              <option value="high">Prioridade alta</option>
-              <option value="medium">Prioridade média</option>
-              <option value="low">Prioridade baixa</option>
-            </select>
-          </div>
-        </div>
-      )}
+          )}
 
-          {activeBoard ? (
-            <>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-xl border border-[#303030] bg-[#1a1a1a] p-4">
-                  <p className="text-[10px] uppercase tracking-wider font-bold text-neutral-500">Cartões</p>
-                  <p className="text-2xl font-bold text-white mt-1 tabular-nums">{taskValues.length}<span className="text-xs text-neutral-600 font-medium"> / {LIMITS.tasksPerBoard}</span></p>
+          {showPersonalTodo ? (
+            <section className="max-w-4xl mx-auto w-full">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                  <p className="text-sm font-semibold text-white">Sua lista</p>
+                  <p className="text-xs text-neutral-500 mt-1">
+                    {personalTaskValues.filter((task) => task.status !== 'done').length} pendentes · {personalTaskValues.filter((task) => task.status === 'done').length} concluídas
+                  </p>
                 </div>
-                <div className="rounded-xl border border-[#303030] bg-[#1a1a1a] p-4">
-                  <p className="text-[10px] uppercase tracking-wider font-bold text-neutral-500">A fazer</p>
-                  <p className="text-2xl font-bold text-white mt-1 tabular-nums">{counts.todo}</p>
-                </div>
-                <div className="rounded-xl border border-[#303030] bg-[#1a1a1a] p-4">
-                  <p className="text-[10px] uppercase tracking-wider font-bold text-neutral-500">Em andamento</p>
-                  <p className="text-2xl font-bold text-white mt-1 tabular-nums">{counts.in_progress}</p>
-                </div>
-                <div className="rounded-xl border border-[#303030] bg-[#1a1a1a] p-4">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[10px] uppercase tracking-wider font-bold text-neutral-500">Progresso</p>
-                    <span className="text-xs font-bold text-[#00e676]">{progress}%</span>
-                  </div>
-                  <div className="h-2 rounded-full bg-[#333333] mt-3 overflow-hidden">
-                    <div className="h-full rounded-full bg-[#00e676] transition-all" style={{ width: progress + '%' }} />
-                  </div>
+                <div className="flex items-center gap-1 rounded-lg border border-[#303030] bg-[#191919] p-1">
+                  {(['open', 'all', 'done'] as const).map((filter) => (
+                    <button key={filter} onClick={() => setPersonalFilter(filter)} className={'px-3 py-1.5 rounded-md text-[11px] font-semibold transition-colors ' + (personalFilter === filter ? 'bg-[#303030] text-white' : 'text-neutral-500 hover:text-white')}>
+                      {filter === 'open' ? 'Pendentes' : filter === 'all' ? 'Todas' : 'Concluídas'}
+                    </button>
+                  ))}
                 </div>
               </div>
 
+              {personalTodoLoading ? (
+                <div className="py-12 flex items-center justify-center gap-2 text-xs text-neutral-500">
+                  <Loader2 className="w-4 h-4 animate-spin" /> Carregando seu To-do pessoal…
+                </div>
+              ) : filteredPersonalTasks.length ? (
+                <div className="divide-y divide-[#2e2e2e] rounded-xl border border-[#303030] bg-[#191919] overflow-hidden">
+                  {filteredPersonalTasks.map((task) => (
+                    <div key={task.id} className="flex items-center gap-3 px-4 py-3.5 hover:bg-[#202020] transition-colors">
+                      <button onClick={() => void moveTask(task, task.status === 'done' ? 'todo' : 'done')} className="shrink-0 text-neutral-500 hover:text-[#00e676]" title={task.status === 'done' ? 'Reabrir tarefa' : 'Concluir tarefa'}>
+                        {task.status === 'done' ? <CheckCircle2 className="w-5 h-5 text-[#00e676]" /> : <Circle className="w-5 h-5" />}
+                      </button>
+                      <button onClick={() => openTaskEditor(task)} className="min-w-0 flex-1 text-left">
+                        <span className={'block text-sm font-medium truncate ' + (task.status === 'done' ? 'text-neutral-500 line-through' : 'text-neutral-100')}>{task.title}</span>
+                        {task.description && <span className="block text-[11px] text-neutral-600 truncate mt-1">{task.description}</span>}
+                      </button>
+                      <span className={'text-[10px] font-semibold px-2 py-1 rounded-md ' + (task.priority === 'high' ? 'bg-rose-500/10 text-rose-300' : task.priority === 'medium' ? 'bg-amber-500/10 text-amber-300' : 'bg-[#303030] text-neutral-400')}>{PRIORITY_LABELS[task.priority]}</span>
+                      <button onClick={() => openTaskEditor(task)} className="p-1.5 text-neutral-600 hover:text-white" title="Editar tarefa"><Pencil className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => void deleteTask(task.id)} className="p-1.5 text-neutral-600 hover:text-rose-400" title="Excluir tarefa"><Trash2 className="w-3.5 h-3.5" /></button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-[#353535] py-14 text-center">
+                  <ListTodo className="w-7 h-7 text-neutral-600 mx-auto" />
+                  <p className="text-sm font-medium text-neutral-300 mt-3">{personalFilter === 'done' ? 'Nenhuma tarefa concluída' : 'Sua lista está vazia'}</p>
+                  <p className="text-xs text-neutral-600 mt-1">Adicione uma tarefa para organizar seu dia.</p>
+                  <button onClick={() => openTaskCreation('todo')} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#00e676] px-4 py-2 text-xs font-bold text-black hover:bg-[#00c965]">
+                    <Plus className="w-3.5 h-3.5" /> Criar tarefa
+                  </button>
+                </div>
+              )}
+
+              {personalTaskValues.some((task) => task.status === 'done') && (
+                <div className="flex justify-end mt-3">
+                  <button onClick={() => void clearCompleted()} className="inline-flex items-center gap-1.5 text-[11px] text-neutral-500 hover:text-rose-400">
+                    <Trash2 className="w-3.5 h-3.5" /> Limpar concluídas
+                  </button>
+                </div>
+              )}
+              <p className="text-[10px] text-neutral-600 mt-4 flex items-center gap-2">
+                <Lock className="w-3 h-3" /> Esta lista é privada e não aparece nos quadros compartilhados.
+              </p>
+            </section>
+          ) : activeBoard ? (
+
+            <>
               {!canEdit && (
                 <div className="flex items-center gap-2 rounded-lg border border-[#363636] bg-[#1b1b1b] px-4 py-3 text-xs text-neutral-400">
                   <Eye className="w-4 h-4" /> Você está neste quadro como visualizador. As alterações estão desativadas.
@@ -1144,7 +1319,7 @@ export const DevTaskList: React.FC = () => {
                             </div>
                             <p className="text-[10px] text-neutral-600 mt-1 ml-4">{column.subtitle}</p>
                           </div>
-                          {canEdit && <button onClick={() => document.getElementById('new-task-' + column.id)?.focus()} className="w-7 h-7 flex items-center justify-center rounded-lg text-neutral-500 hover:text-[#00e676] hover:bg-[#252525]"><Plus className="w-4 h-4" /></button>}
+                          {canEdit && <button onClick={() => openTaskCreation(column.id)} className="w-7 h-7 flex items-center justify-center rounded-lg text-neutral-500 hover:text-[#00e676] hover:bg-[#252525]" title="Adicionar tarefa"><Plus className="w-4 h-4" /></button>}
                         </div>
 
                         <div className="space-y-2.5 py-3 min-h-[100px]">
@@ -1177,27 +1352,9 @@ export const DevTaskList: React.FC = () => {
                         </div>
 
                         {canEdit && (
-                          <div className="pt-3 border-t border-[#303030] space-y-2">
-                            <input
-                              id={'new-task-' + column.id}
-                              value={newTaskInputs[column.id]}
-                              onChange={(event) => setNewTaskInputs((current) => ({ ...current, [column.id]: event.target.value }))}
-                              onKeyDown={(event) => event.key === 'Enter' && void addTask(column.id)}
-                              placeholder="Adicionar cartão…"
-                              maxLength={LIMITS.taskTitle}
-                              className="w-full rounded-lg bg-[#111111] border border-[#363636] px-3 py-2.5 text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#777777]"
-                            />
-                            <div className="flex items-center justify-between gap-2">
-                              <select value={newTaskPriority} onChange={(event) => setNewTaskPriority(event.target.value as TaskPriority)} className="bg-transparent text-[10px] text-neutral-500 outline-none">
-                                <option value="low">Prioridade baixa</option>
-                                <option value="medium">Prioridade média</option>
-                                <option value="high">Prioridade alta</option>
-                              </select>
-                              <button onClick={() => void addTask(column.id)} disabled={!newTaskInputs[column.id].trim()} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#00e676] text-black text-[10px] font-bold disabled:opacity-30 hover:bg-[#00c965]">
-                                <Plus className="w-3 h-3" /> Adicionar
-                              </button>
-                            </div>
-                          </div>
+                          <button onClick={() => openTaskCreation(column.id)} className="w-full mt-2 inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-[#3d3d3d] px-3 py-2.5 text-xs font-medium text-neutral-500 hover:text-[#00e676] hover:border-[#00e676]/50 hover:bg-[#1d1d1d] transition-colors">
+                            <Plus className="w-3.5 h-3.5" /> Adicionar tarefa
+                          </button>
                         )}
                       </section>
                     );
@@ -1346,6 +1503,90 @@ export const DevTaskList: React.FC = () => {
                 </div>
               </div>
               <p className="text-[10px] leading-relaxed text-neutral-600">O proprietário pode revogar o link ou remover pessoas. Quem já entrou permanece na equipe até ser removido.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showCreateTask && (
+        <div className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onMouseDown={(event) => event.target === event.currentTarget && setShowCreateTask(false)}>
+          <div className="w-full max-w-md rounded-2xl border border-[#3b3b3b] bg-[#1b1b1b] p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.18em] font-bold text-[#00e676]">{showPersonalTodo ? 'To-do pessoal' : 'Projeto'}</p>
+                <h2 className="mt-1 text-lg font-bold text-white">{showPersonalTodo ? 'Nova tarefa pessoal' : 'Novo cartão'}</h2>
+                <p className="mt-1 text-xs text-neutral-500">{showPersonalTodo ? 'Só você poderá ver esta tarefa.' : 'Adicione uma tarefa a esta coluna.'}</p>
+              </div>
+              <button onClick={() => setShowCreateTask(false)} className="rounded-lg p-1.5 text-neutral-500 hover:bg-[#292929] hover:text-white"><X className="w-4 h-4" /></button>
+            </div>
+
+            <label className="block mt-5 mb-1.5 text-xs font-semibold text-neutral-300">O que precisa ser feito?</label>
+            <input
+              autoFocus
+              value={createTaskTitle}
+              onChange={(event) => setCreateTaskTitle(event.target.value)}
+              onKeyDown={(event) => event.key === 'Enter' && createTaskTitle.trim() && void addTask(createTaskStatus)}
+              maxLength={LIMITS.taskTitle}
+              placeholder="Ex.: Revisar a página inicial"
+              className="w-full rounded-lg border border-[#3b3b3b] bg-[#111111] px-3.5 py-3 text-sm text-white placeholder:text-neutral-600 outline-none focus:border-[#777777]"
+            />
+
+            <label className="block mt-4 mb-1.5 text-xs font-semibold text-neutral-300">Descrição <span className="font-normal text-neutral-600">(opcional)</span></label>
+            <textarea
+              rows={2}
+              maxLength={LIMITS.taskDescription}
+              value={createTaskDescription}
+              onChange={(event) => setCreateTaskDescription(event.target.value)}
+              placeholder="Um pouco mais de contexto…"
+              className="w-full resize-none rounded-lg border border-[#3b3b3b] bg-[#111111] px-3.5 py-2.5 text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#777777]"
+            />
+
+            {!showPersonalTodo && (
+              <>
+                <label className="block mt-4 mb-1.5 text-xs font-semibold text-neutral-300">Coluna</label>
+                <select value={createTaskStatus} onChange={(event) => setCreateTaskStatus(event.target.value as TaskStatus)} className="w-full rounded-lg border border-[#3b3b3b] bg-[#111111] px-3 py-2.5 text-xs text-neutral-200 outline-none">
+                  <option value="todo">A fazer</option>
+                  <option value="in_progress">Em andamento</option>
+                  <option value="done">Concluído</option>
+                </select>
+              </>
+            )}
+
+            <div className="mt-4">
+              <p className="mb-2 text-xs font-semibold text-neutral-300">Prioridade</p>
+              <div className="grid grid-cols-3 gap-2">
+                {([
+                  { value: 'low', label: 'Baixa', detail: 'Pode esperar' },
+                  { value: 'medium', label: 'Média', detail: 'Normal' },
+                  { value: 'high', label: 'Alta', detail: 'Urgente' },
+                ] as const).map((priority) => (
+                  <button
+                    key={priority.value}
+                    type="button"
+                    onClick={() => setNewTaskPriority(priority.value)}
+                    className={'rounded-lg border px-2 py-2.5 text-left transition-colors ' + (
+                      newTaskPriority === priority.value
+                        ? priority.value === 'high'
+                          ? 'border-rose-400/60 bg-rose-500/10 text-rose-200'
+                          : priority.value === 'medium'
+                            ? 'border-amber-400/60 bg-amber-500/10 text-amber-200'
+                            : 'border-[#8a8a8a] bg-[#303030] text-white'
+                        : 'border-[#373737] bg-[#141414] text-neutral-400 hover:border-[#5b5b5b]'
+                    )}
+                  >
+                    <span className="block text-xs font-bold">{priority.label}</span>
+                    <span className="block mt-0.5 text-[9px] opacity-60">{priority.detail}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button onClick={() => setShowCreateTask(false)} className="rounded-lg px-4 py-2.5 text-xs font-semibold text-neutral-400 hover:text-white">Cancelar</button>
+              <button onClick={() => void addTask(createTaskStatus)} disabled={!createTaskTitle.trim() || saveState === 'saving'} className="inline-flex items-center gap-2 rounded-lg bg-[#00e676] px-4 py-2.5 text-xs font-bold text-black hover:bg-[#00c965] disabled:opacity-40">
+                {saveState === 'saving' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                Salvar tarefa
+              </button>
             </div>
           </div>
         </div>
