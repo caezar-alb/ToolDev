@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShieldCheck, Code2 } from 'lucide-react';
+import { TOOL_ROUTES } from '../../utils/seoRoutes';
 
 interface FooterProps {
   onSelectTab: (tab: string) => void;
@@ -12,9 +13,16 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 font-semibold">
             <Code2 className="h-4 w-4 text-[#00e676]" />
-            <span className="font-bold text-white">
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectTab('dashboard');
+              }}
+              className="font-bold text-white hover:text-[#00e676] transition-colors"
+            >
               Forge<span className="text-[#00e676]">Dev</span>
-            </span>
+            </a>
             <span className="text-neutral-700 font-normal">|</span>
             <span className="text-neutral-400 font-normal text-[11px] flex items-center gap-1">
               <ShieldCheck className="h-3 w-3 text-[#00e676]" />
@@ -23,33 +31,96 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-4 text-xs">
-            <button onClick={() => onSelectTab('dashboard')} className="hover:text-[#00e676] transition-colors">
+            <a
+              href={TOOL_ROUTES.dashboard.canonicalPath}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectTab('dashboard');
+              }}
+              className="hover:text-[#00e676] transition-colors"
+            >
               Início
-            </button>
-            <button onClick={() => onSelectTab('ui-builder')} className="hover:text-[#00e676] transition-colors">
+            </a>
+            <a
+              href={TOOL_ROUTES['ui-builder'].canonicalPath}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectTab('ui-builder');
+              }}
+              className="hover:text-[#00e676] transition-colors"
+            >
               Gerador de Interfaces
-            </button>
-            <button onClick={() => onSelectTab('remover')} className="hover:text-[#00e676] transition-colors">
+            </a>
+            <a
+              href={TOOL_ROUTES.remover.canonicalPath}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectTab('remover');
+              }}
+              className="hover:text-[#00e676] transition-colors font-semibold text-neutral-300"
+            >
               Removedor de Fundo
-            </button>
-            <button onClick={() => onSelectTab('errors')} className="hover:text-[#00e676] transition-colors">
+            </a>
+            <a
+              href={TOOL_ROUTES.errors.canonicalPath}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectTab('errors');
+              }}
+              className="hover:text-[#00e676] transition-colors"
+            >
               Explicador de Erros
-            </button>
-            <button onClick={() => onSelectTab('qr')} className="hover:text-[#00e676] transition-colors">
+            </a>
+            <a
+              href={TOOL_ROUTES.qr.canonicalPath}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectTab('qr');
+              }}
+              className="hover:text-[#00e676] transition-colors"
+            >
               Gerador QR Code
-            </button>
-            <button onClick={() => onSelectTab('organizer')} className="hover:text-[#00e676] transition-colors">
+            </a>
+            <a
+              href={TOOL_ROUTES.organizer.canonicalPath}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectTab('organizer');
+              }}
+              className="hover:text-[#00e676] transition-colors"
+            >
               Organizador de Assets
-            </button>
-            <button onClick={() => onSelectTab('converter')} className="hover:text-[#00e676] transition-colors">
+            </a>
+            <a
+              href={TOOL_ROUTES.converter.canonicalPath}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectTab('converter');
+              }}
+              className="hover:text-[#00e676] transition-colors"
+            >
               Conversor de Imagens
-            </button>
-            <button onClick={() => onSelectTab('kanban')} className="hover:text-[#00e676] transition-colors">
+            </a>
+            <a
+              href={TOOL_ROUTES.kanban.canonicalPath}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectTab('kanban');
+              }}
+              className="hover:text-[#00e676] transition-colors"
+            >
               Quadro de Tarefas
-            </button>
-            <button onClick={() => onSelectTab('utilities')} className="hover:text-[#00e676] transition-colors">
+            </a>
+            <a
+              href={TOOL_ROUTES.utilities.canonicalPath}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectTab('utilities');
+              }}
+              className="hover:text-[#00e676] transition-colors"
+            >
               Utilitários Dev
-            </button>
+            </a>
           </div>
 
           <div className="text-[11px] text-neutral-500">

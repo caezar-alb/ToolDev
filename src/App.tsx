@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Header } from './components/layout/Header.tsx';
 import { Footer } from './components/layout/Footer.tsx';
 import { AssetOrganizer } from './components/tools/AssetOrganizer.tsx';
@@ -19,9 +19,35 @@ import { AdBlockGuard } from './components/adblock/AdBlockGuard.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { AuthModal } from './components/auth/AuthModal.tsx';
 import { AiToolAuthGate } from './components/auth/AiToolAuthGate.tsx';
+import {
+  getRouteByPath,
+  getRouteById,
+  updatePageSeo,
+  TOOL_ROUTES,
+} from './utils/seoRoutes.ts';
 
 export default function App() {
-  const [currentTab, setCurrentTab] = useState<string>('dashboard');
+  // Resolve initial tab from current browser URL path for direct SEO landing
+  const [currentTab, setCurrentTab] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      const initialRoute = getRouteByPath(window.location.pathname);
+      // Canonicalize alias URLs in the browser address bar
+      if (
+        window.location.pathname !== initialRoute.canonicalPath &&
+        initialRoute.id !== 'dashboard'
+      ) {
+        window.history.replaceState(
+          { tab: initialRoute.id },
+          '',
+          initialRoute.canonicalPath
+        );
+      }
+      updatePageSeo(initialRoute);
+      return initialRoute.id;
+    }
+    return 'dashboard';
+  });
+
   const [sharedFileForOrganizer, setSharedFileForOrganizer] = useState<File | null>(null);
   const [sharedFileForRemover, setSharedFileForRemover] = useState<File | null>(null);
 
@@ -35,20 +61,42 @@ export default function App() {
     }
   });
 
-  const handleSelectTab = (tab: string) => {
-    setCurrentTab(tab);
+  // Handle browser back and forward button navigation (popstate)
+  useEffect(() => {
+    const handlePopState = () => {
+      const route = getRouteByPath(window.location.pathname);
+      setCurrentTab(route.id);
+      updatePageSeo(route);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const handleSelectTab = (tab: string, pushHistory: boolean = true) => {
+    const route = getRouteById(tab);
+    setCurrentTab(route.id);
+    updatePageSeo(route);
+
+    if (pushHistory && typeof window !== 'undefined') {
+      if (window.location.pathname !== route.canonicalPath) {
+        window.history.pushState({ tab: route.id }, '', route.canonicalPath);
+      }
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSendFileToOrganizer = (file: File) => {
     setSharedFileForOrganizer(file);
-    setCurrentTab('organizer');
+    handleSelectTab('organizer');
   };
 
   const handleSendFileToRemover = (file: File) => {
     setSharedFileForRemover(file);
-    setCurrentTab('remover');
+    handleSelectTab('remover');
   };
+
+  const currentRoute = getRouteById(currentTab);
 
   return (
     <AuthProvider>
@@ -91,18 +139,26 @@ export default function App() {
 
             {currentTab !== 'dashboard' && (
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-                {/* Back-to-Dashboard Navigation Link */}
+                {/* Back-to-Dashboard Navigation Link with real semantic anchor */}
                 <div className="mb-6 flex items-center justify-between border-b border-[#242424] pb-3">
-                  <button
-                    onClick={() => handleSelectTab('dashboard')}
+                  <a
+                    href="/"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleSelectTab('dashboard');
+                    }}
                     className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider transition-colors group text-neutral-400 hover:text-[#00e676]"
                   >
                     <span className="text-base group-hover:-translate-x-1 transition-transform">←</span>
                     <span>Voltar para o Painel</span>
-                  </button>
-                  <div className="text-[11px] font-mono uppercase tracking-widest font-semibold flex items-center gap-1.5 text-[#00e676]">
+                  </a>
+                  <div className="text-[11px] font-mono tracking-wider font-semibold flex items-center gap-1.5 text-[#00e676]">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#00e676] animate-pulse" />
-                    ForgeDev / {currentTab}
+                    <span>ForgeDev</span>
+                    <span className="text-neutral-500">·</span>
+                    <span className="text-neutral-300 font-mono text-[10px]">
+                      {currentRoute.canonicalPath}
+                    </span>
                   </div>
                 </div>
 
@@ -148,7 +204,7 @@ export default function App() {
             )}
           </main>
 
-          {/* Footer */}
+          {/* Footer with SEO-friendly links */}
           <Footer onSelectTab={handleSelectTab} />
 
           {/* Global Auth Modal for Login and Registration */}

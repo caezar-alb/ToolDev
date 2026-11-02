@@ -21,20 +21,28 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="w-full max-w-7xl mx-auto px-4 sm:px-8 h-20 sm:h-24 flex items-center justify-between relative">
         {/* Left: ForgeDev Wordmark */}
         <div className="flex items-center gap-4">
-          <button
-            onClick={() => onSelectTab('dashboard')}
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              onSelectTab('dashboard');
+            }}
             className="flex items-center text-2xl sm:text-4xl font-black tracking-tight hover:opacity-90 transition-opacity focus:outline-none text-white"
             title="ForgeDev - Voltar ao Painel"
           >
             <span>Forge</span>
             <span className="text-[#00e676]">Dev</span>
-          </button>
+          </a>
         </div>
 
         {/* Center: Centered Hammer Asset */}
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/3 pointer-events-auto hidden md:block">
-          <button
-            onClick={() => onSelectTab('dashboard')}
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              onSelectTab('dashboard');
+            }}
             className="group block focus:outline-none"
             title="ForgeDev Home"
           >
@@ -47,7 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
                   : 'drop-shadow-[0_0_12px_rgba(0,0,0,0.8)]'
               }`}
             />
-          </button>
+          </a>
         </div>
 
         {/* Right: Sign In / Sign Up buttons or Logged User Profile */}

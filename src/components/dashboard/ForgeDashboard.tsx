@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { detectUserLocale } from '../../utils/i18n';
 import { useAuth } from '../../context/AuthContext';
+import { TOOL_ROUTES } from '../../utils/seoRoutes';
 
 interface ToolItem {
   id: string;
@@ -297,10 +298,14 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       <div className="w-full max-w-5xl mx-auto mt-10 sm:mt-12">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4 lg:gap-5">
           {filteredTools.map((tool) => (
-            <div
+            <a
               key={tool.id}
-              onClick={() => handleToolClick(tool)}
-              className={`group relative rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 transform hover:-translate-y-1 min-h-[160px] sm:min-h-[175px] bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] hover:border-[#00e676]/70 shadow-lg shadow-black/40 overflow-hidden ${
+              href={TOOL_ROUTES[tool.id]?.canonicalPath || '/'}
+              onClick={(e) => {
+                e.preventDefault();
+                handleToolClick(tool);
+              }}
+              className={`group relative rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 transform hover:-translate-y-1 min-h-[160px] sm:min-h-[175px] bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] hover:border-[#00e676]/70 shadow-lg shadow-black/40 overflow-hidden no-underline text-inherit ${
                 isGlowActive
                   ? 'hover:shadow-[0_8px_25px_rgba(0,230,118,0.22)]'
                   : 'hover:shadow-[0_8px_25px_rgba(0,0,0,0.6)]'
@@ -350,7 +355,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
                 <br />
                 {tool.titleBottom}
               </h3>
-            </div>
+            </a>
           ))}
         </div>
 

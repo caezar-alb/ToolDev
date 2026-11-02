@@ -1,0 +1,314 @@
+/**
+ * ForgeDev SEO & Routing System
+ * Manages clean URLs, SEO keywords, canonical paths, OpenGraph, and Schema.org structured data.
+ */
+
+export interface ToolRouteConfig {
+  id: string;
+  canonicalPath: string;
+  aliases: string[];
+  title: string;
+  description: string;
+  keywords: string[];
+  category: 'WebApplication' | 'DesignApplication' | 'DeveloperApplication' | 'UtilityApplication' | 'ProductivityApplication';
+}
+
+export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
+  dashboard: {
+    id: 'dashboard',
+    canonicalPath: '/',
+    aliases: ['/home', '/dashboard', '/inicio'],
+    title: 'ForgeDev — Ferramentas Gratuitas para Desenvolvedores e Criadores',
+    description: 'Plataforma completa de ferramentas: removedor de fundo de imagem, gerador de UI com IA, explicador de erros e bugs, organizador de assets e utilitários.',
+    keywords: [
+      'ferramentas para desenvolvedores',
+      'removedor de fundo',
+      'gerador de ui',
+      'explicador de erros',
+      'forgedev',
+      'utilitários dev',
+      'ferramentas online grátis',
+    ],
+    category: 'DeveloperApplication',
+  },
+  remover: {
+    id: 'remover',
+    canonicalPath: '/removedor-de-fundo',
+    aliases: [
+      '/remover-fundo',
+      '/remover-fundo-de-imagem',
+      '/removebackground',
+      '/remove-background',
+      '/background-remover',
+      '/remover',
+    ],
+    title: 'Removedor de Fundo de Imagem Grátis Online – ForgeDev',
+    description: 'Remova fundos de imagens instantaneamente no navegador com IA e recorte de alta precisão para folhas, cabelos e detalhes finos. 100% grátis e privado.',
+    keywords: [
+      'removedor de fundo',
+      'remover fundo',
+      'remover fundo de imagem',
+      'remove background',
+      'removebackground',
+      'background remover',
+      'tirar fundo de foto',
+      'fundo transparente png',
+      'recorte de imagem online',
+      'remover fundo sem perder qualidade',
+    ],
+    category: 'DesignApplication',
+  },
+  'ui-builder': {
+    id: 'ui-builder',
+    canonicalPath: '/gerador-de-ui',
+    aliases: [
+      '/ui-builder',
+      '/ui-to-code',
+      '/gerador-frontend',
+      '/image-to-code',
+      '/design-to-code',
+    ],
+    title: 'Gerador de UI e Frontend a partir de Imagem com IA – ForgeDev',
+    description: 'Transforme capturas de tela e mockups em código funcional HTML, CSS e JavaScript com IA. Geração e refinamento visual rápido no navegador.',
+    keywords: [
+      'gerador de ui',
+      'ui to code',
+      'screenshot to code',
+      'image to html',
+      'gerador de frontend',
+      'ia para gerar código',
+      'design to html css',
+    ],
+    category: 'DeveloperApplication',
+  },
+  errors: {
+    id: 'errors',
+    canonicalPath: '/explicador-de-erros',
+    aliases: [
+      '/corretor-de-bugs',
+      '/error-explainer',
+      '/erros',
+      '/debugger-ia',
+      '/explicador-erros',
+    ],
+    title: 'Explicador de Erros e Corretor de Bugs com IA – ForgeDev',
+    description: 'Cole mensagens de erro, exceções ou logs de terminal para diagnóstico automático, causa raiz e código corrigido pronto para copiar com IA.',
+    keywords: [
+      'explicador de erros',
+      'corretor de bugs',
+      'resolver erro de programação',
+      'debugger ia',
+      'explicar stack trace',
+      'correção de bugs online',
+    ],
+    category: 'DeveloperApplication',
+  },
+  qr: {
+    id: 'qr',
+    canonicalPath: '/gerador-qr-code',
+    aliases: ['/qr-code', '/qr', '/gerador-de-qrcode', '/qrcode'],
+    title: 'Gerador de QR Code Customizado Grátis – ForgeDev',
+    description: 'Crie QR Codes personalizados instantaneamente para links, redes Wi-Fi, chaves PIX e contatos em alta resolução SVG e PNG para download.',
+    keywords: [
+      'gerador qr code',
+      'criar qrcode',
+      'qr code pix',
+      'qr code wifi',
+      'gerador de qrcode gratis',
+      'qrcode personalizado',
+    ],
+    category: 'UtilityApplication',
+  },
+  organizer: {
+    id: 'organizer',
+    canonicalPath: '/organizador-de-assets',
+    aliases: ['/organizador', '/assets', '/organizer', '/renomear-assets'],
+    title: 'Organizador e Renomeador de Assets em Lote – ForgeDev',
+    description: 'Agrupe, inspecione resoluções e renomeie arquivos e imagens em lote para projetos de software. Processamento 100% local com download em ZIP.',
+    keywords: [
+      'organizador de assets',
+      'renomear arquivos em lote',
+      'organizar imagens projeto',
+      'otimizador de assets',
+    ],
+    category: 'DeveloperApplication',
+  },
+  converter: {
+    id: 'converter',
+    canonicalPath: '/conversor-de-imagens',
+    aliases: [
+      '/conversor',
+      '/converter',
+      '/comprimir-imagem',
+      '/conversor-webp',
+      '/converter-imagem',
+    ],
+    title: 'Conversor e Otimizador de Imagens WebP, PNG, JPG – ForgeDev',
+    description: 'Converta e comprima imagens em lote para formatos modernos (WebP, AVIF, PNG, JPG, SVG) com máxima qualidade visual e menor tamanho de arquivo.',
+    keywords: [
+      'conversor de imagens',
+      'converter png para webp',
+      'converter jpg para png',
+      'comprimir imagem online',
+      'conversor webp gratis',
+    ],
+    category: 'DesignApplication',
+  },
+  kanban: {
+    id: 'kanban',
+    canonicalPath: '/quadro-kanban',
+    aliases: ['/kanban', '/tarefas', '/tarefas-dev', '/quadro-tarefas'],
+    title: 'Quadro Kanban e Gestão de Tarefas para Desenvolvedores – ForgeDev',
+    description: 'Quadro Kanban ágil e leve para organizar tarefas de desenvolvimento, sprints, prioridades e estimativas de tempo com salvamento local.',
+    keywords: [
+      'quadro kanban',
+      'kanban online gratis',
+      'gestao de tarefas dev',
+      'quadro scrum',
+      'todo list desenvolvedor',
+    ],
+    category: 'ProductivityApplication',
+  },
+  utilities: {
+    id: 'utilities',
+    canonicalPath: '/utilitarios-dev',
+    aliases: [
+      '/utilitarios',
+      '/utilities',
+      '/formatador-json',
+      '/base64',
+      '/gerador-hash',
+    ],
+    title: 'Central de Utilitários Dev: JSON, Base64, Hash, Regex – ForgeDev',
+    description: 'Ferramentas rápidas para o dia a dia dev: formatador e validador JSON, codificador Base64, gerador de hashes SHA/MD5, UUID e testador de Regex.',
+    keywords: [
+      'utilitarios dev',
+      'formatador json',
+      'base64 encode decode',
+      'gerador hash md5 sha256',
+      'gerador uuid',
+      'testador regex',
+    ],
+    category: 'DeveloperApplication',
+  },
+};
+
+/**
+ * Resolves a URL pathname to the matching tool route.
+ */
+export function getRouteByPath(pathname: string): ToolRouteConfig {
+  // Normalize path (lowercase, trim trailing slashes, default to root)
+  const normalized = pathname.trim().toLowerCase().replace(/\/+$/, '') || '/';
+
+  // Direct match on canonical path
+  for (const route of Object.values(TOOL_ROUTES)) {
+    if (route.canonicalPath === normalized) {
+      return route;
+    }
+  }
+
+  // Match against aliases
+  for (const route of Object.values(TOOL_ROUTES)) {
+    if (route.aliases.includes(normalized)) {
+      return route;
+    }
+  }
+
+  // Fallback to dashboard
+  return TOOL_ROUTES.dashboard;
+}
+
+/**
+ * Returns a route configuration by tool identifier.
+ */
+export function getRouteById(toolId: string): ToolRouteConfig {
+  return TOOL_ROUTES[toolId] || TOOL_ROUTES.dashboard;
+}
+
+/**
+ * Dynamically updates document title, meta description, keywords, OpenGraph tags,
+ * canonical link, and Schema.org structured data (JSON-LD) for SEO.
+ */
+export function updatePageSeo(route: ToolRouteConfig): void {
+  if (typeof document === 'undefined') return;
+
+  // 1. Update Title
+  document.title = route.title;
+
+  const currentOrigin =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : 'https://forgedev.app';
+  const canonicalUrl = `${currentOrigin}${route.canonicalPath}`;
+
+  // Helper to set or create meta tag
+  const setMeta = (nameAttr: 'name' | 'property', attrValue: string, content: string) => {
+    let el = document.querySelector(`meta[${nameAttr}="${attrValue}"]`) as HTMLMetaElement | null;
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute(nameAttr, attrValue);
+      document.head.appendChild(el);
+    }
+    el.setAttribute('content', content);
+  };
+
+  // 2. Standard Meta Tags
+  setMeta('name', 'description', route.description);
+  setMeta('name', 'keywords', route.keywords.join(', '));
+  setMeta('name', 'robots', 'index, follow');
+
+  // 3. OpenGraph Social Tags
+  setMeta('property', 'og:title', route.title);
+  setMeta('property', 'og:description', route.description);
+  setMeta('property', 'og:type', 'website');
+  setMeta('property', 'og:url', canonicalUrl);
+  setMeta('property', 'og:site_name', 'ForgeDev');
+  setMeta('property', 'og:locale', 'pt_BR');
+
+  // 4. Twitter Card Tags
+  setMeta('name', 'twitter:card', 'summary_large_image');
+  setMeta('name', 'twitter:title', route.title);
+  setMeta('name', 'twitter:description', route.description);
+
+  // 5. Canonical Link
+  let canonicalEl = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+  if (!canonicalEl) {
+    canonicalEl = document.createElement('link');
+    canonicalEl.setAttribute('rel', 'canonical');
+    document.head.appendChild(canonicalEl);
+  }
+  canonicalEl.setAttribute('href', canonicalUrl);
+
+  // 6. Schema.org JSON-LD Structured Data
+  let scriptEl = document.getElementById('forgedev-structured-data') as HTMLScriptElement | null;
+  if (!scriptEl) {
+    scriptEl = document.createElement('script');
+    scriptEl.id = 'forgedev-structured-data';
+    scriptEl.type = 'application/ld+json';
+    document.head.appendChild(scriptEl);
+  }
+
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: route.title.split('–')[0].trim(),
+    alternateName: 'ForgeDev',
+    url: canonicalUrl,
+    description: route.description,
+    applicationCategory: route.category,
+    operatingSystem: 'All',
+    inLanguage: 'pt-BR',
+    offers: {
+      '@type': 'Offer',
+      price: '0',
+      priceCurrency: 'BRL',
+    },
+    creator: {
+      '@type': 'Organization',
+      name: 'ForgeDev',
+      url: currentOrigin,
+    },
+  };
+
+  scriptEl.textContent = JSON.stringify(structuredData, null, 2);
+}
