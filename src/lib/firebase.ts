@@ -10,13 +10,21 @@ import {
   signOut as fbSignOut,
   type User,
 } from 'firebase/auth';
-import { getFirestore, doc, getDoc, getDocFromServer, setDoc } from 'firebase/firestore';
+import { initializeFirestore, doc, getDoc, setDoc } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
-// CRITICAL: Must use firestoreDatabaseId from firebase-applet-config.json
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// CRITICAL: Must use firestoreDatabaseId from firebase-applet-config.json.
+// experimentalForceLongPolling prevents WebChannel 10-second streaming timeout
+// in sandboxed browser / Cloud Run iframe environments.
+export const db = initializeFirestore(
+  app,
+  {
+    experimentalForceLongPolling: true,
+  },
+  firebaseConfig.firestoreDatabaseId
+);
 export const auth = getAuth(app);
 
 export const googleProvider = new GoogleAuthProvider();
@@ -124,12 +132,7 @@ export async function getUserAiQuota(
   const path = `users/${userId}`;
   try {
     const userRef = doc(db, 'users', userId);
-    let snap;
-    try {
-      snap = await getDocFromServer(userRef);
-    } catch {
-      snap = await getDoc(userRef);
-    }
+    const snap = await getDoc(userRef);
 
     if (!snap.exists()) {
       return { limit: AI_TOOL_LIMIT, used: 0, remaining: AI_TOOL_LIMIT, resetAt: null };
@@ -171,12 +174,7 @@ export async function consumeUserAiQuota(
   const path = `users/${userId}`;
   try {
     const userRef = doc(db, 'users', userId);
-    let snap;
-    try {
-      snap = await getDocFromServer(userRef);
-    } catch {
-      snap = await getDoc(userRef);
-    }
+    const snap = await getDoc(userRef);
 
     const data = snap.exists() ? snap.data() : {};
     const now = Date.now();
@@ -245,14 +243,16 @@ export async function consumeUserAiQuota(
   }
 }
 
-// Test connection on boot
-export async function testConnection(): Promise<void> {
+// Optional troubleshooting helper: verify connection on demand
+export async function testConnection(): Promise<boolean> {
   try {
-    await getDocFromServer(doc(db, 'users', 'ping'));
+    if (!auth.currentUser) return true;
+    const snap = await getDoc(doc(db, 'users', auth.currentUser.uid));
+    return snap.exists();
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn('Firebase client is offline. Verify configuration.');
+    if (error instanceof Error && error.message.includes('offline')) {
+      console.warn('Firebase client operating in offline mode.');
     }
+    return false;
   }
 }
-testConnection();
