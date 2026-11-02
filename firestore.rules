@@ -23,16 +23,31 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isValidToolUsage(t) {
+      return t is map
+        && t.keys().hasOnly(['used', 'windowStartedAt', 'lastUsedAt'])
+        && t.used is int && t.used >= 0 && t.used <= 100
+        && (!('windowStartedAt' in t) || (t.windowStartedAt is int && t.windowStartedAt > 0))
+        && (!('lastUsedAt' in t) || (t.lastUsedAt is string && t.lastUsedAt.size() <= 64));
+    }
+
+    function isValidAiUsage(usage) {
+      return usage is map
+        && (!('ui-builder' in usage) || isValidToolUsage(usage['ui-builder']))
+        && (!('error-explainer' in usage) || isValidToolUsage(usage['error-explainer']));
+    }
+
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'email'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'lastLoginAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'lastLoginAt', 'aiUsage'])
         && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
         && data.uid == request.auth.uid
         && data.email is string && data.email.size() > 3 && data.email.size() <= 256
         && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128))
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
         && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
-        && (!('lastLoginAt' in data) || (data.lastLoginAt is string && data.lastLoginAt.size() <= 64));
+        && (!('lastLoginAt' in data) || (data.lastLoginAt is string && data.lastLoginAt.size() <= 64))
+        && (!('aiUsage' in data) || isValidAiUsage(data.aiUsage));
     }
 
     match /users/{userId} {

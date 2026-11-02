@@ -89,7 +89,7 @@ const PRESET_ERRORS = [
 ];
 
 export const ErrorExplainer: React.FC = () => {
-  const { user, openAuthModal } = useAuth();
+  const { user, openAuthModal, getUserQuota, consumeUserQuota } = useAuth();
   const [errorInput, setErrorInput] = useState('');
   const [contextInput, setContextInput] = useState('');
   const [copiedType, setCopiedType] = useState<string | null>(null);
@@ -102,16 +102,38 @@ export const ErrorExplainer: React.FC = () => {
   const analysisControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    getToolUsage('error-explainer')
-      .then((result) => {
-        setUsage(result);
-        setUsageUnavailable(false);
-      })
-      .catch(() => setUsageUnavailable(true));
-  }, []);
+    if (user) {
+      getUserQuota('error-explainer')
+        .then((result) => {
+          setUsage(result);
+          setUsageUnavailable(false);
+        })
+        .catch(() => {
+          getToolUsage('error-explainer')
+            .then((res) => {
+              setUsage(res);
+              setUsageUnavailable(false);
+            })
+            .catch(() => setUsageUnavailable(true));
+        });
+    } else {
+      getToolUsage('error-explainer')
+        .then((result) => {
+          setUsage(result);
+          setUsageUnavailable(false);
+        })
+        .catch(() => setUsageUnavailable(true));
+    }
+  }, [user, getUserQuota]);
 
   const refreshUsage = async () => {
     try {
+      if (user) {
+        const quota = await getUserQuota('error-explainer');
+        setUsage(quota);
+        setUsageUnavailable(false);
+        return quota;
+      }
       const result = await getToolUsage('error-explainer');
       setUsage(result);
       setUsageUnavailable(false);
@@ -151,6 +173,28 @@ export const ErrorExplainer: React.FC = () => {
       return;
     }
 
+    if (user) {
+      try {
+        const userQuota = await getUserQuota('error-explainer');
+        if (userQuota.remaining <= 0) {
+          setAnalysisError(
+            'Você já utilizou suas 7 solicitações desta ferramenta no Firestore. ' +
+              formatUsageReset(userQuota.resetAt)
+          );
+          setUsage(userQuota);
+          return;
+        }
+      } catch (quotaErr) {
+        console.warn('Could not pre-verify Firestore quota:', quotaErr);
+      }
+    } else if (usage && usage.remaining <= 0) {
+      setAnalysisError(
+        'Você já utilizou suas 7 solicitações desta ferramenta. ' +
+          formatUsageReset(usage.resetAt)
+      );
+      return;
+    }
+
     analysisControllerRef.current?.abort();
     const controller = new AbortController();
     analysisControllerRef.current = controller;
@@ -183,7 +227,17 @@ export const ErrorExplainer: React.FC = () => {
         throw new Error(data.error || 'Não foi possível analisar o erro agora.');
       }
 
-      if (data.usage) setUsage(data.usage);
+      if (user) {
+        try {
+          const consumeResult = await consumeUserQuota('error-explainer');
+          setUsage(consumeResult.quota);
+        } catch (consumeErr) {
+          console.warn('Could not record Firestore usage:', consumeErr);
+        }
+      } else if (data.usage) {
+        setUsage(data.usage);
+      }
+
       if (!controller.signal.aborted) setAiAnalysis(data.analysis);
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -592,9 +646,16 @@ export const ErrorExplainer: React.FC = () => {
             </div>
             <div className="mt-4 border-t border-[#242424] pt-3">
               <div className="flex items-center justify-between gap-3 text-[10px]">
-                <span className="font-semibold text-neutral-300">
-                  {usage ? usage.remaining + ' de 7 análises restantes' : '7 análises por período de 24 horas'}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-neutral-300">
+                    {usage ? usage.remaining + ' de 7 análises restantes' : '7 análises por período de 24 horas'}
+                  </span>
+                  {user && (
+                    <span className="text-[8px] font-bold text-[#00e676] bg-[#00e676]/10 border border-[#00e676]/20 px-1.5 py-0.5 rounded tracking-wider uppercase font-mono">
+                      Firestore
+                    </span>
+                  )}
+                </div>
                 <span className="text-neutral-500">
                   {usage ? formatUsageReset(usage.resetAt) : 'Limite renovável'}
                 </span>

@@ -1,11 +1,23 @@
-import React, { createContext, useContext, useEffect, useState, useTransition } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
-import { auth, googleProvider, syncUserProfile } from '../lib/firebase';
+import {
+  auth,
+  googleProvider,
+  appleProvider,
+  syncUserProfile,
+  getUserAiQuota,
+  consumeUserAiQuota,
+  AI_TOOL_LIMIT,
+  type UserQuotaResult,
+} from '../lib/firebase';
 
 interface AuthContextType {
   user: User | null;
@@ -16,8 +28,13 @@ interface AuthContextType {
   openAuthModal: (mode?: 'signin' | 'signup', reason?: string) => void;
   closeAuthModal: () => void;
   signInWithGoogle: () => Promise<User | null>;
+  signInWithApple: () => Promise<User | null>;
+  signInWithEmail: (email: string, pass: string) => Promise<User | null>;
+  signUpWithEmail: (email: string, pass: string, displayName?: string) => Promise<User | null>;
   signOut: () => Promise<void>;
   requireAuth: (action: () => void, toolName?: string) => boolean;
+  getUserQuota: (toolId: 'ui-builder' | 'error-explainer') => Promise<UserQuotaResult>;
+  consumeUserQuota: (toolId: 'ui-builder' | 'error-explainer') => Promise<{ allowed: boolean; quota: UserQuotaResult }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -72,6 +89,61 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const signInWithApple = async (): Promise<User | null> => {
+    try {
+      const result = await signInWithPopup(auth, appleProvider);
+      if (result.user) {
+        await syncUserProfile(result.user);
+        setIsAuthModalOpen(false);
+        setAuthReason(null);
+        return result.user;
+      }
+      return null;
+    } catch (error) {
+      console.error('Apple Sign-In Error:', error);
+      throw error;
+    }
+  };
+
+  const signInWithEmail = async (email: string, pass: string): Promise<User | null> => {
+    try {
+      const result = await signInWithEmailAndPassword(auth, email.trim(), pass);
+      if (result.user) {
+        await syncUserProfile(result.user);
+        setIsAuthModalOpen(false);
+        setAuthReason(null);
+        return result.user;
+      }
+      return null;
+    } catch (error) {
+      console.error('Email Sign-In Error:', error);
+      throw error;
+    }
+  };
+
+  const signUpWithEmail = async (email: string, pass: string, displayName?: string): Promise<User | null> => {
+    try {
+      const result = await createUserWithEmailAndPassword(auth, email.trim(), pass);
+      if (result.user) {
+        if (displayName && displayName.trim()) {
+          try {
+            await updateProfile(result.user, { displayName: displayName.trim() });
+          } catch (profileErr) {
+            console.warn('Could not update displayName profile:', profileErr);
+          }
+        }
+        await syncUserProfile(result.user, { displayName: displayName?.trim() });
+        setIsAuthModalOpen(false);
+        setAuthReason(null);
+        return result.user;
+      }
+      return null;
+    } catch (error) {
+      console.error('Email Sign-Up Error:', error);
+      throw error;
+    }
+  };
+
   const signOut = async () => {
     try {
       await firebaseSignOut(auth);
@@ -93,6 +165,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return false;
   };
 
+  const getUserQuota = useCallback(
+    async (toolId: 'ui-builder' | 'error-explainer'): Promise<UserQuotaResult> => {
+      if (!user) {
+        return { limit: AI_TOOL_LIMIT, used: 0, remaining: AI_TOOL_LIMIT, resetAt: null };
+      }
+      try {
+        return await getUserAiQuota(user.uid, toolId);
+      } catch (err) {
+        console.warn('Error reading user quota:', err);
+        return { limit: AI_TOOL_LIMIT, used: 0, remaining: AI_TOOL_LIMIT, resetAt: null };
+      }
+    },
+    [user]
+  );
+
+  const consumeUserQuota = useCallback(
+    async (toolId: 'ui-builder' | 'error-explainer'): Promise<{ allowed: boolean; quota: UserQuotaResult }> => {
+      if (!user) {
+        return {
+          allowed: false,
+          quota: { limit: AI_TOOL_LIMIT, used: AI_TOOL_LIMIT, remaining: 0, resetAt: null },
+        };
+      }
+      return await consumeUserAiQuota(user.uid, toolId);
+    },
+    [user]
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -104,8 +204,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         openAuthModal,
         closeAuthModal,
         signInWithGoogle,
+        signInWithApple,
+        signInWithEmail,
+        signUpWithEmail,
         signOut,
         requireAuth,
+        getUserQuota,
+        consumeUserQuota,
       }}
     >
       {children}

@@ -10,7 +10,11 @@
         "displayName": { "type": "string", "maxLength": 128 },
         "photoURL": { "type": "string", "maxLength": 512 },
         "createdAt": { "type": "string", "maxLength": 64 },
-        "lastLoginAt": { "type": "string", "maxLength": 64 }
+        "lastLoginAt": { "type": "string", "maxLength": 64 },
+        "aiUsage": {
+          "type": "object",
+          "description": "Tracks usage count and limits for AI tools (limit of 7 daily requests)"
+        }
       },
       "required": ["uid", "email"]
     }
@@ -18,7 +22,7 @@
   "firestore": {
     "/users/{userId}": {
       "schema": "UserProfile",
-      "description": "Private user profile document accessible only by the authenticated owner"
+      "description": "Private user profile document and AI tool usage quotas"
     }
   }
 }

@@ -90,7 +90,7 @@ function buildExportHtml(): string {
 }
 
 export const ImageToCodeBuilder: React.FC = () => {
-  const { user, openAuthModal } = useAuth();
+  const { user, openAuthModal, getUserQuota, consumeUserQuota } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -115,16 +115,38 @@ export const ImageToCodeBuilder: React.FC = () => {
   }, [imagePreview]);
 
   useEffect(() => {
-    getToolUsage("ui-builder")
-      .then((result) => {
-        setUsage(result);
-        setUsageUnavailable(false);
-      })
-      .catch(() => setUsageUnavailable(true));
-  }, []);
+    if (user) {
+      getUserQuota("ui-builder")
+        .then((result) => {
+          setUsage(result);
+          setUsageUnavailable(false);
+        })
+        .catch(() => {
+          getToolUsage("ui-builder")
+            .then((res) => {
+              setUsage(res);
+              setUsageUnavailable(false);
+            })
+            .catch(() => setUsageUnavailable(true));
+        });
+    } else {
+      getToolUsage("ui-builder")
+        .then((result) => {
+          setUsage(result);
+          setUsageUnavailable(false);
+        })
+        .catch(() => setUsageUnavailable(true));
+    }
+  }, [user, getUserQuota]);
 
   const refreshUsage = async () => {
     try {
+      if (user) {
+        const quota = await getUserQuota("ui-builder");
+        setUsage(quota);
+        setUsageUnavailable(false);
+        return quota;
+      }
       const result = await getToolUsage("ui-builder");
       setUsage(result);
       setUsageUnavailable(false);
@@ -190,7 +212,21 @@ export const ImageToCodeBuilder: React.FC = () => {
       return;
     }
 
-    if (usage && usage.remaining <= 0) {
+    if (user) {
+      try {
+        const userQuota = await getUserQuota("ui-builder");
+        if (userQuota.remaining <= 0) {
+          setError(
+            "Você já utilizou suas 7 solicitações desta ferramenta no Firestore. " +
+              formatUsageReset(userQuota.resetAt)
+          );
+          setUsage(userQuota);
+          return;
+        }
+      } catch (quotaErr) {
+        console.warn("Could not pre-verify Firestore quota:", quotaErr);
+      }
+    } else if (usage && usage.remaining <= 0) {
       setError("Você já utilizou suas 7 solicitações desta ferramenta. " + formatUsageReset(usage.resetAt));
       return;
     }
@@ -219,6 +255,15 @@ export const ImageToCodeBuilder: React.FC = () => {
 
       if (!response.ok || !data.code) {
         throw new Error(data.error || "Não foi possível gerar a interface.");
+      }
+
+      if (user) {
+        try {
+          const consumeResult = await consumeUserQuota("ui-builder");
+          setUsage(consumeResult.quota);
+        } catch (consumeErr) {
+          console.warn("Could not record Firestore usage:", consumeErr);
+        }
       }
 
       setGeneratedCode(data.code);
@@ -498,8 +543,13 @@ export const ImageToCodeBuilder: React.FC = () => {
 
             <div className="mt-5 flex items-center justify-between border-t border-[#2a302c] pt-4">
               <div className="min-w-0">
-                <div className="text-[10px] font-bold text-neutral-300">
-                  {usage ? usage.remaining + " de 7 gerações restantes" : "7 gerações por período"}
+                <div className="text-[10px] font-bold text-neutral-300 flex items-center gap-2">
+                  <span>{usage ? usage.remaining + " de 7 gerações restantes" : "7 gerações por período"}</span>
+                  {user && (
+                    <span className="text-[8px] font-bold text-[#00e676] bg-[#00e676]/10 border border-[#00e676]/20 px-1.5 py-0.5 rounded tracking-wider uppercase font-mono">
+                      Firestore
+                    </span>
+                  )}
                 </div>
                 <div className="mt-1 text-[9px] text-neutral-600">
                   {usage ? formatUsageReset(usage.resetAt) : "Renovação após 24 horas"}
