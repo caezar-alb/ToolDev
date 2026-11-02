@@ -7,6 +7,7 @@ import {
   type AiUsageTool,
   type D1DatabaseLike,
 } from "../_shared/usage";
+import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
 
 type PagesEnv = {
   FORGE_USAGE_DB?: D1DatabaseLike;
@@ -55,17 +56,27 @@ export async function onRequestGet(context: {
     return jsonResponse({ error: "Ferramenta inválida." }, 400);
   }
 
-  const existingDeviceId = readUsageDeviceId(request);
-  const deviceId = existingDeviceId || createUsageDeviceId();
+  let identityKey: string | null = null;
+  let deviceCookieToSet: string | undefined;
+
+  if (request.headers.get("Authorization")) {
+    try {
+      identityKey = await verifyFirebaseIdToken(request);
+    } catch {
+      return jsonResponse({ error: "Não foi possível validar sua sessão Firebase agora." }, 503);
+    }
+    if (!identityKey) return jsonResponse({ error: "Sua sessão expirou. Entre novamente." }, 401);
+  } else {
+    const existingDeviceId = readUsageDeviceId(request);
+    const deviceId = existingDeviceId || createUsageDeviceId();
+    identityKey = deviceId;
+    if (!existingDeviceId) deviceCookieToSet = deviceId;
+  }
 
   try {
-    const userKey = await createUsageUserKeyFromDeviceId(deviceId);
+    const userKey = await createUsageUserKeyFromDeviceId(identityKey);
     const usage = await readUsage(env.FORGE_USAGE_DB, userKey, tool as AiUsageTool);
-    return jsonResponse(
-      { usage },
-      200,
-      existingDeviceId ? undefined : deviceId
-    );
+    return jsonResponse({ usage }, 200, deviceCookieToSet);
   } catch {
     return jsonResponse(
       { error: "Não foi possível consultar seu limite de uso agora." },
