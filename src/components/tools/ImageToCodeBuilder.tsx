@@ -90,8 +90,9 @@ function buildExportHtml(): string {
 }
 
 export const ImageToCodeBuilder: React.FC = () => {
-  const { user, openAuthModal, getUserQuota, consumeUserQuota } = useAuth();
+  const { user, openAuthModal } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingGenerationRef = useRef<GenerationAction | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [mode, setMode] = useState<GenerationMode>("faithful");
@@ -115,39 +116,27 @@ export const ImageToCodeBuilder: React.FC = () => {
   }, [imagePreview]);
 
   useEffect(() => {
-    if (user) {
-      getUserQuota("ui-builder")
-        .then((result) => {
+    let cancelled = false;
+    const loadUsage = async () => {
+      try {
+        const idToken = user ? await user.getIdToken() : undefined;
+        const result = await getToolUsage("ui-builder", idToken);
+        if (!cancelled) {
           setUsage(result);
           setUsageUnavailable(false);
-        })
-        .catch(() => {
-          getToolUsage("ui-builder")
-            .then((res) => {
-              setUsage(res);
-              setUsageUnavailable(false);
-            })
-            .catch(() => setUsageUnavailable(true));
-        });
-    } else {
-      getToolUsage("ui-builder")
-        .then((result) => {
-          setUsage(result);
-          setUsageUnavailable(false);
-        })
-        .catch(() => setUsageUnavailable(true));
-    }
-  }, [user, getUserQuota]);
+        }
+      } catch {
+        if (!cancelled) setUsageUnavailable(true);
+      }
+    };
+    void loadUsage();
+    return () => { cancelled = true; };
+  }, [user]);
 
   const refreshUsage = async () => {
     try {
-      if (user) {
-        const quota = await getUserQuota("ui-builder");
-        setUsage(quota);
-        setUsageUnavailable(false);
-        return quota;
-      }
-      const result = await getToolUsage("ui-builder");
+      const idToken = user ? await user.getIdToken() : undefined;
+      const result = await getToolUsage("ui-builder", idToken);
       setUsage(result);
       setUsageUnavailable(false);
       return result;
@@ -188,9 +177,10 @@ export const ImageToCodeBuilder: React.FC = () => {
 
   const runGeneration = async (action: GenerationAction) => {
     if (!user) {
+      pendingGenerationRef.current = action;
       openAuthModal(
         'signin',
-        'Para gerar interfaces com Inteligência Artificial, é obrigatório entrar com sua conta.'
+        'Entre gratuitamente para gerar a interface. Sua imagem e suas instruções ficarão guardadas.'
       );
       return;
     }
@@ -212,24 +202,7 @@ export const ImageToCodeBuilder: React.FC = () => {
       return;
     }
 
-    if (user) {
-      try {
-        const userQuota = await getUserQuota("ui-builder");
-        if (userQuota.remaining <= 0) {
-          setError(
-            "Você já utilizou suas 7 solicitações desta ferramenta no Firestore. " +
-              formatUsageReset(userQuota.resetAt)
-          );
-          setUsage(userQuota);
-          return;
-        }
-      } catch (quotaErr) {
-        console.warn("Could not pre-verify Firestore quota:", quotaErr);
-      }
-    } else if (usage && usage.remaining <= 0) {
-      setError("Você já utilizou suas 7 solicitações desta ferramenta. " + formatUsageReset(usage.resetAt));
-      return;
-    }
+    // The server-side D1 counter is authoritative; a client snapshot may be stale.
 
     setIsGenerating(true);
     setError(null);
@@ -237,10 +210,14 @@ export const ImageToCodeBuilder: React.FC = () => {
 
     try {
       const image = await readFileAsDataUrl(imageFile);
+      const idToken = await user.getIdToken();
       const response = await fetch("/api/ui-builder", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + idToken,
+        },
         body: JSON.stringify({
           action,
           mode,
@@ -257,14 +234,7 @@ export const ImageToCodeBuilder: React.FC = () => {
         throw new Error(data.error || "Não foi possível gerar a interface.");
       }
 
-      if (user) {
-        try {
-          const consumeResult = await consumeUserQuota("ui-builder");
-          setUsage(consumeResult.quota);
-        } catch (consumeErr) {
-          console.warn("Could not record Firestore usage:", consumeErr);
-        }
-      }
+      // The API already recorded this request in D1; no Firestore quota write is needed.
 
       setGeneratedCode(data.code);
       setResultTab("preview");
@@ -281,6 +251,13 @@ export const ImageToCodeBuilder: React.FC = () => {
       await refreshUsage();
     }
   };
+
+  useEffect(() => {
+    const pendingAction = pendingGenerationRef.current;
+    if (!user || !pendingAction) return;
+    pendingGenerationRef.current = null;
+    void runGeneration(pendingAction);
+  }, [user]);
 
   const currentCode = generatedCode ? generatedCode[codeTab] : "";
   const previewDocument = generatedCode ? buildPreviewDocument(generatedCode) : "";
@@ -574,7 +551,7 @@ export const ImageToCodeBuilder: React.FC = () => {
             <button
               type="button"
               onClick={() => void runGeneration("generate")}
-              disabled={!imageFile || isGenerating || (mode === "custom" && !prompt.trim()) || quotaRemaining <= 0}
+              disabled={!imageFile || isGenerating || (mode === "custom" && !prompt.trim())}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#00e676] px-4 py-3.5 text-xs font-black uppercase tracking-[0.08em] text-[#06130b] shadow-[0_0_25px_rgba(0,230,118,0.13)] transition hover:bg-[#55f59a] disabled:cursor-not-allowed disabled:opacity-35"
             >
               {isGenerating ? (
