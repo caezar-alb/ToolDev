@@ -89,7 +89,7 @@ const PRESET_ERRORS = [
 ];
 
 export const ErrorExplainer: React.FC = () => {
-  const { user, openAuthModal, getUserQuota, consumeUserQuota } = useAuth();
+  const { user, openAuthModal } = useAuth();
   const [errorInput, setErrorInput] = useState('');
   const [contextInput, setContextInput] = useState('');
   const [copiedType, setCopiedType] = useState<string | null>(null);
@@ -100,41 +100,30 @@ export const ErrorExplainer: React.FC = () => {
   const [usage, setUsage] = useState<AiUsageSnapshot | null>(null);
   const [usageUnavailable, setUsageUnavailable] = useState(false);
   const analysisControllerRef = useRef<AbortController | null>(null);
+  const pendingAnalysisRef = useRef(false);
 
   useEffect(() => {
-    if (user) {
-      getUserQuota('error-explainer')
-        .then((result) => {
+    let cancelled = false;
+    const loadUsage = async () => {
+      try {
+        const idToken = user ? await user.getIdToken() : undefined;
+        const result = await getToolUsage('error-explainer', idToken);
+        if (!cancelled) {
           setUsage(result);
           setUsageUnavailable(false);
-        })
-        .catch(() => {
-          getToolUsage('error-explainer')
-            .then((res) => {
-              setUsage(res);
-              setUsageUnavailable(false);
-            })
-            .catch(() => setUsageUnavailable(true));
-        });
-    } else {
-      getToolUsage('error-explainer')
-        .then((result) => {
-          setUsage(result);
-          setUsageUnavailable(false);
-        })
-        .catch(() => setUsageUnavailable(true));
-    }
-  }, [user, getUserQuota]);
+        }
+      } catch {
+        if (!cancelled) setUsageUnavailable(true);
+      }
+    };
+    void loadUsage();
+    return () => { cancelled = true; };
+  }, [user]);
 
   const refreshUsage = async () => {
     try {
-      if (user) {
-        const quota = await getUserQuota('error-explainer');
-        setUsage(quota);
-        setUsageUnavailable(false);
-        return quota;
-      }
-      const result = await getToolUsage('error-explainer');
+      const idToken = user ? await user.getIdToken() : undefined;
+      const result = await getToolUsage('error-explainer', idToken);
       setUsage(result);
       setUsageUnavailable(false);
       return result;
@@ -156,9 +145,10 @@ export const ErrorExplainer: React.FC = () => {
 
   const handleAnalyze = async () => {
     if (!user) {
+      pendingAnalysisRef.current = true;
       openAuthModal(
         'signin',
-        'Para analisar erros e gerar soluções estruturadas com IA, é obrigatório entrar com sua conta.'
+        'Entre gratuitamente para analisar o erro. Seu texto e contexto permanecerão preenchidos.'
       );
       return;
     }
@@ -173,27 +163,7 @@ export const ErrorExplainer: React.FC = () => {
       return;
     }
 
-    if (user) {
-      try {
-        const userQuota = await getUserQuota('error-explainer');
-        if (userQuota.remaining <= 0) {
-          setAnalysisError(
-            'Você já utilizou suas 7 solicitações desta ferramenta no Firestore. ' +
-              formatUsageReset(userQuota.resetAt)
-          );
-          setUsage(userQuota);
-          return;
-        }
-      } catch (quotaErr) {
-        console.warn('Could not pre-verify Firestore quota:', quotaErr);
-      }
-    } else if (usage && usage.remaining <= 0) {
-      setAnalysisError(
-        'Você já utilizou suas 7 solicitações desta ferramenta. ' +
-          formatUsageReset(usage.resetAt)
-      );
-      return;
-    }
+    // The server-side D1 counter is authoritative; do not block on a stale UI snapshot.
 
     analysisControllerRef.current?.abort();
     const controller = new AbortController();
@@ -205,10 +175,14 @@ export const ErrorExplainer: React.FC = () => {
     setIsAnalyzing(true);
 
     try {
+      const idToken = await user.getIdToken();
       const response = await fetch('/api/ai', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + idToken,
+        },
         body: JSON.stringify({
           type: 'explain',
           error: currentError,
@@ -227,16 +201,7 @@ export const ErrorExplainer: React.FC = () => {
         throw new Error(data.error || 'Não foi possível analisar o erro agora.');
       }
 
-      if (user) {
-        try {
-          const consumeResult = await consumeUserQuota('error-explainer');
-          setUsage(consumeResult.quota);
-        } catch (consumeErr) {
-          console.warn('Could not record Firestore usage:', consumeErr);
-        }
-      } else if (data.usage) {
-        setUsage(data.usage);
-      }
+      if (data.usage) setUsage(data.usage); // D1 already recorded this request.
 
       if (!controller.signal.aborted) setAiAnalysis(data.analysis);
     } catch (error) {
@@ -253,6 +218,12 @@ export const ErrorExplainer: React.FC = () => {
       await refreshUsage();
     }
   };
+
+  useEffect(() => {
+    if (!user || !pendingAnalysisRef.current) return;
+    pendingAnalysisRef.current = false;
+    void handleAnalyze();
+  }, [user]);
 
   useEffect(() => {
     return () => analysisControllerRef.current?.abort();
@@ -636,7 +607,7 @@ export const ErrorExplainer: React.FC = () => {
                   onClick={() => {
                     void handleAnalyze();
                   }}
-                  disabled={!validateErrorInput(errorInput).valid || isAnalyzing || !usage || usage.remaining === 0}
+                  disabled={!validateErrorInput(errorInput).valid || isAnalyzing}
                   className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-[#00e676] hover:bg-[#00c853] text-black shadow-lg shadow-[#00e676]/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
                 >
                   <Sparkles className="w-4 h-4" />
