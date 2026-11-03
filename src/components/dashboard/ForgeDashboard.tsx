@@ -41,7 +41,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
   // Detect user locale (defaults to pt-BR)
   const locale = useMemo(() => detectUserLocale(), []);
 
-  // Dynamic greeting based on current local hour
+  // Personal greeting based on the signed-in Firebase account and local time.
   const greeting = useMemo(() => {
     const hour = new Date().getHours();
     let prefix = 'BOA TARDE';
@@ -50,11 +50,17 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
     } else if (hour >= 18 || hour < 5) {
       prefix = 'BOA NOITE';
     }
+
+    const accountName = user?.displayName?.trim()
+      || user?.email?.split('@')[0]?.replace(/[._-]+/g, ' ').trim()
+      || '';
+    const firstName = accountName.split(/\\s+/).filter(Boolean)[0]?.toLocaleUpperCase(locale);
+
     return {
-      top: `${prefix}, COM O QUE VAMOS`,
-      bottom: 'TRABALHAR HOJE?',
+      top: firstName ? `${prefix}, ${firstName}` : prefix,
+      bottom: 'O QUE VAMOS CRIAR HOJE?',
     };
-  }, []);
+  }, [user?.displayName, user?.email, locale]);
 
   // Ordered tools: 1. UI Builder (NOVO), 2. Remover de Fundo (BETA), 3. Explicador de Erros (NOVO), etc.
   const allTools: ToolItem[] = [
@@ -239,16 +245,16 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
   };
 
   return (
-    <div className="relative w-full min-h-[calc(100vh-8rem)] flex flex-col items-center justify-start pt-10 sm:pt-14 pb-20 px-4 sm:px-6">
+    <div className="relative w-full min-h-[calc(100vh-8rem)] flex flex-col items-center justify-start pt-14 sm:pt-16 pb-20 px-4 sm:px-6">
       {/* 
         Atmospheric Depth Gradient System in #111111 and Charcoal Gray
       */}
       <div className="absolute inset-0 pointer-events-none -z-10 overflow-hidden">
         {/* Top-center radial beam */}
-        <div className="absolute top-0 left-1/2 -tranneutral-x-1/2 w-[900px] h-[450px] bg-[radial-gradient(ellipse_at_top,rgba(0,230,118,0.06)_0%,rgba(30,30,30,0.5)_45%,transparent_80%)] blur-[50px]" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[450px] bg-[radial-gradient(ellipse_at_top,rgba(0,230,118,0.06)_0%,rgba(30,30,30,0.5)_45%,transparent_80%)] blur-[50px]" />
         
         {/* Top-right atmospheric emerald glow */}
-        <div className="absolute top-0 right-0 w-[550px] h-[550px] bg-[radial-gradient(circle,rgba(0,230,118,0.05)_0%,transparent_75%)] rounded-full blur-[100px]" />
+        <div className="absolute top-0 right-0 w-[780px] h-[460px] bg-[radial-gradient(ellipse_at_top_right,rgba(0,230,118,0.07)_0%,rgba(0,230,118,0.025)_34%,transparent_74%)] blur-[65px]" />
         
         {/* Bottom grounding vignette */}
         <div className="absolute bottom-0 inset-x-0 h-80 bg-gradient-to-t from-[#0a0a0a] via-[#111111]/60 to-transparent" />
@@ -305,7 +311,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
                 e.preventDefault();
                 handleToolClick(tool);
               }}
-              className={`group relative rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 transform hover:-tranneutral-y-1 min-h-[160px] sm:min-h-[175px] bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] hover:border-[#00e676]/70 shadow-lg shadow-black/40 overflow-hidden no-underline text-inherit ${
+              className={`group relative rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 transform hover:-translate-y-1 min-h-[160px] sm:min-h-[175px] bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] hover:border-[#00e676]/70 shadow-lg shadow-black/40 overflow-hidden no-underline text-inherit ${
                 isGlowActive
                   ? 'hover:shadow-[0_8px_25px_rgba(0,230,118,0.22)]'
                   : 'hover:shadow-[0_8px_25px_rgba(0,0,0,0.6)]'
