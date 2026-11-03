@@ -54,7 +54,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
     const accountName = user?.displayName?.trim()
       || user?.email?.split('@')[0]?.replace(/[._-]+/g, ' ').trim()
       || '';
-    const firstName = accountName.split(/\s+/).filter(Boolean)[0]?.toLocaleUpperCase(locale);
+    const firstName = accountName.split(/\s+/).filter(Boolean)[0]?.toLocaleUpperCase(locale.language);
 
     return {
       top: firstName ? `${prefix}, ${firstName}` : prefix,
