@@ -91,8 +91,8 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
       '/debugger-ia',
       '/explicador-erros',
     ],
-    title: 'Explicador de Erros e Corretor de Bugs com IA – ForgeDev',
-    description: 'Cole mensagens de erro, exceções ou logs de terminal para diagnóstico automático, causa raiz e código corrigido pronto para copiar com IA.',
+    title: 'Explicador de Erros e Corretor de Bugs – ForgeDev',
+    description: 'Cole mensagens de erro, exceções ou logs de terminal para entender a causa e receber sugestões de correção.',
     keywords: [
       'explicador de erros',
       'corretor de bugs',
