@@ -23,7 +23,6 @@ import {
   getRouteByPath,
   getRouteById,
   updatePageSeo,
-  TOOL_ROUTES,
 } from './utils/seoRoutes.ts';
 
 export default function App() {
@@ -96,8 +95,6 @@ export default function App() {
     handleSelectTab('remover');
   };
 
-  const currentRoute = getRouteById(currentTab);
-
   return (
     <AuthProvider>
       <AdBlockGuard>
@@ -139,27 +136,18 @@ export default function App() {
 
             {currentTab !== 'dashboard' && (
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-                {/* Back-to-Dashboard Navigation Link with real semantic anchor */}
-                <div className="mb-6 flex items-center justify-between border-b border-[#242424] pb-3">
+                <div className="mb-5">
                   <a
                     href="/"
                     onClick={(e) => {
                       e.preventDefault();
                       handleSelectTab('dashboard');
                     }}
-                    className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider transition-colors group text-neutral-400 hover:text-[#00e676]"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition-colors hover:text-[#00e676]"
                   >
-                    <span className="text-base group-hover:-tranneutral-x-1 transition-transform">←</span>
-                    <span>Voltar para o Painel</span>
+                    <span className="text-base">←</span>
+                    <span>Voltar ao início</span>
                   </a>
-                  <div className="text-[11px] font-mono tracking-wider font-semibold flex items-center gap-1.5 text-[#00e676]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#00e676] animate-pulse" />
-                    <span>ForgeDev</span>
-                    <span className="text-neutral-500">·</span>
-                    <span className="text-neutral-300 font-mono text-[10px]">
-                      {currentRoute.canonicalPath}
-                    </span>
-                  </div>
                 </div>
 
                 {/* AI Tools guarded with mandatory login */}
