@@ -315,10 +315,6 @@ export const ImageToCodeBuilder: React.FC = () => {
         <div className="pointer-events-none absolute bottom-0 right-1/3 h-40 w-64 rounded-full bg-[#00e676]/[0.04] blur-3xl" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-2xl">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#00e676]/25 bg-[#00e676]/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#8affbf]">
-              <WandSparkles className="h-3.5 w-3.5" />
-              ForgeDev Studio · Groq Vision
-            </div>
             <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">
               UI <span className="text-[#00e676]">to Code</span>
             </h1>
@@ -522,19 +518,11 @@ export const ImageToCodeBuilder: React.FC = () => {
               <div className="min-w-0">
                 <div className="text-[10px] font-bold text-neutral-300 flex items-center gap-2">
                   <span>{usage ? usage.remaining + " de 7 gerações restantes" : "7 gerações por período"}</span>
-                  {user && (
-                    <span className="text-[8px] font-bold text-[#00e676] bg-[#00e676]/10 border border-[#00e676]/20 px-1.5 py-0.5 rounded tracking-wider uppercase font-mono">
-                      Firestore
-                    </span>
-                  )}
                 </div>
                 <div className="mt-1 text-[9px] text-neutral-600">
                   {usage ? formatUsageReset(usage.resetAt) : "Renovação após 24 horas"}
                 </div>
               </div>
-              <span className="shrink-0 rounded-lg border border-[#343936] bg-[#111413] px-2.5 py-1.5 text-[9px] font-mono text-neutral-500">
-                GROQ VISION
-              </span>
             </div>
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#2a302c]">
               <div
@@ -544,7 +532,7 @@ export const ImageToCodeBuilder: React.FC = () => {
             </div>
             {usageUnavailable && (
               <p className="mt-2 text-[10px] text-amber-300/80">
-                Não foi possível consultar a franquia. O servidor verificará o limite ao gerar.
+                Não foi possível consultar seu limite agora. Você ainda pode tentar gerar a interface.
               </p>
             )}
 
@@ -780,11 +768,10 @@ export const ImageToCodeBuilder: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex items-start gap-3 rounded-xl border border-[#303833] bg-[#141816] p-4 text-[10px] leading-5 text-neutral-500">
+      <div className="flex items-start gap-3 rounded-xl border border-[#303833] bg-[#141816] p-4 text-[11px] leading-5 text-neutral-400">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#00e676]" />
         <p>
-          Sua imagem é enviada ao backend do ForgeDev para análise pela Groq. A chave da API permanece protegida no servidor.
-          A prévia é executada em um iframe isolado. Evite enviar capturas que contenham senhas, tokens ou dados pessoais.
+          Sua imagem é enviada para processamento e usada para gerar a interface. Evite enviar capturas com senhas, tokens ou dados pessoais.
         </p>
       </div>
     </div>
