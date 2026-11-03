@@ -103,7 +103,7 @@ export default function App() {
           <div className="absolute inset-0 pointer-events-none -z-10 overflow-hidden">
             {/* Top-center radial illumination providing spatial 3D depth */}
             <div
-              className={`absolute top-0 left-1/2 -tranneutral-x-1/2 w-[1100px] h-[550px] blur-[60px] transition-all duration-500 ${
+              className={`absolute top-0 left-1/2 -translate-x-1/2 w-[1100px] h-[550px] blur-[60px] transition-all duration-500 ${
                 isGlowActive
                   ? 'bg-[radial-gradient(ellipse_at_top,rgba(0,230,118,0.08)_0%,rgba(26,26,26,0.6)_50%,transparent_80%)] opacity-100'
                   : 'bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.03)_0%,rgba(26,26,26,0.4)_50%,transparent_80%)] opacity-70'
@@ -111,9 +111,9 @@ export default function App() {
             />
             {/* Top-right atmospheric aura */}
             <div
-              className={`absolute top-0 right-0 w-[600px] h-[600px] rounded-full blur-[110px] transition-all duration-500 ${
+              className={`absolute -top-8 -right-16 w-[820px] h-[520px] blur-[70px] transition-opacity duration-500 ${
                 isGlowActive
-                  ? 'bg-[radial-gradient(circle,rgba(0,230,118,0.06)_0%,transparent_75%)] opacity-100'
+                  ? 'bg-[radial-gradient(ellipse_at_top_right,rgba(0,230,118,0.09)_0%,rgba(0,230,118,0.03)_34%,transparent_74%)] opacity-100'
                   : 'opacity-0'
               }`}
             />
