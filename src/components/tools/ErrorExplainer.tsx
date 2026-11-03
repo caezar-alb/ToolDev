@@ -470,29 +470,13 @@ export const ErrorExplainer: React.FC = () => {
 
   return (
     <div className="w-full max-w-5xl mx-auto space-y-6 animate-fade-in text-neutral-100">
-      {/* Header with Title and Mode Switcher */}
-      <div className="border-b border-[#242424] pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#00e676]/10 border border-[#00e676]/30 text-[#00e676] flex items-center justify-center shadow-[0_0_20px_rgba(0,230,118,0.3)]">
-              <Bug className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-black text-white uppercase tracking-tight">
-                  Explicador de Erros & IA Dev
-                </h1>
-                <span className="text-[10px] font-mono font-bold text-[#00e676] bg-[#00e676]/10 px-2 py-0.5 rounded border border-[#00e676]/30">
-                  IA Groq • API protegida
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-neutral-400 mt-1">
-                Cole uma mensagem de erro técnico. Textos comuns e perguntas não são enviados à IA.
-              </p>
-            </div>
-          </div>
-        </div>
-
+      <div className="border-b border-[#242424] pb-5">
+        <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+          Explicador de Erros
+        </h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-neutral-400">
+          Cole uma mensagem de erro do terminal ou editor para entender o que aconteceu e descobrir como corrigir.
+        </p>
       </div>
 
       {/* TAB 1: STRUCTURED ERROR EXPLAINER */}
@@ -592,7 +576,7 @@ export const ErrorExplainer: React.FC = () => {
                 className="w-full bg-[#111111] border border-[#2e2e2e] focus:border-[#00e676] rounded-xl p-4 text-white text-xs sm:text-sm placeholder-neutral-600 focus:outline-none focus:ring-2 focus:ring-[#00e676]/20 transition-all resize-y"
               />
               <p className="mt-1.5 text-[11px] text-neutral-500">
-                Esse campo ajuda a IA a entender seu projeto. Você pode deixar em branco.
+                Esse contexto ajuda a explicar o problema com mais precisão. Você pode deixar em branco.
               </p>
             </div>
 
@@ -611,7 +595,7 @@ export const ErrorExplainer: React.FC = () => {
                   className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-[#00e676] hover:bg-[#00c853] text-black shadow-lg shadow-[#00e676]/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>Analisar com IA</span>
+                  <span>Analisar erro</span>
                 </button>
               </div>
             </div>
@@ -621,11 +605,6 @@ export const ErrorExplainer: React.FC = () => {
                   <span className="font-semibold text-neutral-300">
                     {usage ? usage.remaining + ' de 7 análises restantes' : '7 análises por período de 24 horas'}
                   </span>
-                  {user && (
-                    <span className="text-[8px] font-bold text-[#00e676] bg-[#00e676]/10 border border-[#00e676]/20 px-1.5 py-0.5 rounded tracking-wider uppercase font-mono">
-                      Firestore
-                    </span>
-                  )}
                 </div>
                 <span className="text-neutral-500">
                   {usage ? formatUsageReset(usage.resetAt) : 'Limite renovável'}
@@ -639,7 +618,7 @@ export const ErrorExplainer: React.FC = () => {
               </div>
               {usageUnavailable && (
                 <p className="mt-2 text-[10px] text-amber-300/80">
-                  Não foi possível consultar sua franquia. Recarregue a ferramenta para iniciar a identificação segura deste navegador.
+                  Não foi possível consultar seu limite agora. Tente novamente em instantes.
                 </p>
               )}
             </div>
@@ -654,7 +633,7 @@ export const ErrorExplainer: React.FC = () => {
 
           {analysisError && !aiAnalysis && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-300">
-              A análise online falhou: {analysisError}. Exibindo o diagnóstico local como alternativa.
+              Não foi possível concluir a análise automática: {analysisError}. Exibindo um diagnóstico local como alternativa.
             </div>
           )}
 
@@ -764,7 +743,7 @@ export const ErrorExplainer: React.FC = () => {
                     <ul className="space-y-2">
                       {(analysis.evidence ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-emerald-400">•</span><span>{item.replace(/^\s*(?:[•●▪◦]\s*)+/, '').trim()}</span></li>)}
                     </ul>
-                  ) : <p className="text-xs text-neutral-500">Nenhuma evidência objetiva foi separada pela IA.</p>}
+                  ) : <p className="text-xs text-neutral-500">Nenhuma evidência objetiva foi identificada.</p>}
                 </div>
                 <div className="bg-[#181818] border border-[#262626] rounded-2xl p-5">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-300 mb-3">Informações relatadas no contexto</h3>
@@ -788,7 +767,7 @@ export const ErrorExplainer: React.FC = () => {
                     <ul className="space-y-2">
                       {(analysis.missingEvidence ?? []).map((item, idx) => <li key={idx} className="text-xs sm:text-sm text-neutral-300 leading-relaxed flex gap-2"><span className="text-neutral-500">•</span><span>{item.replace(/^\s*(?:[•●▪◦]\s*)+/, '').trim()}</span></li>)}
                     </ul>
-                  ) : <p className="text-xs text-neutral-500">A IA não indicou informações adicionais necessárias.</p>}
+                  ) : <p className="text-xs text-neutral-500">Não há informações adicionais necessárias no momento.</p>}
                 </div>
               </div>
 
@@ -838,7 +817,7 @@ export const ErrorExplainer: React.FC = () => {
                           {analysis.codeAfter}
                         </pre>
                         <p className="mt-3 text-[11px] text-neutral-500">
-                          Exemplo gerado pela IA. Ele não foi executado nem validado no seu projeto.
+                          Esta é uma sugestão. Revise e teste no seu projeto antes de aplicar.
                         </p>
                       </>
                     ) : (
