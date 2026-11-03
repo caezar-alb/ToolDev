@@ -36,7 +36,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Center: Centered Hammer Asset */}
-        <div className="absolute left-1/2 top-1/2 -tranneutral-x-1/2 -tranneutral-y-1/3 pointer-events-auto hidden md:block">
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-auto hidden md:block">
           <a
             href="/"
             onClick={(e) => {
@@ -49,7 +49,7 @@ export const Header: React.FC<HeaderProps> = ({
             <img
               src="/assets/aistudio/ForgeDev__1_-removebg-preview_24620fc2.png"
               alt="ForgeDev Hammer"
-              className={`w-24 sm:w-28 md:w-32 h-auto object-contain transform group-hover:scale-105 group-hover:rotate-[-42deg] transition-all duration-300 ${
+              className={`w-16 sm:w-20 md:w-24 max-h-16 h-auto object-contain transform group-hover:scale-105 group-hover:rotate-[-42deg] transition-all duration-300 ${
                 isGlowActive
                   ? 'drop-shadow-[0_0_22px_rgba(0,230,118,0.45)]'
                   : 'drop-shadow-[0_0_12px_rgba(0,0,0,0.8)]'
