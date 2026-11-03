@@ -272,15 +272,13 @@ export const QrGenerator: React.FC = () => {
       {/* Header */}
       <div>
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-1">
-          <span>QR Studio Completo</span>
-          <span aria-hidden="true">·</span>
-          <span>Modo Clássico Normal & Modo 3D Criativo</span>
+          <span>Personalize o seu código</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
           Gerador de QR Code
         </h1>
         <p className="mt-1 text-sm text-neutral-400">
-          Alterne entre o <strong>Modo Normal</strong> (padrão preto e branco, direto ao ponto) e o <strong>Modo Criativo & 3D</strong> (com logos reais de empresas, gradientes e perspectiva).
+          Alterne entre o <strong>Modo Normal</strong>, simples e direto ao ponto, e o <strong>Modo Criativo & 3D</strong>, com logos de marcas, gradientes e perspectiva.
         </p>
       </div>
 
@@ -534,7 +532,7 @@ export const QrGenerator: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-white flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-emerald-400" />
-                    <span>2. Logos Oficiais de Empresas</span>
+                    <span>2. Logos de marcas</span>
                   </h3>
                   {logoImage && (
                     <button
