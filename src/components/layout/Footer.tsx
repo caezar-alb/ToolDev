@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, Code2 } from 'lucide-react';
+import { Code2 } from 'lucide-react';
 import { TOOL_ROUTES } from '../../utils/seoRoutes';
 
 interface FooterProps {
@@ -24,9 +24,8 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
               Forge<span className="text-[#00e676]">Dev</span>
             </a>
             <span className="text-neutral-700 font-normal">|</span>
-            <span className="text-neutral-400 font-normal text-[11px] flex items-center gap-1">
-              <ShieldCheck className="h-3 w-3 text-[#00e676]" />
-              Recursos locais e execução protegida
+            <span className="text-neutral-400 font-normal text-[11px]">
+              Ferramentas para criar, organizar e trabalhar melhor.
             </span>
           </div>
 
