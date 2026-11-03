@@ -339,7 +339,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
                     className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#222222] border border-[#333333] text-[9px] font-mono font-bold text-neutral-400 group-hover:text-[#00e676] group-hover:border-[#00e676]/40 transition-colors"
                   >
                     <Lock className="w-2.5 h-2.5" />
-                    <span className="hidden sm:inline">IA</span>
+                    <span className="hidden sm:inline">Login</span>
                   </span>
                 </div>
               )}
