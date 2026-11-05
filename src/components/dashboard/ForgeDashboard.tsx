@@ -19,6 +19,7 @@ interface ToolItem {
   titleTop: string;
   titleBottom: string;
   description: string;
+  badge?: 'NOVO' | 'BETA' | 'TOP';
   iconType: 'sparkles' | 'qr' | 'folder' | 'converter' | 'kanban' | 'utilities' | 'bug' | 'ai';
   tags: string[];
 }
