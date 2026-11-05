@@ -31,6 +31,7 @@ interface AuthContextType {
   signUpWithEmail: (email: string, pass: string, displayName?: string) => Promise<User | null>;
   resendVerificationEmail: () => Promise<void>;
   refreshEmailVerification: () => Promise<boolean>;
+  cancelPendingEmailVerification: () => Promise<void>;
   signOut: () => Promise<void>;
   requireAuth: (action: () => void, toolName?: string) => boolean;
   getUserQuota: (toolId: 'ui-builder' | 'error-explainer') => Promise<UserQuotaResult>;
@@ -170,6 +171,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return true;
   };
 
+  const cancelPendingEmailVerification = async () => {
+    // Termina a sessão não verificada para permitir que a pessoa escolha outra conta.
+    await firebaseSignOut(auth);
+    setUser(null);
+    setEmailVerificationPending(false);
+    setPendingVerificationEmail(null);
+    setAuthModalMode('signin');
+    setAuthReason(null);
+    setIsAuthModalOpen(true);
+  };
+
   const signOut = async () => {
     await firebaseSignOut(auth);
     setUser(null);
@@ -206,7 +218,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       emailVerificationPending, pendingVerificationEmail,
       openAuthModal, closeAuthModal, signInWithGoogle, signInWithApple,
       signInWithEmail, signUpWithEmail, resendVerificationEmail,
-      refreshEmailVerification, signOut, requireAuth, getUserQuota, consumeUserQuota,
+      refreshEmailVerification, cancelPendingEmailVerification,
+      signOut, requireAuth, getUserQuota, consumeUserQuota,
     }}>
       {children}
     </AuthContext.Provider>
