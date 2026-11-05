@@ -233,14 +233,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
   };
 
   const handleToolClick = (tool: ToolItem) => {
-    if (tool.requiresAiAuth && !user) {
-      const toolName = `${tool.titleTop} ${tool.titleBottom}`;
-      openAuthModal(
-        'signin',
-        `Para acessar e utilizar o ${toolName} com IA, é obrigatório entrar com sua conta.`
-      );
-      return;
-    }
+    // As páginas de IA são públicas; o login é solicitado somente ao iniciar a geração.
     onSelectTab(tool.id);
   };
 
