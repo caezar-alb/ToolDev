@@ -31,7 +31,6 @@ import {
   AIProgressStatus,
 } from '../../utils/aiBackgroundRemoval.ts';
 import { generateTreeSample, generateHairSample } from '../../utils/sampleImages.ts';
-import { executeFoliageNeuralMatting, FoliageProgressStatus } from '../../utils/foliageNeuralMatting.ts';
 
 interface BackgroundRemoverProps {
   onSendToOrganizer?: (file: File) => void;
@@ -259,24 +258,20 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
     [mode, tolerance, feather, targetColor, despillStrength, saveUndoSnapshot]
   );
 
-  // Dynamic feather adjustment handler: allows increasing/decreasing edge softness in real time on ready image
+  // BiRefNet returns an alpha matte. Feather is applied to that matte without
+  // rerunning the model, preserving the neural result.
   const handleFeatherChange = (newFeather: number) => {
     setFeather(newFeather);
     const tgtCanvas = targetCanvasRef.current;
-    if (!tgtCanvas) return;
+    const baseImageData = baseUnfeatheredImageDataRef.current;
+    if (!tgtCanvas || !baseImageData) return;
+
     const tgtCtx = tgtCanvas.getContext('2d');
     if (!tgtCtx) return;
 
-    if (mode === 'foliage') {
-      runRemoval('foliage', undefined, newFeather, { tolerance, despillStrength, feather: newFeather });
-    } else if (baseUnfeatheredImageDataRef.current) {
-      // Instant update: restore base unfeathered cutout and re-apply newly chosen feather radius
-      tgtCtx.putImageData(baseUnfeatheredImageDataRef.current, 0, 0);
-      if (newFeather > 0) {
-        applyAlphaFeather(tgtCtx, tgtCanvas.width, tgtCanvas.height, newFeather);
-      }
-    } else if (mode !== 'ai' && mode !== 'brush') {
-      runRemoval(mode, undefined, newFeather);
+    tgtCtx.putImageData(baseImageData, 0, 0);
+    if (newFeather > 0) {
+      applyAlphaFeather(tgtCtx, tgtCanvas.width, tgtCanvas.height, newFeather);
     }
   };
 
@@ -287,7 +282,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
     saveUndoSnapshot();
     setIsProcessing(true);
     setAiError(null);
-    setAiStatus({ stage: 'Iniciando rede neural local...', percent: 8 });
+    setAiStatus({ stage: 'Iniciando BiRefNet; no primeiro uso será necessário baixar o modelo...', percent: 8 });
 
     try {
       const resultBlob = await removeBackgroundWithAI(imgFile, (status) => {
@@ -322,77 +317,12 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       if (requestId !== activeProcessingIdRef.current) return;
       console.warn('Fallback para recorte local:', err);
       const message = err instanceof Error ? err.message : 'Falha desconhecida na IA neural.';
-      setAiError(`A IA neural não ficou disponível (${message}). Foi aplicado um recorte local por conectividade de cores; revise o resultado antes de exportar.`);
+      setAiError(`O BiRefNet não ficou disponível (${message}). Foi aplicado um recorte local de contingência; revise cuidadosamente o resultado antes de exportar.`);
       setAiStatus(null);
       runRemoval('ai', undefined, feather);
     }
   };
 
-
-  // High-speed specialized foliage piercing & alpha-matting runner.
-  const handleExecuteFoliageAI = async (
-    imgFile = file,
-    activeFeather = feather,
-    activeTolerance = tolerance,
-    activeDespill = despillStrength
-  ) => {
-    if (!imgFile) return;
-    const srcCanvas = sourceCanvasRef.current;
-    const tgtCanvas = targetCanvasRef.current;
-    if (!srcCanvas || !tgtCanvas) return;
-
-    const requestId = ++activeProcessingIdRef.current;
-    saveUndoSnapshot();
-    setIsProcessing(true);
-    setHasFirstResult(false);
-    setAiError(null);
-    setAiStatus({ stage: 'Iniciando vazamento de folhas e galhos...', percent: 10 });
-
-    try {
-      await executeFoliageNeuralMatting(
-        srcCanvas,
-        tgtCanvas,
-        (status: FoliageProgressStatus) => {
-          if (requestId === activeProcessingIdRef.current) setAiStatus(status);
-        },
-        activeDespill,
-        activeTolerance,
-        activeFeather
-      );
-
-      if (requestId !== activeProcessingIdRef.current) return;
-      const targetContext = tgtCanvas.getContext('2d');
-      if (targetContext) {
-        baseUnfeatheredImageDataRef.current = targetContext.getImageData(
-          0, 0, tgtCanvas.width, tgtCanvas.height
-        );
-      }
-
-      setHasFirstResult(true);
-      setAiStatus({ stage: 'Vazamento de folhas concluído com sucesso!', percent: 100 });
-      window.setTimeout(() => {
-        if (requestId !== activeProcessingIdRef.current) return;
-        setAiStatus(null);
-        setIsProcessing(false);
-      }, 200);
-    } catch (error) {
-      if (requestId !== activeProcessingIdRef.current) return;
-      console.error('Falha no recorte de folhagens:', error);
-      const message = error instanceof Error ? error.message : 'Falha desconhecida.';
-      setAiError(
-        `Não foi possível concluir o vazamento de folhas: ${message}`
-      );
-      setHasFirstResult(false);
-    } finally {
-      if (requestId === activeProcessingIdRef.current) {
-        window.setTimeout(() => {
-          if (requestId === activeProcessingIdRef.current && !isProcessing) {
-            setAiStatus(null);
-          }
-        }, 300);
-      }
-    }
-  };
 
   // Helper to extract File from drag & drop (handles local files and images dragged from Google Images)
   const extractFileFromDrop = async (e: React.DragEvent): Promise<File | null> => {
@@ -444,32 +374,22 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
     return null;
   };
 
-  // Start background removal with chosen mode
+  // Every automatic preset now uses the same BiRefNet model. The presets
+  // remain as shortcuts for different image types; manual brush is unchanged.
   const handleStartMode = (selectedMode: 'ai' | 'foliage' | 'hair' | 'brush', targetFile = file) => {
     setMode(selectedMode);
     setAiError(null);
     if (!targetFile) return;
 
-    if (selectedMode === 'ai') {
-      handleExecuteAI(targetFile);
-    } else if (selectedMode === 'foliage') {
-      setTolerance(52);
-      setFeather(2);
-      setDespillStrength(92);
-      handleExecuteFoliageAI(targetFile, 2, 52, 92);
-    } else if (selectedMode === 'hair') {
-      setTolerance(36);
-      setFeather(2);
-      setDespillStrength(65);
-      setAiStatus({ stage: 'Cabelos Finos: Calculando matting suave para fios e pelos...', percent: 45 });
-      setIsProcessing(true);
-      runRemoval('hair', undefined, 2, { tolerance: 36, despillStrength: 65 });
-    } else if (selectedMode === 'brush') {
+    if (selectedMode === 'brush') {
       activeProcessingIdRef.current += 1;
       setIsProcessing(false);
       setAiStatus(null);
       setHasFirstResult(true);
+      return;
     }
+
+    handleExecuteAI(targetFile);
   };
 
   // Image initialization: renders image to canvas without automated guessing
@@ -548,16 +468,6 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
     }
   }, [initialFile]);
 
-  // Re-run the matching processing path when user adjusts a mode setting.
-  useEffect(() => {
-    if (!file || !hasFirstResult || isProcessing) return;
-    if (mode === 'foliage') {
-      handleExecuteFoliageAI(file);
-    } else if (mode !== 'ai' && mode !== 'brush') {
-      runRemoval(mode);
-    }
-  }, [tolerance, despillStrength, targetColor, mode]);
-
   const handleLoadTreeDemo = () => {
     const treeFile = generateTreeSample();
     handleFileSelected(treeFile, 'foliage');
@@ -622,22 +532,6 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       return;
     }
 
-    if (mode === 'foliage') {
-      return;
-    }
-
-    if (mode === 'hair') {
-      saveUndoSnapshot();
-      const srcCanvas = sourceCanvasRef.current;
-      const srcCtx = srcCanvas?.getContext('2d');
-      if (srcCtx) {
-        const pixel = srcCtx.getImageData(Math.floor(coords.x), Math.floor(coords.y), 1, 1).data;
-        const clickedColor = { r: pixel[0], g: pixel[1], b: pixel[2] };
-        setTargetColor(clickedColor);
-        runRemoval(mode, coords, feather, { targetColor: clickedColor });
-      }
-      return;
-    }
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -729,7 +623,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
           <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
             <span>Removedor de Fundo de Alta Precisão</span>
             <span className="text-[10px] font-mono uppercase bg-[#00e676]/15 text-[#00e676] px-2.5 py-0.5 rounded-full border border-[#00e676]/30">
-              Multimodo IA & Especialista
+              BiRefNet • IA no navegador
             </span>
           </h1>
           <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
@@ -894,9 +788,9 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                   Modo de Processamento:
                 </label>
                 <span className="text-[11px] text-[#00e676] font-mono">
-                  {mode === 'ai' && 'IA Neural ativa'}
-                  {mode === 'foliage' && 'Vazar Folhas ativo (furos vazados e tronco protegido)'}
-                  {mode === 'hair' && 'Cabelos Finos ativo'}
+                  {mode === 'ai' && 'BiRefNet (geral) ativo'}
+                  {mode === 'foliage' && 'BiRefNet (folhagens) ativo'}
+                  {mode === 'hair' && 'BiRefNet (cabelos) ativo'}
                   {mode === 'brush' && 'Edição Manual ativa'}
                 </span>
               </div>
@@ -915,10 +809,10 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 >
                   <div className="flex items-center gap-1.5 mb-1">
                     <Brain className="h-4 w-4 text-purple-400 shrink-0" />
-                    <span className="text-xs font-bold text-white">IA Neural</span>
+                    <span className="text-xs font-bold text-white">BiRefNet</span>
                   </div>
                   <span className="text-[10px] text-neutral-400 leading-tight">
-                    Imagens diversas, produtos e objetos
+                    Recorte neural de objetos e cenários
                   </span>
                 </button>
 
@@ -931,14 +825,14 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                       ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
                       : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
                   }`}
-                  title="Remove céu e luz entre folhas e galhos preservando o tronco"
+                  title="Preset BiRefNet para árvores, folhas e galhos"
                 >
                   <div className="flex items-center gap-1.5 mb-1">
                     <Trees className="h-4 w-4 text-[#00e676] shrink-0" />
                     <span className="text-xs font-bold text-white">Vazar Folhas</span>
                   </div>
                   <span className="text-[10px] text-neutral-400 leading-tight">
-                    Vaza aberturas entre folhas e protege tronco
+                    BiRefNet para vegetação e contornos naturais
                   </span>
                 </button>
 
@@ -951,14 +845,14 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                       ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
                       : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
                   }`}
-                  title="Matting suave para cabelos e pelos finos"
+                  title="Preset BiRefNet para retratos, cabelos e pelos"
                 >
                   <div className="flex items-center gap-1.5 mb-1">
                     <Scissors className="h-4 w-4 text-amber-400 shrink-0" />
                     <span className="text-xs font-bold text-white">Cabelos Finos</span>
                   </div>
                   <span className="text-[10px] text-neutral-400 leading-tight">
-                    Retratos, fios soltos e pelos finos
+                    BiRefNet para retratos e fios delicados
                   </span>
                 </button>
 
@@ -1076,31 +970,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
 
             {/* CONDITIONAL CONTROLS: Sliders appear AFTER first cutout result in gray card styling */}
             {hasFirstResult && !isProcessing && mode !== 'brush' && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-[#262626]">
-                {/* Tolerance */}
-                <div>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="text-neutral-300">Tolerância / Alcance</span>
-                    <span className="font-mono text-[#00e676] font-semibold">{tolerance}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="5"
-                    max="85"
-                    value={tolerance}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value);
-                      setTolerance(val);
-                      if (mode === 'foliage') {
-                        runRemoval('foliage', undefined, feather, { tolerance: val, despillStrength });
-                      } else if (mode === 'hair') {
-                        runRemoval('hair', undefined, feather, { tolerance: val, despillStrength });
-                      }
-                    }}
-                    className="w-full accent-[#00e676] cursor-pointer"
-                  />
-                </div>
-
+              <div className="grid grid-cols-1 gap-4 pt-3 border-t border-[#262626]">
                 {/* Suavidade da Borda (Feather) - Transparência gradual subpixel anti-serrilhado */}
                 <div>
                   <div className="flex justify-between text-xs mb-1">
@@ -1118,30 +988,6 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                   />
                 </div>
 
-                {/* Descontaminação de Cores / Despill */}
-                <div>
-                  <div className="flex justify-between text-xs mb-1">
-                    <span className="text-neutral-300">Descontaminação de Cores</span>
-                    <span className="font-mono text-[#00e676] font-semibold">{despillStrength}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    value={despillStrength}
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value);
-                      setDespillStrength(val);
-                      if (mode === 'foliage') {
-                        runRemoval('foliage', undefined, feather, { tolerance, despillStrength: val });
-                      } else if (mode === 'hair') {
-                        runRemoval('hair', undefined, feather, { tolerance, despillStrength: val });
-                      }
-                    }}
-                    className="w-full accent-[#00e676] cursor-pointer"
-                    title="Substitui luz ou cor do céu nas bordas semitransparentes pelas cores reais do interior das folhas (estilo Photoshop)"
-                  />
-                </div>
               </div>
             )}
 
