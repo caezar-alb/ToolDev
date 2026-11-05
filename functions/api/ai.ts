@@ -20,6 +20,32 @@ function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+async function readJsonLimited(request: Request, maxBytes: number): Promise<unknown> {
+  const declaredLength = Number(request.headers.get("Content-Length") || "0");
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    throw new Error("BODY_TOO_LARGE");
+  }
+  if (!request.body) throw new Error("INVALID_JSON");
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new Error("BODY_TOO_LARGE");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { throw new Error("INVALID_JSON"); }
+}
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -182,8 +208,11 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
 
   let payload: unknown;
   try {
-    payload = await request.json();
-  } catch {
+    payload = await readJsonLimited(request, 32 * 1024);
+  } catch (error) {
+    if (error instanceof Error && error.message === "BODY_TOO_LARGE") {
+      return jsonResponse({ error: "A solicitação excede o limite de 32 KB." }, 413);
+    }
     return jsonResponse({ error: "O corpo da requisição não contém um JSON válido." }, 400);
   }
 
