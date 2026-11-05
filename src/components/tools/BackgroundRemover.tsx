@@ -627,7 +627,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
             </span>
           </h1>
           <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
-            Arraste ou selecione qualquer imagem: escolha entre IA Neural, Vazar Folhas de árvores, Cabelos Finos ou Pincel Manual.
+            Arraste ou selecione qualquer imagem. Os perfis automáticos usam BiRefNet; o pincel permite retoques manuais.
           </p>
         </div>
 
@@ -1163,7 +1163,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                       Qual o tipo da imagem a ser recortada?
                     </h3>
                     <p className="text-xs text-neutral-400">
-                      Escolha o perfil que melhor combina com a imagem. Todos usam o BiRefNet:
+                      Escolha o perfil de imagem. Todos os perfis automáticos usam o BiRefNet:
                     </p>
                   </div>
 
@@ -1304,7 +1304,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
 
                   <div className="space-y-1.5">
                     <span className="text-[11px] font-mono uppercase tracking-wider text-[#00e676] bg-[#00e676]/10 px-2.5 py-0.5 rounded-full border border-[#00e676]/25">
-                      {mode === 'ai' ? 'Modo IA Neural' : mode === 'foliage' ? 'Modo Vazar Folhas' : mode === 'hair' ? 'Modo Cabelos Finos' : 'Modo Manual'}
+                      {mode === 'ai' ? 'BiRefNet • Geral' : mode === 'foliage' ? 'BiRefNet • Folhagens' : mode === 'hair' ? 'BiRefNet • Cabelos' : 'Modo Manual'}
                     </span>
                     <h3 className="text-lg font-bold text-white tracking-tight">
                       {mode === 'ai'
