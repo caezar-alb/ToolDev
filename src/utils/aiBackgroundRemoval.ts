@@ -1,5 +1,24 @@
-type OrtModule = typeof import('onnxruntime-web');
-type OrtInferenceSession = import('onnxruntime-web').InferenceSession;
+interface OrtTensorLike {
+  data: Float32Array;
+}
+
+interface OrtSessionLike {
+  inputNames: string[];
+  outputNames: string[];
+  run(feeds: Record<string, OrtTensorLike>): Promise<Record<string, OrtTensorLike>>;
+  release(): Promise<void>;
+}
+
+interface OrtRuntimeLike {
+  env: { logLevel: string };
+  Tensor: new (type: 'float32', data: Float32Array, dims: number[]) => OrtTensorLike;
+  InferenceSession: {
+    create(
+      model: Uint8Array,
+      options: { executionProviders: string[]; graphOptimizationLevel: 'all' }
+    ): Promise<OrtSessionLike>;
+  };
+}
 
 export interface AIProgressStatus {
   stage: string;
@@ -15,8 +34,8 @@ const MODEL_SIZE = 512;
 const PIXELS = MODEL_SIZE * MODEL_SIZE;
 
 type RuntimeBundle = {
-  ort: OrtModule;
-  session: OrtInferenceSession;
+  ort: OrtRuntimeLike;
+  session: OrtSessionLike;
   backend: 'webgpu' | 'wasm';
 };
 
@@ -82,7 +101,8 @@ async function downloadModel(
 async function createWasmRuntime(
   onProgress?: (status: AIProgressStatus) => void
 ): Promise<RuntimeBundle> {
-  const ort = await import('onnxruntime-web');
+  // @ts-expect-error onnxruntime-web 1.21 has declarations that TypeScript 7 cannot resolve through its exports map.
+  const ort = (await import('onnxruntime-web')) as unknown as OrtRuntimeLike;
   ort.env.logLevel = 'error';
 
   report(onProgress, 'Preparando o BiRefNet para processamento por CPU...', 12);
@@ -111,7 +131,8 @@ async function createWasmRuntime(
 async function createWebGpuRuntime(
   onProgress?: (status: AIProgressStatus) => void
 ): Promise<RuntimeBundle> {
-  const ort = (await import('onnxruntime-web/webgpu')) as OrtModule;
+  // @ts-expect-error onnxruntime-web 1.21 has declarations that TypeScript 7 cannot resolve through its exports map.
+  const ort = (await import('onnxruntime-web/webgpu')) as unknown as OrtRuntimeLike;
   ort.env.logLevel = 'error';
 
   report(onProgress, 'Preparando o BiRefNet para aceleração pela GPU...', 12);
