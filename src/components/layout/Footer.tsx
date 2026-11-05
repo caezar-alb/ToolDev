@@ -12,16 +12,16 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 font-semibold">
-            <Code2 className="h-4 w-4 text-[#00e676]" />
+            <Code2 className="h-4 w-4 text-[#016338]" />
             <a
               href="/"
               onClick={(e) => {
                 e.preventDefault();
                 onSelectTab('dashboard');
               }}
-              className="font-bold text-white hover:text-[#00e676] transition-colors"
+              className="font-bold text-white hover:text-[#016338] transition-colors"
             >
-              Forge<span className="text-[#00e676]">Dev</span>
+              Forge<span className="text-[#016338]">Dev</span>
             </a>
             <span className="text-neutral-700 font-normal">|</span>
             <span className="text-neutral-400 font-normal text-[11px]">
@@ -36,7 +36,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
                 e.preventDefault();
                 onSelectTab('dashboard');
               }}
-              className="hover:text-[#00e676] transition-colors"
+              className="hover:text-[#016338] transition-colors"
             >
               Início
             </a>
@@ -46,7 +46,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
                 e.preventDefault();
                 onSelectTab('ui-builder');
               }}
-              className="hover:text-[#00e676] transition-colors"
+              className="hover:text-[#016338] transition-colors"
             >
               Gerador de Interfaces
             </a>
@@ -56,7 +56,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
                 e.preventDefault();
                 onSelectTab('remover');
               }}
-              className="hover:text-[#00e676] transition-colors font-semibold text-neutral-300"
+              className="hover:text-[#016338] transition-colors font-semibold text-neutral-300"
             >
               Removedor de Fundo
             </a>
@@ -66,7 +66,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
                 e.preventDefault();
                 onSelectTab('errors');
               }}
-              className="hover:text-[#00e676] transition-colors"
+              className="hover:text-[#016338] transition-colors"
             >
               Explicador de Erros
             </a>
@@ -76,7 +76,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
                 e.preventDefault();
                 onSelectTab('qr');
               }}
-              className="hover:text-[#00e676] transition-colors"
+              className="hover:text-[#016338] transition-colors"
             >
               Gerador QR Code
             </a>
@@ -86,7 +86,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
                 e.preventDefault();
                 onSelectTab('organizer');
               }}
-              className="hover:text-[#00e676] transition-colors"
+              className="hover:text-[#016338] transition-colors"
             >
               Organizador de Assets
             </a>
@@ -96,7 +96,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
                 e.preventDefault();
                 onSelectTab('converter');
               }}
-              className="hover:text-[#00e676] transition-colors"
+              className="hover:text-[#016338] transition-colors"
             >
               Conversor de Imagens
             </a>
@@ -106,7 +106,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
                 e.preventDefault();
                 onSelectTab('kanban');
               }}
-              className="hover:text-[#00e676] transition-colors"
+              className="hover:text-[#016338] transition-colors"
             >
               Quadro de Tarefas
             </a>
@@ -116,7 +116,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
                 e.preventDefault();
                 onSelectTab('utilities');
               }}
-              className="hover:text-[#00e676] transition-colors"
+              className="hover:text-[#016338] transition-colors"
             >
               Utilitários Dev
             </a>
