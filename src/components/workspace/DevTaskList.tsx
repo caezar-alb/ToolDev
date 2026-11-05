@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  arrayUnion,
   collection,
   deleteField,
   doc,
@@ -310,6 +311,7 @@ export const DevTaskList: React.FC = () => {
       return;
     }
 
+    setPersonalTasks({});
     setPersonalTodoLoading(true);
     const personalRef = doc(db, 'personalTodos', user.uid);
     const unsubscribe = onSnapshot(
@@ -405,40 +407,45 @@ export const DevTaskList: React.FC = () => {
         if (!boardId) throw new Error('Convite inválido.');
         const boardRef = doc(db, 'kanbanBoards', boardId);
 
-        await runTransaction(db, async (transaction) => {
-          const freshInvite = await transaction.get(inviteRef);
-          const freshBoard = await transaction.get(boardRef);
-          if (!freshInvite.exists() || freshInvite.data().active !== true) {
-            throw new Error('Este convite foi revogado ou expirou.');
-          }
-          if (!freshBoard.exists() || freshBoard.data().share?.active !== true) {
-            throw new Error('O quadro não está mais aceitando convites.');
-          }
+        // A pessoa ainda não pertence ao quadro, então as regras corretamente
+        // impedem que ela leia o documento completo. O convite já foi validado
+        // acima; agora enviamos uma atualização atômica e deixamos as regras
+        // validar token, papel, limite de membros e estado do compartilhamento.
+        const role: MemberRole = inviteSnapshot.data().role === 'viewer' ? 'viewer' : 'editor';
+        const member: BoardMember = {
+          uid: user.uid,
+          name: user.displayName || user.email?.split('@')[0] || 'Membro',
+          email: user.email || '',
+          role,
+          joinedAt: Date.now(),
+        };
 
-          const boardData = freshBoard.data();
-          const memberUids: string[] = Array.isArray(boardData.memberUids) ? boardData.memberUids : [];
-          if (memberUids.includes(user.uid)) return;
-          if (memberUids.length >= LIMITS.membersPerBoard) {
-            throw new Error('Este quadro já atingiu o limite gratuito de 8 pessoas.');
-          }
-
-          const role: MemberRole = freshInvite.data().role === 'viewer' ? 'viewer' : 'editor';
-          const members = (boardData.members || {}) as Record<string, BoardMember>;
-          const member: BoardMember = {
-            uid: user.uid,
-            name: user.displayName || user.email?.split('@')[0] || 'Membro',
-            email: user.email || '',
-            role,
-            joinedAt: Date.now(),
-          };
-
-          transaction.update(boardRef, {
-            memberUids: [...memberUids, user.uid],
-            members: { ...members, [user.uid]: member },
+        try {
+          await updateDoc(boardRef, {
+            memberUids: arrayUnion(user.uid),
+            ['members.' + user.uid]: member,
             joinToken: token,
             updatedAt: Date.now(),
           });
-        });
+        } catch (joinError) {
+          // If this is a reused link, an existing member can read the board.
+          // For a new member, keep the original write error (the rules reject
+          // a revoked, malformed, or full-board invitation).
+          const code = (joinError as { code?: string })?.code;
+          if (code !== 'permission-denied') throw joinError;
+
+          let alreadyMember = false;
+          try {
+            const existingBoard = await getDoc(boardRef);
+            alreadyMember = existingBoard.exists()
+              && Array.isArray(existingBoard.data().memberUids)
+              && existingBoard.data().memberUids.includes(user.uid);
+          } catch {
+            // A non-member is not allowed to read the board; this is expected.
+          }
+
+          if (!alreadyMember) throw joinError;
+        }
 
         setShowPersonalTodo(false);
         setActiveBoardId(boardId);
@@ -489,13 +496,42 @@ export const DevTaskList: React.FC = () => {
     setSaveState('saving');
     setPageError('');
     try {
-      // Replace the entire tasks map. A recursive merge would keep keys that
-      // were removed from nextTasks (for example, completed tasks being cleared).
-      await setDoc(doc(db, 'personalTodos', user.uid), {
-        ownerUid: user.uid,
-        tasks: nextTasks,
-        updatedAt: Date.now(),
+      const personalRef = doc(db, 'personalTodos', user.uid);
+      const previousTasks = personalTasks;
+
+      await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(personalRef);
+        const latestTasks = snapshot.exists() && snapshot.data().tasks && typeof snapshot.data().tasks === 'object'
+          ? snapshot.data().tasks as Record<string, BoardTask>
+          : {};
+        const mergedTasks = { ...latestTasks };
+        const changedIds = new Set([...Object.keys(previousTasks), ...Object.keys(nextTasks)]);
+
+        // Apply only the keys changed by this action. This avoids replacing a
+        // newer list from another tab/device with an older local snapshot.
+        for (const taskId of changedIds) {
+          const before = previousTasks[taskId];
+          const after = nextTasks[taskId];
+          if (JSON.stringify(before) === JSON.stringify(after)) continue;
+
+          if (Object.prototype.hasOwnProperty.call(nextTasks, taskId)) {
+            mergedTasks[taskId] = after;
+          } else {
+            delete mergedTasks[taskId];
+          }
+        }
+
+        if (Object.keys(mergedTasks).length > 100) {
+          throw new Error('Seu To-do pessoal atingiu o limite de 100 tarefas.');
+        }
+
+        transaction.set(personalRef, {
+          ownerUid: user.uid,
+          tasks: mergedTasks,
+          updatedAt: Date.now(),
+        });
       });
+
       setSaveState('saved');
       return true;
     } catch (error) {
