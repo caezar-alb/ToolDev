@@ -442,7 +442,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
       };
       img.src = previewUrl;
     },
-    [runRemoval, handleExecuteFoliageAI]
+    [handleStartMode]
   );
 
   // File selection entry point
@@ -1137,11 +1137,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
               className={`max-w-full max-h-[580px] object-contain shadow-2xl transition-transform ${
                 isProcessing && !hasFirstResult ? 'opacity-0 pointer-events-none' : 'opacity-100'
               } ${
-                mode === 'foliage' || mode === 'hair'
-                  ? 'cursor-crosshair'
-                  : mode === 'brush'
-                  ? 'cursor-crosshair'
-                  : 'cursor-default'
+                mode === 'brush' ? 'cursor-crosshair' : 'cursor-default'
               }`}
               style={{ transform: `scale(${zoom})` }}
             />
@@ -1167,7 +1163,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                       Qual o tipo da imagem a ser recortada?
                     </h3>
                     <p className="text-xs text-neutral-400">
-                      Escolha o algoritmo especializado para obter o melhor acabamento:
+                      Escolha o perfil que melhor combina com a imagem. Todos usam o BiRefNet:
                     </p>
                   </div>
 
@@ -1312,11 +1308,11 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                     </span>
                     <h3 className="text-lg font-bold text-white tracking-tight">
                       {mode === 'ai'
-                        ? 'Processando com IA Neural...'
+                        ? 'Processando com BiRefNet...'
                         : mode === 'foliage'
-                        ? 'Reconhecendo árvore, céu e transparência das folhas...'
+                        ? 'Aplicando BiRefNet ao recorte de folhagens...'
                         : mode === 'hair'
-                        ? 'Calculando matting de cabelos finos...'
+                        ? 'Aplicando BiRefNet ao recorte de cabelos...'
                         : 'Preparando tela de edição...'}
                     </h3>
                     <p className="text-xs text-neutral-400">
@@ -1348,9 +1344,9 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
               <div className="absolute bottom-3 left-3 bg-[#141414]/90 backdrop-blur-md border border-[#2a2a2a] px-3 py-1.5 rounded-lg text-[11px] text-neutral-300 flex items-center gap-2 pointer-events-none">
                 <Crosshair className="h-3 w-3 text-[#00e676]" />
                 <span>
-                  {mode === 'ai' && 'Modo IA Neural. Contornos calculados por rede neural.'}
-                  {mode === 'foliage' && 'Vazar Folhas: IA identifica vegetação e céu, calcula transparência das bordas e remove a contaminação de cor.'}
-                  {mode === 'hair' && 'Modo Cabelos: clique no fundo perto dos fios para calibrar o matting.'}
+                  {mode === 'ai' && 'BiRefNet: segmentação neural automática para diferentes tipos de imagem.'}
+                  {mode === 'foliage' && 'Perfil Folhagens: BiRefNet aplicado a árvores, folhas e galhos.'}
+                  {mode === 'hair' && 'Perfil Cabelos: BiRefNet aplicado a retratos e fios delicados.'}
                   {mode === 'brush' && (brushSubMode === 'erase' ? 'Borracha: arraste com o mouse para apagar (rastro vermelho).' : 'Restaurar: arraste com o mouse para recuperar (rastro verde).')}
                 </span>
               </div>
