@@ -146,11 +146,11 @@ service cloud.firestore {
     }
 
     match /kanbanBoards/{boardId} {
-      // A signed-in user can open a board only as an owner, member, or via an active invite.
+      // Board documents contain private tasks and member data. Invitation links
+      // must never grant read access to this complete document.
       allow get: if isSignedIn() && (
         resource.data.ownerUid == request.auth.uid
-        || request.auth.uid in resource.data.memberUids
-        || (resource.data.share is map && resource.data.share.active == true)
+        || (resource.data.memberUids is list && request.auth.uid in resource.data.memberUids)
       );
 
       // The array-contains query in the app is scoped to the current user's membership.
