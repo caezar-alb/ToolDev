@@ -83,8 +83,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return result.user;
       }
       return null;
-    } catch (error) {
-      console.error('Google Sign-In Error:', error);
+    } catch (error: any) {
+      if (
+        error?.code === 'auth/popup-closed-by-user' ||
+        error?.code === 'auth/cancelled-popup-request'
+      ) {
+        // User voluntarily closed or cancelled the popup window. This is normal user behavior.
+        return null;
+      }
+      console.warn('Google Sign-In:', error?.message || error);
       throw error;
     }
   };
@@ -99,8 +106,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return result.user;
       }
       return null;
-    } catch (error) {
-      console.error('Apple Sign-In Error:', error);
+    } catch (error: any) {
+      if (
+        error?.code === 'auth/popup-closed-by-user' ||
+        error?.code === 'auth/cancelled-popup-request'
+      ) {
+        // User voluntarily closed or cancelled the popup window.
+        return null;
+      }
+      console.warn('Apple Sign-In:', error?.message || error);
       throw error;
     }
   };
@@ -115,8 +129,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return result.user;
       }
       return null;
-    } catch (error) {
-      console.error('Email Sign-In Error:', error);
+    } catch (error: any) {
+      console.warn('Email Sign-In:', error?.message || error);
       throw error;
     }
   };
@@ -138,8 +152,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return result.user;
       }
       return null;
-    } catch (error) {
-      console.error('Email Sign-Up Error:', error);
+    } catch (error: any) {
+      console.warn('Email Sign-Up:', error?.message || error);
       throw error;
     }
   };
@@ -147,8 +161,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     try {
       await firebaseSignOut(auth);
-    } catch (error) {
-      console.error('Sign-Out Error:', error);
+    } catch (error: any) {
+      console.warn('Sign-Out:', error?.message || error);
     }
   };
 

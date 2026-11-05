@@ -114,8 +114,10 @@ export const AuthModal: React.FC = () => {
     setErrorMessage(null);
     setInfoMessage(null);
     try {
-      await signInWithGoogle();
-      resetForm();
+      const user = await signInWithGoogle();
+      if (user) {
+        resetForm();
+      }
     } catch (err: any) {
       const msg = formatAuthError(err);
       if (msg) setErrorMessage(msg);
@@ -129,8 +131,10 @@ export const AuthModal: React.FC = () => {
     setErrorMessage(null);
     setInfoMessage(null);
     try {
-      await signInWithApple();
-      resetForm();
+      const user = await signInWithApple();
+      if (user) {
+        resetForm();
+      }
     } catch (err: any) {
       const code = err?.code;
       if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') {
