@@ -144,15 +144,6 @@ export const ErrorExplainer: React.FC = () => {
   };
 
   const handleAnalyze = async () => {
-    if (!user) {
-      pendingAnalysisRef.current = true;
-      openAuthModal(
-        'signin',
-        'Entre gratuitamente para analisar o erro. Seu texto e contexto permanecerão preenchidos.'
-      );
-      return;
-    }
-
     const currentError = errorInput.trim();
     const currentContext = contextInput.trim();
     const validation = validateErrorInput(currentError);
@@ -160,6 +151,15 @@ export const ErrorExplainer: React.FC = () => {
     if (isAnalyzing) return;
     if (!validation.valid) {
       setAnalysisError(validation.message || 'Cole uma mensagem de erro técnico válida.');
+      return;
+    }
+
+    if (!user) {
+      pendingAnalysisRef.current = true;
+      openAuthModal(
+        'signin',
+        'Entre gratuitamente para analisar o erro. Seu texto e contexto permanecerão preenchidos.'
+      );
       return;
     }
 
