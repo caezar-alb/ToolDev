@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import {
-  ShieldCheck,
   X,
-  Sparkles,
   Lock,
   Mail,
   User,
@@ -11,7 +9,6 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  CheckCircle2,
   AlertTriangle,
 } from 'lucide-react';
 
@@ -19,13 +16,11 @@ export const AuthModal: React.FC = () => {
   const {
     isAuthModalOpen,
     authModalMode,
-    authReason,
     closeAuthModal,
     signInWithGoogle,
     signInWithApple,
     signInWithEmail,
     signUpWithEmail,
-    openAuthModal,
   } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -34,7 +29,6 @@ export const AuthModal: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState<string | null>(null); // 'google' | 'apple' | 'email' | null
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   if (!isAuthModalOpen) return null;
 
@@ -45,7 +39,6 @@ export const AuthModal: React.FC = () => {
     setPassword('');
     setDisplayName('');
     setErrorMessage(null);
-    setInfoMessage(null);
     setShowPassword(false);
   };
 
@@ -81,7 +74,6 @@ export const AuthModal: React.FC = () => {
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
-    setInfoMessage(null);
 
     if (!email || !email.includes('@')) {
       setErrorMessage('Por favor, informe um e-mail válido.');
@@ -183,21 +175,10 @@ export const AuthModal: React.FC = () => {
           </h2>
           <p className="mt-1 text-xs text-neutral-400">
             {isSignUp
-              ? 'Cadastre-se gratuitamente para desbloquear as ferramentas com IA.'
-              : 'Acesse sua conta para usar o Gerador de UI, Explicador de Erros e mais.'}
+              ? 'Crie sua conta gratuitamente.'
+              : 'Entre na sua conta para continuar.'}
           </p>
         </div>
-
-        {/* Context-aware notice if triggered by an AI tool */}
-        {authReason && (
-          <div className="mb-4 rounded-xl border border-[#00e676]/30 bg-[#122218] p-3 text-xs text-[#b8f5d0] flex items-start gap-2.5">
-            <Sparkles className="w-4 h-4 text-[#00e676] shrink-0 mt-0.5" />
-            <div>
-              <span className="font-semibold text-white block mb-0.5">Acesso Exclusivo com IA</span>
-              <span>{authReason}</span>
-            </div>
-          </div>
-        )}
 
         {/* Tab switch between Sign In and Sign Up */}
         <div className="grid grid-cols-2 p-1 rounded-xl bg-[#1d1d1d] border border-[#282828] mb-4">
@@ -205,7 +186,6 @@ export const AuthModal: React.FC = () => {
             type="button"
             onClick={() => {
               setErrorMessage(null);
-              openAuthModal('signin', authReason || undefined);
             }}
             className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
               !isSignUp
@@ -219,7 +199,6 @@ export const AuthModal: React.FC = () => {
             type="button"
             onClick={() => {
               setErrorMessage(null);
-              openAuthModal('signup', authReason || undefined);
             }}
             className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
               isSignUp
@@ -236,12 +215,6 @@ export const AuthModal: React.FC = () => {
           <div className="mb-4 rounded-lg border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-300 flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
             <span>{errorMessage}</span>
-          </div>
-        )}
-
-        {infoMessage && (
-          <div className="mb-4 rounded-lg border border-neutral-700 bg-neutral-900 p-3 text-xs text-neutral-300">
-            {infoMessage}
           </div>
         )}
 
@@ -384,23 +357,7 @@ export const AuthModal: React.FC = () => {
           </button>
         </div>
 
-        {/* Benefits notice */}
-        <div className="mt-5 pt-3.5 border-t border-[#242424] space-y-2">
-          <div className="flex items-center gap-2 text-[11px] text-neutral-400">
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#00e676] shrink-0" />
-            <span>Limite individual de 7 requisições diárias de IA sincronizado no Firestore</span>
-          </div>
-          <div className="flex items-center gap-2 text-[11px] text-neutral-400">
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#00e676] shrink-0" />
-            <span>Acesso completo ao Gerador de Interfaces e Explicador de Erros</span>
-          </div>
-        </div>
 
-        {/* Security badge at bottom */}
-        <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-neutral-500 font-mono">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#00e676]" />
-          <span>Firebase Auth & Firestore • Cota Individual</span>
-        </div>
       </div>
     </div>
   );
