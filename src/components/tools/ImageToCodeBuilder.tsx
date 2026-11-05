@@ -227,11 +227,30 @@ export const ImageToCodeBuilder: React.FC = () => {
         }),
       });
 
-      const data = (await response.json()) as ApiResponse;
+      // Read the body as text first: some proxy/platform failures return an
+      // empty body or non-JSON HTML, which makes response.json() throw
+      // "Unexpected end of JSON input" and hides the real HTTP failure.
+      const responseText = await response.text();
+      let data: ApiResponse = {};
+      if (responseText.trim()) {
+        try {
+          data = JSON.parse(responseText) as ApiResponse;
+        } catch {
+          const detail = response.status
+            ? `O servidor respondeu com HTTP ${response.status}, mas retornou um conteúdo inválido.`
+            : "O servidor retornou uma resposta inválida.";
+          throw new Error(detail + " Tente novamente em instantes.");
+        }
+      } else if (!response.ok) {
+        throw new Error(`O servidor encerrou a solicitação sem resposta (HTTP ${response.status}). Verifique a conexão e tente novamente.`);
+      } else {
+        throw new Error("O servidor retornou uma resposta vazia. Tente novamente.");
+      }
+
       if (data.usage) setUsage(data.usage);
 
       if (!response.ok || !data.code) {
-        throw new Error(data.error || "Não foi possível gerar a interface.");
+        throw new Error(data.error || `Não foi possível gerar a interface (HTTP ${response.status}).`);
       }
 
       // The API already recorded this request in D1; no Firestore quota write is needed.
