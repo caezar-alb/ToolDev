@@ -35,7 +35,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
   onSelectTab,
   isGlowActive = true,
 }) => {
-  const { user, openAuthModal } = useAuth();
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
 
   // Detect user locale (defaults to pt-BR)
