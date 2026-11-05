@@ -40,7 +40,7 @@ interface BackgroundRemoverProps {
 export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOrganizer, initialFile }) => {
   const [file, setFile] = useState<File | null>(initialFile || null);
   const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
-  const [mode, setMode] = useState<'ai' | 'foliage' | 'hair' | 'brush'>('ai');
+  const [mode, setMode] = useState<'ai' | 'brush'>('ai');
   const [brushSubMode, setBrushSubMode] = useState<'erase' | 'restore'>('erase');
   const [brushSize, setBrushSize] = useState<number>(28);
   const [tolerance, setTolerance] = useState<number>(36);
@@ -230,7 +230,6 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
 
       saveUndoSnapshot();
       setIsProcessing(true);
-      setAiError(null);
 
       window.setTimeout(() => {
         if (requestId !== activeProcessingIdRef.current) return;
@@ -240,7 +239,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
           const tgtCtx = tgtCanvas.getContext('2d');
           if (tgtCtx) {
             baseUnfeatheredImageDataRef.current = tgtCtx.getImageData(0, 0, tgtCanvas.width, tgtCanvas.height);
-            if (activeFeather > 0 && options.mode !== 'foliage') {
+            if (activeFeather > 0) {
               applyAlphaFeather(tgtCtx, tgtCanvas.width, tgtCanvas.height, activeFeather);
             }
           }
@@ -374,9 +373,9 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
     return null;
   };
 
-  // Every automatic preset now uses the same BiRefNet model. The presets
-  // remain as shortcuts for different image types; manual brush is unchanged.
-  const handleStartMode = (selectedMode: 'ai' | 'foliage' | 'hair' | 'brush', targetFile = file) => {
+  // One automatic pipeline for every image, using BiRefNet.
+  // Manual brush editing remains available as an optional refinement step.
+  const handleStartMode = (selectedMode: 'ai' | 'brush', targetFile = file) => {
     setMode(selectedMode);
     setAiError(null);
     if (!targetFile) return;
@@ -394,7 +393,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
 
   // Image initialization: renders image to canvas without automated guessing
   const loadImageToCanvas = useCallback(
-    (imgFile: File, preferredMode?: 'ai' | 'foliage' | 'hair' | 'brush') => {
+    (imgFile: File, preferredMode?: 'ai' | 'brush') => {
       setAiError(null);
       setAiStatus(null);
 
@@ -446,7 +445,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
   );
 
   // File selection entry point
-  const handleFileSelected = (newFile: File, preferredMode?: 'ai' | 'foliage' | 'hair' | 'brush') => {
+  const handleFileSelected = (newFile: File, preferredMode?: 'ai' | 'brush') => {
     if (!newFile.type.startsWith('image/')) return;
     activeProcessingIdRef.current += 1;
     setHasFirstResult(false);
@@ -470,12 +469,12 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
 
   const handleLoadTreeDemo = () => {
     const treeFile = generateTreeSample();
-    handleFileSelected(treeFile, 'foliage');
+    handleFileSelected(treeFile, 'ai');
   };
 
   const handleLoadHairDemo = () => {
     const hairFile = generateHairSample();
-    handleFileSelected(hairFile, 'hair');
+    handleFileSelected(hairFile, 'ai');
   };
 
   // Coordinate mapper from event to target canvas coordinates
@@ -627,7 +626,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
             </span>
           </h1>
           <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
-            Arraste ou selecione qualquer imagem. Os perfis automáticos usam BiRefNet; o pincel permite retoques manuais.
+            Envie uma imagem para remover o fundo com BiRefNet e refine o resultado com o pincel, se necessário.
           </p>
         </div>
 
@@ -703,7 +702,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
             Arraste ou solte sua foto aqui para remover o fundo
           </h3>
           <p className="text-xs text-neutral-400 mt-1.5 max-w-md">
-            Solte qualquer imagem para escolher o modo ideal: IA Neural para fotos diversas, Vazar Folhas para árvores, Cabelos Finos ou Edição Manual.
+            Solte sua imagem para remover o fundo automaticamente com BiRefNet ou abra o pincel para edição manual.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
@@ -725,7 +724,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
               }}
               className="px-4 py-2 text-xs font-medium text-neutral-300 bg-[#262626] hover:bg-[#303030] border border-[#333333] rounded-lg transition-colors"
             >
-              Exemplo: Árvore & Céu
+              Testar árvore
             </button>
             <button
               type="button"
@@ -735,7 +734,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
               }}
               className="px-4 py-2 text-xs font-medium text-neutral-300 bg-[#262626] hover:bg-[#303030] border border-[#333333] rounded-lg transition-colors"
             >
-              Exemplo: Cabelo Fino
+              Testar cabelo
             </button>
           </div>
         </div>
@@ -781,100 +780,59 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
 
           {/* Main Controls Card in Charcoal Gray (#1a1a1a / #2a2a2a) */}
           <div className="p-4 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a] space-y-4 shadow-lg shadow-black/30">
-            {/* Mode Selector - 4 distinct modes with clear descriptions */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
+            {/* Unified BiRefNet pipeline and optional manual refinement */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
                 <label className="block text-xs font-semibold text-neutral-300">
-                  Modo de Processamento:
+                  Ferramenta:
                 </label>
                 <span className="text-[11px] text-[#00e676] font-mono">
-                  {mode === 'ai' && 'BiRefNet (geral) ativo'}
-                  {mode === 'foliage' && 'BiRefNet (folhagens) ativo'}
-                  {mode === 'hair' && 'BiRefNet (cabelos) ativo'}
-                  {mode === 'brush' && 'Edição Manual ativa'}
+                  {mode === 'ai' ? 'BiRefNet ativo' : 'Edição manual ativa'}
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1 rounded-xl bg-[#141414] border border-[#262626]">
-                {/* Mode 1: IA Neural */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 rounded-xl bg-[#141414] border border-[#262626]">
                 <button
                   type="button"
                   onClick={() => handleStartMode('ai')}
-                  className={`flex flex-col items-start p-2.5 rounded-lg text-left transition-all ${
+                  className={`flex items-center gap-3 p-3 rounded-lg text-left transition-all ${
                     mode === 'ai'
                       ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
                       : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
                   }`}
-                  title="Segmentação neural profunda automática"
+                  title="Remover o fundo automaticamente com BiRefNet"
                 >
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <Brain className="h-4 w-4 text-purple-400 shrink-0" />
-                    <span className="text-xs font-bold text-white">BiRefNet</span>
+                  <div className="h-10 w-10 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center shrink-0 text-purple-400">
+                    <Brain className="h-5 w-5" />
                   </div>
-                  <span className="text-[10px] text-neutral-400 leading-tight">
-                    Recorte neural de objetos e cenários
-                  </span>
+                  <div className="min-w-0 space-y-0.5">
+                    <span className="block text-xs font-bold text-white">Remoção automática</span>
+                    <span className="block text-[10px] text-neutral-400 leading-tight">
+                      Um único modelo BiRefNet para pessoas, produtos, animais, plantas e objetos.
+                    </span>
+                  </div>
                 </button>
 
-                {/* Mode 2: Vazar Folhas (Árvores) */}
-                <button
-                  type="button"
-                  onClick={() => handleStartMode('foliage')}
-                  className={`flex flex-col items-start p-2.5 rounded-lg text-left transition-all ${
-                    mode === 'foliage'
-                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
-                      : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
-                  }`}
-                  title="Preset BiRefNet para árvores, folhas e galhos"
-                >
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <Trees className="h-4 w-4 text-[#00e676] shrink-0" />
-                    <span className="text-xs font-bold text-white">Vazar Folhas</span>
-                  </div>
-                  <span className="text-[10px] text-neutral-400 leading-tight">
-                    BiRefNet para vegetação e contornos naturais
-                  </span>
-                </button>
-
-                {/* Mode 3: Cabelos Finos */}
-                <button
-                  type="button"
-                  onClick={() => handleStartMode('hair')}
-                  className={`flex flex-col items-start p-2.5 rounded-lg text-left transition-all ${
-                    mode === 'hair'
-                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
-                      : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
-                  }`}
-                  title="Preset BiRefNet para retratos, cabelos e pelos"
-                >
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <Scissors className="h-4 w-4 text-amber-400 shrink-0" />
-                    <span className="text-xs font-bold text-white">Cabelos Finos</span>
-                  </div>
-                  <span className="text-[10px] text-neutral-400 leading-tight">
-                    BiRefNet para retratos e fios delicados
-                  </span>
-                </button>
-
-                {/* Mode 4: Unified Apagar / Restaurar */}
                 <button
                   type="button"
                   onClick={() => handleStartMode('brush')}
-                  className={`flex flex-col items-start p-2.5 rounded-lg text-left transition-all ${
+                  className={`flex items-center gap-3 p-3 rounded-lg text-left transition-all ${
                     mode === 'brush'
                       ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
                       : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
                   }`}
-                  title="Ferramenta de refinamento manual com pincel e borracha"
+                  title="Ajustar manualmente a transparência com apagar e restaurar"
                 >
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <Eraser className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-                    <Paintbrush className="h-3.5 w-3.5 text-[#00e676] shrink-0" />
-                    <span className="text-xs font-bold text-white">Apagar / Restaurar</span>
+                  <div className="h-10 w-10 rounded-xl bg-[#262626] border border-[#383838] flex items-center justify-center shrink-0">
+                    <Eraser className="h-4 w-4 text-rose-400 mr-0.5" />
+                    <Paintbrush className="h-4 w-4 text-[#00e676]" />
                   </div>
-                  <span className="text-[10px] text-neutral-400 leading-tight">
-                    Refinamento e retoque manual livre
-                  </span>
+                  <div className="min-w-0 space-y-0.5">
+                    <span className="block text-xs font-bold text-white">Refinamento manual</span>
+                    <span className="block text-[10px] text-neutral-400 leading-tight">
+                      Apague ou restaure detalhes depois do recorte.
+                    </span>
+                  </div>
                 </button>
               </div>
             </div>
@@ -1151,120 +1109,57 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
               style={{ transform: `scale(${zoom})` }}
             />
 
-            {/* Immediate Mode Selection Modal upon image placement */}
+            {/* Initial action: unified BiRefNet removal or optional manual editing */}
             {!hasFirstResult && !isProcessing && file && (
               <div className="absolute inset-0 z-30 flex flex-col items-center justify-center p-4 sm:p-8 bg-[#121212]/92 backdrop-blur-md text-center overflow-y-auto">
-                <div className="max-w-xl w-full space-y-4 my-auto">
+                <div className="max-w-lg w-full space-y-4 my-auto">
                   <div className="space-y-1">
                     <span className="text-[10px] font-mono uppercase tracking-wider text-[#00e676] bg-[#00e676]/10 px-2.5 py-0.5 rounded-full border border-[#00e676]/25">
-                      Configuração do Recorte
+                      ForgeDev • BiRefNet
                     </span>
                     <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-                      Qual o tipo da imagem a ser recortada?
+                      Remover o fundo da imagem
                     </h3>
                     <p className="text-xs text-neutral-400">
-                      Escolha o perfil de imagem. Todos os perfis automáticos usam o BiRefNet:
+                      Um único modelo neural identifica automaticamente o objeto e calcula a transparência.
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left pt-1">
-                    {/* Card 1: IA Neural */}
-                    <button
-                      type="button"
-                      onClick={() => handleStartMode('ai')}
-                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#00e676]/15 cursor-pointer text-left"
-                    >
-                      <div className="h-10 w-10 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform text-purple-400">
-                        <Brain className="h-5 w-5" />
-                      </div>
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-white group-hover:text-[#00e676] transition-colors">
-                            IA Neural
-                          </span>
-                          <span className="text-[9px] bg-[#2a2a2a] text-neutral-300 px-1.5 py-0.2 rounded font-mono">
-                            Automático
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-neutral-400 leading-snug">
-                          Imagens diversas, produtos, objetos, animais e pessoas em geral.
-                        </p>
-                      </div>
-                    </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStartMode('ai')}
+                    className="group w-full p-4 rounded-xl bg-[#1c1c1c] border border-[#00e676]/45 hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-center gap-3 shadow-md hover:shadow-[#00e676]/15 text-left"
+                  >
+                    <div className="h-12 w-12 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center shrink-0 text-purple-400">
+                      <Brain className="h-6 w-6" />
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-0.5">
+                      <span className="block text-sm font-bold text-white group-hover:text-[#00e676] transition-colors">
+                        Remover fundo automaticamente
+                      </span>
+                      <span className="block text-[11px] text-neutral-400 leading-snug">
+                        BiRefNet com aceleração GPU quando disponível e fallback para CPU.
+                      </span>
+                    </div>
+                    <ArrowRight className="h-5 w-5 text-[#00e676] shrink-0" />
+                  </button>
 
-                    {/* Card 2: Vazar Folhas */}
-                    <button
-                      type="button"
-                      onClick={() => handleStartMode('foliage')}
-                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#00e676]/15 cursor-pointer text-left"
-                    >
-                      <div className="h-10 w-10 rounded-xl bg-[#00e676]/10 border border-[#00e676]/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform text-[#00e676]">
-                        <Trees className="h-5 w-5" />
-                      </div>
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-white group-hover:text-[#00e676] transition-colors">
-                            Vazar Folhas
-                          </span>
-                          <span className="text-[9px] bg-[#1a2e20] text-[#00e676] px-1.5 py-0.2 rounded font-mono border border-[#00e676]/25">
-                            Árvores & Plantas
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-neutral-400 leading-snug">
-                          IA semântica para árvores e plantas, com trimap, transparência das folhas e descontaminação das bordas.
-                        </p>
-                      </div>
-                    </button>
-
-                    {/* Card 3: Cabelos Finos */}
-                    <button
-                      type="button"
-                      onClick={() => handleStartMode('hair')}
-                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#00e676]/15 cursor-pointer text-left"
-                    >
-                      <div className="h-10 w-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform text-amber-400">
-                        <Scissors className="h-5 w-5" />
-                      </div>
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-white group-hover:text-[#00e676] transition-colors">
-                            Cabelos Finos
-                          </span>
-                          <span className="text-[9px] bg-[#2a2318] text-amber-400 px-1.5 py-0.2 rounded font-mono border border-amber-400/25">
-                            Retratos
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-neutral-400 leading-snug">
-                          Retratos com fios de cabelo finos, pelos e contornos translúcidos.
-                        </p>
-                      </div>
-                    </button>
-
-                    {/* Card 4: Apagar / Restaurar */}
-                    <button
-                      type="button"
-                      onClick={() => handleStartMode('brush')}
-                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#00e676]/15 cursor-pointer text-left"
-                    >
-                      <div className="h-10 w-10 rounded-xl bg-[#262626] border border-[#383838] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                        <Eraser className="h-4 w-4 text-rose-400 mr-0.5" />
-                        <Paintbrush className="h-4 w-4 text-[#00e676]" />
-                      </div>
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-white group-hover:text-[#00e676] transition-colors">
-                            Apagar / Restaurar
-                          </span>
-                          <span className="text-[9px] bg-[#2a2a2a] text-neutral-300 px-1.5 py-0.2 rounded font-mono">
-                            Manual
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-neutral-400 leading-snug">
-                          Edição manual com borracha, pincel verde/vermelho e Desfazer/Refazer.
-                        </p>
-                      </div>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleStartMode('brush')}
+                    className="w-full p-3 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#555] hover:bg-[#242424] transition-all flex items-center gap-3 text-left"
+                  >
+                    <div className="h-10 w-10 rounded-xl bg-[#262626] border border-[#383838] flex items-center justify-center shrink-0">
+                      <Eraser className="h-4 w-4 text-rose-400 mr-0.5" />
+                      <Paintbrush className="h-4 w-4 text-[#00e676]" />
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <span className="block text-xs font-bold text-white">Editar manualmente</span>
+                      <span className="block text-[11px] text-neutral-400">
+                        Abrir o pincel para apagar e restaurar áreas da imagem.
+                      </span>
+                    </div>
+                  </button>
                 </div>
               </div>
             )}
@@ -1289,10 +1184,8 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 <div className="relative z-10 max-w-md w-full flex flex-col items-center space-y-5">
                   <div className="relative">
                     <div className="h-20 w-20 rounded-2xl bg-[#00e676]/10 border border-[#00e676]/40 flex items-center justify-center shadow-[0_0_35px_rgba(0,230,118,0.25)]">
-                      {mode === 'foliage' ? (
-                        <Trees className="h-10 w-10 text-[#00e676] animate-pulse" />
-                      ) : mode === 'hair' ? (
-                        <Scissors className="h-10 w-10 text-amber-400 animate-pulse" />
+                      {mode === 'brush' ? (
+                        <Paintbrush className="h-10 w-10 text-[#00e676] animate-pulse" />
                       ) : (
                         <Brain className="h-10 w-10 text-purple-400 animate-pulse" />
                       )}
@@ -1304,16 +1197,10 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
 
                   <div className="space-y-1.5">
                     <span className="text-[11px] font-mono uppercase tracking-wider text-[#00e676] bg-[#00e676]/10 px-2.5 py-0.5 rounded-full border border-[#00e676]/25">
-                      {mode === 'ai' ? 'BiRefNet • Geral' : mode === 'foliage' ? 'BiRefNet • Folhagens' : mode === 'hair' ? 'BiRefNet • Cabelos' : 'Modo Manual'}
+                      {mode === 'ai' ? 'BiRefNet • Remoção automática' : 'Refinamento manual'}
                     </span>
                     <h3 className="text-lg font-bold text-white tracking-tight">
-                      {mode === 'ai'
-                        ? 'Processando com BiRefNet...'
-                        : mode === 'foliage'
-                        ? 'Aplicando BiRefNet ao recorte de folhagens...'
-                        : mode === 'hair'
-                        ? 'Aplicando BiRefNet ao recorte de cabelos...'
-                        : 'Preparando tela de edição...'}
+                      {mode === 'ai' ? 'Processando com BiRefNet...' : 'Preparando tela de edição...'}
                     </h3>
                     <p className="text-xs text-neutral-400">
                       {aiStatus?.stage || 'Separando primeiro plano e aplicando suavidade de borda padrão (2px)...'}
@@ -1344,9 +1231,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
               <div className="absolute bottom-3 left-3 bg-[#141414]/90 backdrop-blur-md border border-[#2a2a2a] px-3 py-1.5 rounded-lg text-[11px] text-neutral-300 flex items-center gap-2 pointer-events-none">
                 <Crosshair className="h-3 w-3 text-[#00e676]" />
                 <span>
-                  {mode === 'ai' && 'BiRefNet: segmentação neural automática para diferentes tipos de imagem.'}
-                  {mode === 'foliage' && 'Perfil Folhagens: BiRefNet aplicado a árvores, folhas e galhos.'}
-                  {mode === 'hair' && 'Perfil Cabelos: BiRefNet aplicado a retratos e fios delicados.'}
+                  {mode === 'ai' && 'BiRefNet: remoção automática unificada para diferentes categorias de imagem.'}
                   {mode === 'brush' && (brushSubMode === 'erase' ? 'Borracha: arraste com o mouse para apagar (rastro vermelho).' : 'Restaurar: arraste com o mouse para recuperar (rastro verde).')}
                 </span>
               </div>
