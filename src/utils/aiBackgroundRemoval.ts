@@ -1,4 +1,5 @@
-import type * as OrtTypes from 'onnxruntime-web';
+type OrtModule = typeof import('onnxruntime-web');
+type OrtInferenceSession = import('onnxruntime-web').InferenceSession;
 
 export interface AIProgressStatus {
   stage: string;
@@ -14,8 +15,8 @@ const MODEL_SIZE = 512;
 const PIXELS = MODEL_SIZE * MODEL_SIZE;
 
 type RuntimeBundle = {
-  ort: typeof OrtTypes;
-  session: OrtTypes.InferenceSession;
+  ort: OrtModule;
+  session: OrtInferenceSession;
   backend: 'webgpu' | 'wasm';
 };
 
@@ -110,7 +111,7 @@ async function createWasmRuntime(
 async function createWebGpuRuntime(
   onProgress?: (status: AIProgressStatus) => void
 ): Promise<RuntimeBundle> {
-  const ort = (await import('onnxruntime-web/webgpu')) as typeof OrtTypes;
+  const ort = (await import('onnxruntime-web/webgpu')) as OrtModule;
   ort.env.logLevel = 'error';
 
   report(onProgress, 'Preparando o BiRefNet para aceleração pela GPU...', 12);
