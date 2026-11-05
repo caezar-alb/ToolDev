@@ -9,7 +9,6 @@ import {
   Wrench,
   Bug,
   WandSparkles,
-  Lock,
 } from 'lucide-react';
 import { detectUserLocale } from '../../utils/i18n';
 import { useAuth } from '../../context/AuthContext';
@@ -22,8 +21,6 @@ interface ToolItem {
   description: string;
   iconType: 'sparkles' | 'qr' | 'folder' | 'converter' | 'kanban' | 'utilities' | 'bug' | 'ai';
   tags: string[];
-  badge?: 'NOVO' | 'BETA';
-  requiresAiAuth?: boolean;
 }
 
 interface ForgeDashboardProps {
@@ -69,7 +66,6 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       titleTop: 'GERADOR DE',
       titleBottom: 'INTERFACES (UI)',
       badge: 'NOVO',
-      requiresAiAuth: true,
       description: 'Gere código HTML, CSS e JavaScript funcional a partir de imagem ou prompt com IA.',
       iconType: 'ai',
       tags: ['gerador de ui', 'ui to code', 'interface', 'html', 'css', 'javascript', 'screenshot', 'design', 'codigo'],
@@ -88,7 +84,6 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       titleTop: 'EXPLICADOR',
       titleBottom: 'DE ERROS & CÓDIGO',
       badge: 'NOVO',
-      requiresAiAuth: true,
       description: 'Cole erros, bugs ou trechos de código para obter diagnóstico, solução e correção rápida.',
       iconType: 'bug',
       tags: ['explicador de erros', 'erros', 'debugger', 'stack trace', 'bug', 'terminal', 'diagnostico', 'ia'],
@@ -119,6 +114,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
     },
     {
       id: 'kanban',
+      badge: 'TOP',
       titleTop: 'QUADRO DE',
       titleBottom: 'TAREFAS & KANBAN',
       description: 'Gerencie tarefas, sprints, prioridades e estimativas de desenvolvimento com agilidade.',
@@ -317,29 +313,18 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
                     className={`px-3 py-0.5 rounded-b-md text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 border-b border-x ${
                       tool.badge === 'NOVO'
                         ? 'bg-[#142319] text-[#00e676] border-[#00e676]/50 shadow-[0_2px_10px_rgba(0,230,118,0.25)]'
-                        : 'bg-[#262626] text-neutral-300 border-[#3d3d3d] shadow-sm'
+                        : tool.badge === 'TOP'
+                          ? 'bg-[#142319] text-[#00e676] border-[#00e676]/50 shadow-[0_2px_10px_rgba(0,230,118,0.25)]'
+                          : 'bg-[#262626] text-neutral-300 border-[#3d3d3d] shadow-sm'
                     }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        tool.badge === 'NOVO' ? 'bg-[#00e676] animate-pulse' : 'bg-neutral-400'
+                        tool.badge === 'BETA' ? 'bg-neutral-400' : 'bg-[#00e676]'
                       }`}
                     />
                     <span>{tool.badge}</span>
                   </div>
-                </div>
-              )}
-
-              {/* Lock Indicator for AI tools when unauthenticated */}
-              {tool.requiresAiAuth && !user && (
-                <div className="absolute top-2.5 right-2.5 z-10">
-                  <span
-                    title="Requer Login"
-                    className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#222222] border border-[#333333] text-[9px] font-mono font-bold text-neutral-400 group-hover:text-[#00e676] group-hover:border-[#00e676]/40 transition-colors"
-                  >
-                    <Lock className="w-2.5 h-2.5" />
-                    <span className="hidden sm:inline">Login</span>
-                  </span>
                 </div>
               )}
 
