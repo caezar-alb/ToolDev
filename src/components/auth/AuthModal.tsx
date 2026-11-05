@@ -7,6 +7,7 @@ export const AuthModal: React.FC = () => {
     isAuthModalOpen, authModalMode, closeAuthModal, signInWithGoogle, signInWithApple,
     signInWithEmail, signUpWithEmail, openAuthModal, emailVerificationPending,
     pendingVerificationEmail, resendVerificationEmail, refreshEmailVerification,
+    cancelPendingEmailVerification,
   } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -78,6 +79,16 @@ export const AuthModal: React.FC = () => {
     } finally { setIsLoading(null); }
   };
 
+  const handleCancelPendingVerification = async () => {
+    setIsLoading('cancel'); setErrorMessage(null); setInfoMessage(null);
+    try {
+      await cancelPendingEmailVerification();
+      resetForm();
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Não foi possível encerrar essa sessão. Tente novamente.');
+    } finally { setIsLoading(null); }
+  };
+
   const handleCheckVerification = async () => {
     setIsLoading('check'); setErrorMessage(null); setInfoMessage(null);
     try {
@@ -139,7 +150,9 @@ export const AuthModal: React.FC = () => {
             <button type="button" onClick={handleResend} disabled={isLoading !== null} className="w-full py-2.5 rounded-xl border border-[#333] bg-[#202020] text-white text-xs font-bold disabled:opacity-50">
               {isLoading === 'resend' ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Reenviar e-mail de confirmação'}
             </button>
-            <button type="button" onClick={handleClose} className="w-full py-2 text-xs text-neutral-400 hover:text-white">Fechar</button>
+            <button type="button" onClick={handleCancelPendingVerification} disabled={isLoading !== null} className="w-full py-2.5 rounded-xl border border-[#48413a] bg-[#24211e] text-xs font-bold text-neutral-200 hover:bg-[#302a25] hover:text-white disabled:opacity-50">
+              {isLoading === 'cancel' ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Cancelar e voltar ao login'}
+            </button>
           </div>
         ) : (
           <>
