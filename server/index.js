@@ -1,0 +1,167 @@
+import express from "express";
+import { createServer as createHttpServer } from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const app = express();
+const httpServer = createHttpServer(app);
+
+app.disable("x-powered-by");
+
+const pagesApiOrigin = process.env.TOOLDEV_PAGES_API_ORIGIN || "https://tooldev-35l.pages.dev";
+
+function requestHasSameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+
+  try {
+    const originUrl = new URL(origin);
+    const forwardedHost = String(req.headers["x-forwarded-host"] || "")
+      .split(",")[0]
+      .trim();
+    const requestHost = forwardedHost || req.headers.host || "";
+    return originUrl.host.toLowerCase() === requestHost.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+function readDeviceCookie(cookieHeader) {
+  const match = String(cookieHeader || "").match(
+    /(?:^|;\\s*)forge_device=([A-Za-z0-9_-]{16,80})(?:;|$)/
+  );
+  return match ? match[1] : null;
+}
+
+async function relayToCloudflare(req, res, pathname, method) {
+  if (!requestHasSameOrigin(req)) {
+    return res.status(403).json({ error: "Origem não autorizada." });
+  }
+
+  let target;
+  try {
+    target = new URL(pathname, pagesApiOrigin);
+    if (target.protocol !== "https:") throw new Error("HTTPS_REQUIRED");
+  } catch {
+    return res.status(500).json({ error: "A configuração do serviço de IA é inválida." });
+  }
+
+  const headers = new Headers({ Accept: "application/json" });
+  const authorization = req.headers.authorization;
+  if (typeof authorization === "string" && /^Bearer\\s+\\S+$/i.test(authorization)) {
+    headers.set("Authorization", authorization);
+  }
+
+  if (method === "GET") {
+    const tool = String(req.query.tool || "");
+    if (tool !== "ui-builder" && tool !== "error-explainer") {
+      return res.status(400).json({ error: "Ferramenta inválida." });
+    }
+    target.searchParams.set("tool", tool);
+
+    const deviceId = readDeviceCookie(req.headers.cookie);
+    if (deviceId) headers.set("Cookie", "forge_device=" + deviceId);
+  } else {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 120000);
+  req.once("aborted", () => controller.abort());
+  res.once("close", () => {
+    if (!res.writableEnded) controller.abort();
+  });
+
+  try {
+    const upstream = await fetch(target, {
+      method,
+      headers,
+      body: method === "POST" ? JSON.stringify(req.body ?? {}) : undefined,
+      signal: controller.signal,
+    });
+
+    const responseBody = await upstream.text();
+    const contentType = upstream.headers.get("content-type");
+    const setCookie = upstream.headers.get("set-cookie");
+
+    res.status(upstream.status);
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Type", contentType || "application/json; charset=utf-8");
+    if (setCookie) res.setHeader("Set-Cookie", setCookie);
+
+    return res.send(responseBody);
+  } catch (error) {
+    if (req.aborted || res.destroyed) return;
+    const timedOut = controller.signal.aborted;
+    return res.status(timedOut ? 504 : 502).json({
+      error: timedOut
+        ? "O serviço de processamento demorou demais para responder. Tente novamente."
+        : "Não foi possível conectar ao serviço de processamento do ToolDev.",
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+app.get("/api/health", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ status: "ok", service: "tooldev-api-bridge" });
+});
+
+app.get("/api/usage", (req, res) => {
+  void relayToCloudflare(req, res, "/api/usage", "GET");
+});
+
+app.post(
+  "/api/ui-builder",
+  express.json({ limit: "12mb", strict: true }),
+  (req, res) => {
+    void relayToCloudflare(req, res, "/api/ui-builder", "POST");
+  }
+);
+
+app.post(
+  "/api/ai",
+  express.json({ limit: "64kb", strict: true }),
+  (req, res) => {
+    void relayToCloudflare(req, res, "/api/ai", "POST");
+  }
+);
+
+app.all("/api/*", (_req, res) => {
+  res.status(404).json({ error: "Rota de API não encontrada." });
+});
+
+const isProduction = process.env.NODE_ENV === "production";
+
+if (isProduction) {
+  const distDirectory = path.join(projectRoot, "dist");
+  app.use(express.static(distDirectory, { index: false }));
+  app.get("*", (_req, res) => {
+    res.sendFile(path.join(distDirectory, "index.html"));
+  });
+} else {
+  const { createServer: createViteServer } = await import("vite");
+  const vite = await createViteServer({
+    configFile: path.join(projectRoot, "vite.config.ts"),
+    server: {
+      middlewareMode: true,
+      hmr: process.env.DISABLE_HMR === "true" ? false : { server: httpServer },
+    },
+    appType: "spa",
+  });
+  app.use(vite.middlewares);
+}
+
+const port = Number(process.env.PORT || 3000);
+httpServer.listen(port, "0.0.0.0", () => {
+  console.log("ToolDev server listening on port " + port);
+});
+
+function shutdown() {
+  httpServer.close(() => process.exit(0));
+}
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);
