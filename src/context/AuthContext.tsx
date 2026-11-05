@@ -5,18 +5,14 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   updateProfile,
+  sendEmailVerification,
+  reload,
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
 import {
-  auth,
-  googleProvider,
-  appleProvider,
-  syncUserProfile,
-  getUserAiQuota,
-  consumeUserAiQuota,
-  AI_TOOL_LIMIT,
-  type UserQuotaResult,
+  auth, googleProvider, appleProvider, syncUserProfile, getUserAiQuota,
+  consumeUserAiQuota, AI_TOOL_LIMIT, type UserQuotaResult,
 } from '../lib/firebase';
 
 interface AuthContextType {
@@ -25,12 +21,16 @@ interface AuthContextType {
   isAuthModalOpen: boolean;
   authModalMode: 'signin' | 'signup';
   authReason: string | null;
+  emailVerificationPending: boolean;
+  pendingVerificationEmail: string | null;
   openAuthModal: (mode?: 'signin' | 'signup', reason?: string) => void;
   closeAuthModal: () => void;
   signInWithGoogle: () => Promise<User | null>;
   signInWithApple: () => Promise<User | null>;
   signInWithEmail: (email: string, pass: string) => Promise<User | null>;
   signUpWithEmail: (email: string, pass: string, displayName?: string) => Promise<User | null>;
+  resendVerificationEmail: () => Promise<void>;
+  refreshEmailVerification: () => Promise<boolean>;
   signOut: () => Promise<void>;
   requireAuth: (action: () => void, toolName?: string) => boolean;
   getUserQuota: (toolId: 'ui-builder' | 'error-explainer') => Promise<UserQuotaResult>;
@@ -41,24 +41,37 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [loading, setLoading] = useState(true);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'signin' | 'signup'>('signin');
   const [authReason, setAuthReason] = useState<string | null>(null);
+  const [emailVerificationPending, setEmailVerificationPending] = useState(false);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
+
+  const isPasswordAccount = (candidate: User) =>
+    candidate.providerData.some((provider) => provider.providerId === 'password');
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (currentUser && isPasswordAccount(currentUser)) {
+        try { await reload(currentUser); } catch { /* Auth state remains untrusted until refreshed. */ }
+        if (!currentUser.emailVerified) {
+          setUser(null);
+          setEmailVerificationPending(true);
+          setPendingVerificationEmail(currentUser.email);
+          setLoading(false);
+          return;
+        }
+      }
+      setEmailVerificationPending(false);
+      setPendingVerificationEmail(null);
       setUser(currentUser);
       setLoading(false);
       if (currentUser) {
-        try {
-          await syncUserProfile(currentUser);
-        } catch (err) {
-          console.warn('Failed to sync profile:', err);
-        }
+        try { await syncUserProfile(currentUser); }
+        catch (err) { console.warn('Failed to sync profile:', err); }
       }
     });
-
     return () => unsubscribe();
   }, []);
 
@@ -74,104 +87,98 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signInWithGoogle = async (): Promise<User | null> => {
-    try {
-      const result = await signInWithPopup(auth, googleProvider);
-      if (result.user) {
-        await syncUserProfile(result.user);
-        setIsAuthModalOpen(false);
-        setAuthReason(null);
-        return result.user;
-      }
-      return null;
-    } catch (error: any) {
-      if (
-        error?.code === 'auth/popup-closed-by-user' ||
-        error?.code === 'auth/cancelled-popup-request'
-      ) {
-        // User voluntarily closed or cancelled the popup window. This is normal user behavior.
-        return null;
-      }
-      console.warn('Google Sign-In:', error?.message || error);
-      throw error;
-    }
+    const result = await signInWithPopup(auth, googleProvider);
+    if (!result.user) return null;
+    await syncUserProfile(result.user);
+    setEmailVerificationPending(false);
+    setPendingVerificationEmail(null);
+    setIsAuthModalOpen(false);
+    setAuthReason(null);
+    return result.user;
   };
 
   const signInWithApple = async (): Promise<User | null> => {
-    try {
-      const result = await signInWithPopup(auth, appleProvider);
-      if (result.user) {
-        await syncUserProfile(result.user);
-        setIsAuthModalOpen(false);
-        setAuthReason(null);
-        return result.user;
-      }
-      return null;
-    } catch (error: any) {
-      if (
-        error?.code === 'auth/popup-closed-by-user' ||
-        error?.code === 'auth/cancelled-popup-request'
-      ) {
-        // User voluntarily closed or cancelled the popup window.
-        return null;
-      }
-      console.warn('Apple Sign-In:', error?.message || error);
-      throw error;
-    }
+    const result = await signInWithPopup(auth, appleProvider);
+    if (!result.user) return null;
+    await syncUserProfile(result.user);
+    setEmailVerificationPending(false);
+    setPendingVerificationEmail(null);
+    setIsAuthModalOpen(false);
+    setAuthReason(null);
+    return result.user;
   };
 
   const signInWithEmail = async (email: string, pass: string): Promise<User | null> => {
-    try {
-      const result = await signInWithEmailAndPassword(auth, email.trim(), pass);
-      if (result.user) {
-        await syncUserProfile(result.user);
-        setIsAuthModalOpen(false);
-        setAuthReason(null);
-        return result.user;
-      }
-      return null;
-    } catch (error: any) {
-      console.warn('Email Sign-In:', error?.message || error);
-      throw error;
+    const result = await signInWithEmailAndPassword(auth, email.trim(), pass);
+    await reload(result.user);
+    if (!result.user.emailVerified) {
+      await sendEmailVerification(result.user);
+      setUser(null);
+      setEmailVerificationPending(true);
+      setPendingVerificationEmail(result.user.email);
+      throw Object.assign(new Error('Confirme seu e-mail pelo link enviado antes de entrar.'), { code: 'auth/email-not-verified' });
     }
+    await syncUserProfile(result.user);
+    setEmailVerificationPending(false);
+    setPendingVerificationEmail(null);
+    setIsAuthModalOpen(false);
+    setAuthReason(null);
+    return result.user;
   };
 
   const signUpWithEmail = async (email: string, pass: string, displayName?: string): Promise<User | null> => {
-    try {
-      const result = await createUserWithEmailAndPassword(auth, email.trim(), pass);
-      if (result.user) {
-        if (displayName && displayName.trim()) {
-          try {
-            await updateProfile(result.user, { displayName: displayName.trim() });
-          } catch (profileErr) {
-            console.warn('Could not update displayName profile:', profileErr);
-          }
-        }
-        await syncUserProfile(result.user, { displayName: displayName?.trim() });
-        setIsAuthModalOpen(false);
-        setAuthReason(null);
-        return result.user;
-      }
-      return null;
-    } catch (error: any) {
-      console.warn('Email Sign-Up:', error?.message || error);
-      throw error;
+    const result = await createUserWithEmailAndPassword(auth, email.trim(), pass);
+    if (displayName?.trim()) {
+      try { await updateProfile(result.user, { displayName: displayName.trim() }); }
+      catch (profileErr) { console.warn('Could not update displayName profile:', profileErr); }
     }
+    await sendEmailVerification(result.user);
+    setUser(null);
+    setEmailVerificationPending(true);
+    setPendingVerificationEmail(result.user.email);
+    return result.user;
+  };
+
+  const resendVerificationEmail = async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser || !isPasswordAccount(currentUser)) {
+      throw new Error('Entre novamente com o e-mail e a senha para reenviar a confirmação.');
+    }
+    await reload(currentUser);
+    if (currentUser.emailVerified) {
+      setEmailVerificationPending(false);
+      setPendingVerificationEmail(null);
+      setUser(currentUser);
+      await syncUserProfile(currentUser);
+      return;
+    }
+    await sendEmailVerification(currentUser);
+  };
+
+  const refreshEmailVerification = async (): Promise<boolean> => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) return false;
+    await reload(currentUser);
+    if (!currentUser.emailVerified) return false;
+    await currentUser.getIdToken(true);
+    setEmailVerificationPending(false);
+    setPendingVerificationEmail(null);
+    setUser(currentUser);
+    await syncUserProfile(currentUser);
+    setIsAuthModalOpen(false);
+    setAuthReason(null);
+    return true;
   };
 
   const signOut = async () => {
-    try {
-      await firebaseSignOut(auth);
-    } catch (error: any) {
-      console.warn('Sign-Out:', error?.message || error);
-    }
+    await firebaseSignOut(auth);
+    setUser(null);
+    setEmailVerificationPending(false);
+    setPendingVerificationEmail(null);
   };
 
   const requireAuth = (action: () => void, toolName?: string): boolean => {
-    if (user) {
-      action();
-      return true;
-    }
-
+    if (user) { action(); return true; }
     const message = toolName
       ? `Para utilizar o ${toolName} com Inteligência Artificial, é obrigatório entrar com sua conta.`
       : 'Esta ferramenta com Inteligência Artificial requer login gratuito.';
@@ -179,54 +186,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return false;
   };
 
-  const getUserQuota = useCallback(
-    async (toolId: 'ui-builder' | 'error-explainer'): Promise<UserQuotaResult> => {
-      if (!user) {
-        return { limit: AI_TOOL_LIMIT, used: 0, remaining: AI_TOOL_LIMIT, resetAt: null };
-      }
-      try {
-        return await getUserAiQuota(user.uid, toolId);
-      } catch (err) {
-        console.warn('Error reading user quota:', err);
-        return { limit: AI_TOOL_LIMIT, used: 0, remaining: AI_TOOL_LIMIT, resetAt: null };
-      }
-    },
-    [user]
-  );
+  const getUserQuota = useCallback(async (toolId: 'ui-builder' | 'error-explainer'): Promise<UserQuotaResult> => {
+    if (!user) return { limit: AI_TOOL_LIMIT, used: 0, remaining: AI_TOOL_LIMIT, resetAt: null };
+    try { return await getUserAiQuota(user.uid, toolId); }
+    catch (err) {
+      console.warn('Error reading user quota:', err);
+      return { limit: AI_TOOL_LIMIT, used: 0, remaining: AI_TOOL_LIMIT, resetAt: null };
+    }
+  }, [user]);
 
-  const consumeUserQuota = useCallback(
-    async (toolId: 'ui-builder' | 'error-explainer'): Promise<{ allowed: boolean; quota: UserQuotaResult }> => {
-      if (!user) {
-        return {
-          allowed: false,
-          quota: { limit: AI_TOOL_LIMIT, used: AI_TOOL_LIMIT, remaining: 0, resetAt: null },
-        };
-      }
-      return await consumeUserAiQuota(user.uid, toolId);
-    },
-    [user]
-  );
+  const consumeUserQuota = useCallback(async (toolId: 'ui-builder' | 'error-explainer') => {
+    if (!user) return { allowed: false, quota: { limit: AI_TOOL_LIMIT, used: AI_TOOL_LIMIT, remaining: 0, resetAt: null } };
+    return await consumeUserAiQuota(user.uid, toolId);
+  }, [user]);
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        loading,
-        isAuthModalOpen,
-        authModalMode,
-        authReason,
-        openAuthModal,
-        closeAuthModal,
-        signInWithGoogle,
-        signInWithApple,
-        signInWithEmail,
-        signUpWithEmail,
-        signOut,
-        requireAuth,
-        getUserQuota,
-        consumeUserQuota,
-      }}
-    >
+    <AuthContext.Provider value={{
+      user, loading, isAuthModalOpen, authModalMode, authReason,
+      emailVerificationPending, pendingVerificationEmail,
+      openAuthModal, closeAuthModal, signInWithGoogle, signInWithApple,
+      signInWithEmail, signUpWithEmail, resendVerificationEmail,
+      refreshEmailVerification, signOut, requireAuth, getUserQuota, consumeUserQuota,
+    }}>
       {children}
     </AuthContext.Provider>
   );
@@ -234,8 +215,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
 };
