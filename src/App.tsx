@@ -18,7 +18,6 @@ import { ForgeDashboard } from './components/dashboard/ForgeDashboard.tsx';
 import { AdBlockGuard } from './components/adblock/AdBlockGuard.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { AuthModal } from './components/auth/AuthModal.tsx';
-import { AiToolAuthGate } from './components/auth/AiToolAuthGate.tsx';
 import {
   getRouteByPath,
   getRouteById,
@@ -150,24 +149,10 @@ export default function App() {
                   </a>
                 </div>
 
-                {/* AI Tools guarded with mandatory login */}
-                {currentTab === 'ui-builder' && (
-                  <AiToolAuthGate
-                    toolName="Gerador de Interfaces (UI)"
-                    toolDescription="Transforme capturas de tela e prompts em código HTML, CSS e JavaScript funcional"
-                  >
-                    <ImageToCodeBuilder />
-                  </AiToolAuthGate>
-                )}
+                {/* Ferramentas de IA públicas: autenticação solicitada somente ao iniciar uma geração. */}
+                {currentTab === 'ui-builder' && <ImageToCodeBuilder />}
 
-                {currentTab === 'errors' && (
-                  <AiToolAuthGate
-                    toolName="Explicador de Erros & IA Dev"
-                    toolDescription="Diagnostique mensagens de erro e gere soluções automáticas estruturadas com IA"
-                  >
-                    <ErrorExplainer />
-                  </AiToolAuthGate>
-                )}
+                {currentTab === 'errors' && <ErrorExplainer />}
 
                 {/* 100% Local tools (Free and unblocked) */}
                 {currentTab === 'remover' && (
