@@ -10,6 +10,27 @@ const MODEL = "qwen/qwen3.8-27b";
 const MAX_IMAGE = 8.5 * 1024 * 1024;
 const MAX_CODE = 100000;
 
+async function readJsonLimited(request: Request, maxBytes: number): Promise<unknown> {
+  const declaredLength = Number(request.headers.get("Content-Length") || "0");
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) throw new Error("BODY_TOO_LARGE");
+  if (!request.body) throw new Error("INVALID_JSON");
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) { await reader.cancel(); throw new Error("BODY_TOO_LARGE"); }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { throw new Error("INVALID_JSON"); }
+}
+
 function reply(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -140,13 +161,15 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return reply({ error: "Envie os dados no formato JSON." }, 415);
   }
 
-  const contentLength = Number(request.headers.get("Content-Length") || "0");
-  if (contentLength > 9 * 1024 * 1024) return reply({ error: "A imagem é muito grande. Use uma imagem de até 6 MB." }, 413);
-
+  // Base64 expands image payloads; allow up to 12 MiB total, but enforce
+  // the cap while streaming so a missing/falsified Content-Length cannot bypass it.
   let payload: unknown;
   try {
-    payload = await request.json();
-  } catch {
+    payload = await readJsonLimited(request, 12 * 1024 * 1024);
+  } catch (error) {
+    if (error instanceof Error && error.message === "BODY_TOO_LARGE") {
+      return reply({ error: "A solicitação excede o limite de 12 MB. Reduza o tamanho da imagem." }, 413);
+    }
     return reply({ error: "O corpo da requisição não contém um JSON válido." }, 400);
   }
 
