@@ -141,3 +141,23 @@ Requisições autenticadas podem forçar alocação e parse de corpos muito maio
 - Recomenda-se corrigir F-01 primeiro, corrigir F-02/remover o proxy de desenvolvimento e aplicar limites de stream nas APIs; depois executar testes de regras e SCA.
 
 **Conclusão:** não considerar o projeto aprovado para produção até corrigir F-01 e revalidar as regras do Firestore. Este relatório é uma revisão estática e precisa de validação técnica humana antes de qualquer deploy.
+
+
+## Remediação aplicada — 2026-11-05
+
+As seguintes alterações foram aplicadas diretamente na branch `main` após a revisão:
+
+- **F-01 (leitura de quadros):** a regra `allow get` em `kanbanBoards` agora permite leitura apenas ao proprietário e aos membros já cadastrados. O acesso público ao documento completo por `share.active` foi removido. **Impacto funcional conhecido:** o fluxo atual de entrada por convite ainda tenta ler o documento completo antes de adicionar o novo membro; portanto, novos convites podem falhar até que seja implementado um endpoint confiável (Cloudflare Function com credencial administrativa protegida) ou uma estrutura separada de metadados públicos. Essa limitação é intencional para não manter a exposição de tarefas e dados de membros. Convites existentes para membros já adicionados continuam sujeitos às permissões normais.
+- **F-02 (proxy SSRF de desenvolvimento):** o middleware `/api/proxy-image` foi removido do `vite.config.ts`; não existe mais proxy arbitrário de URL nesse servidor Vite.
+- **F-03 (corpo HTTP):** as rotas `/api/ai` e `/api/ui-builder` agora leem o corpo em streaming e interrompem a leitura ao exceder 32 KB e 12 MiB, respectivamente. O limite não depende apenas do cabeçalho `Content-Length`.
+- **Exposição de dados no console:** `handleFirestoreError` em `src/lib/firebase.ts` deixou de registrar UID, e-mail, estado de verificação, tenant e provedores de autenticação. O console registra somente operação, caminho e código do erro.
+
+### Firebase Web API key e DevTools
+
+A chave `apiKey` em `firebase-applet-config.json` é uma chave de identificação do projeto Firebase para clientes Web e, por desenho, fica visível no bundle e nas requisições do navegador. Ela não é uma senha de conta nem substitui as regras de segurança. Deve ser restringida no Google Cloud Console às origens/domínios oficiais do ToolDev e às APIs estritamente necessárias (Firebase Authentication / Identity Toolkit e APIs Firebase utilizadas). Não foi possível aplicar essa restrição pelo repositório; é uma configuração no console do projeto.
+
+O Firebase Web SDK mantém tokens de sessão no navegador para autenticar as chamadas do próprio usuário. O proprietário da sessão pode inspecionar seus próprios dados e tokens no DevTools/armazenamento local; isso não significa que a sessão de outro usuário esteja exposta. Remover essa visibilidade exige migrar a autenticação para uma arquitetura de sessão server-side com cookies `HttpOnly`, `Secure` e `SameSite`, não apenas ocultar variáveis no frontend. Nunca registrar, retornar ou compartilhar ID tokens/refresh tokens, senhas ou chaves privadas.
+
+### Validação pendente
+
+As alterações foram commitadas, mas ainda precisam passar pelo workflow de qualidade/build e por testes no Firebase/Cloudflare. A entrada por convite precisa ser redesenhada antes de considerar F-01 totalmente encerrada sem regressão funcional. A revisão continua sendo estática; não foi realizado pentest dinâmico nem auditoria das restrições configuradas no Google Cloud Console.
