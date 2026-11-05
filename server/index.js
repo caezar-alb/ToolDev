@@ -29,7 +29,7 @@ function requestHasSameOrigin(req) {
 
 function readDeviceCookie(cookieHeader) {
   const match = String(cookieHeader || "").match(
-    /(?:^|;\\s*)forge_device=([A-Za-z0-9_-]{16,80})(?:;|$)/
+    /(?:^|;\s*)forge_device=([A-Za-z0-9_-]{16,80})(?:;|$)/
   );
   return match ? match[1] : null;
 }
@@ -49,7 +49,7 @@ async function relayToCloudflare(req, res, pathname, method) {
 
   const headers = new Headers({ Accept: "application/json" });
   const authorization = req.headers.authorization;
-  if (typeof authorization === "string" && /^Bearer\\s+\\S+$/i.test(authorization)) {
+  if (typeof authorization === "string" && /^Bearer\s+\S+$/i.test(authorization)) {
     headers.set("Authorization", authorization);
   }
 
