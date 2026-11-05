@@ -98,14 +98,14 @@ export default function App() {
   return (
     <AuthProvider>
       <AdBlockGuard>
-        <div className="min-h-screen relative flex flex-col bg-[#111111] text-neutral-100 selection:bg-[#016338]/20 selection:text-[#016338] transition-colors duration-300">
+        <div className="min-h-screen relative flex flex-col bg-[#111111] text-neutral-100 selection:bg-[#00e676]/20 selection:text-[#00e676] transition-colors duration-300">
           {/* Atmospheric Depth Gradients in #111111 and Charcoal Gray */}
           <div className="absolute inset-0 pointer-events-none -z-10 overflow-hidden">
             {/* Top-center radial illumination providing spatial 3D depth */}
             <div
               className={`absolute top-0 left-1/2 -translate-x-1/2 w-[1100px] h-[550px] blur-[60px] transition-all duration-500 ${
                 isGlowActive
-                  ? 'bg-[radial-gradient(ellipse_at_top,rgba(1,99,56,0.025)_0%,rgba(26,26,26,0.6)_50%,transparent_80%)] opacity-100'
+                  ? 'bg-[radial-gradient(ellipse_at_top,rgba(0,230,118,0.08)_0%,rgba(26,26,26,0.6)_50%,transparent_80%)] opacity-100'
                   : 'bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.03)_0%,rgba(26,26,26,0.4)_50%,transparent_80%)] opacity-70'
               }`}
             />
@@ -113,7 +113,7 @@ export default function App() {
             <div
               className={`absolute -top-8 -right-16 w-[820px] h-[520px] blur-[70px] transition-opacity duration-500 ${
                 isGlowActive
-                  ? 'bg-[radial-gradient(ellipse_at_top_right,rgba(1,99,56,0.035)_0%,rgba(1,99,56,0.012)_34%,transparent_74%)] opacity-100'
+                  ? 'bg-[radial-gradient(ellipse_at_top_right,rgba(0,230,118,0.09)_0%,rgba(0,230,118,0.03)_34%,transparent_74%)] opacity-100'
                   : 'opacity-0'
               }`}
             />
@@ -143,7 +143,7 @@ export default function App() {
                       e.preventDefault();
                       handleSelectTab('dashboard');
                     }}
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition-colors hover:text-[#016338]"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition-colors hover:text-[#00e676]"
                   >
                     <span className="text-base">←</span>
                     <span>Voltar ao início</span>
