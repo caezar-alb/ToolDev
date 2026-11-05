@@ -728,7 +728,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
             <span>Removedor de Fundo de Alta Precisão</span>
-            <span className="text-[10px] font-mono uppercase bg-[#00e676]/15 text-[#00e676] px-2.5 py-0.5 rounded-full border border-[#00e676]/30">
+            <span className="text-[10px] font-mono uppercase bg-[#016338]/15 text-[#016338] px-2.5 py-0.5 rounded-full border border-[#016338]/30">
               Multimodo IA & Especialista
             </span>
           </h1>
@@ -742,17 +742,17 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
           <button
             type="button"
             onClick={handleLoadTreeDemo}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-[#1e1e1e] border border-[#2e2e2e] hover:border-[#00e676]/60 hover:text-white rounded-lg transition-colors shadow-sm"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-[#1e1e1e] border border-[#2e2e2e] hover:border-[#016338]/60 hover:text-white rounded-lg transition-colors shadow-sm"
             title="Carregar árvore com céu entre folhas para testar o recorte"
           >
-            <Trees className="h-3.5 w-3.5 text-[#00e676]" />
+            <Trees className="h-3.5 w-3.5 text-[#016338]" />
             <span>Testar Árvore (Entre Folhas)</span>
           </button>
 
           <button
             type="button"
             onClick={handleLoadHairDemo}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-[#1e1e1e] border border-[#2e2e2e] hover:border-[#00e676]/60 hover:text-white rounded-lg transition-colors shadow-sm"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-[#1e1e1e] border border-[#2e2e2e] hover:border-[#016338]/60 hover:text-white rounded-lg transition-colors shadow-sm"
             title="Carregar retrato com fios finos de cabelo para testar matting"
           >
             <Scissors className="h-3.5 w-3.5 text-amber-400" />
@@ -791,8 +791,8 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
           }}
           className={`cursor-pointer flex flex-col items-center justify-center p-12 border-2 border-dashed rounded-2xl transition-all text-center min-h-[460px] ${
             isDragging
-              ? 'border-[#00e676] bg-[#222222] ring-2 ring-[#00e676]/30 shadow-[0_0_30px_rgba(0,230,118,0.15)] scale-[1.005]'
-              : 'border-[#2a2a2a] bg-[#1a1a1a] hover:border-[#00e676]/60 hover:bg-[#202020] shadow-lg shadow-black/40'
+              ? 'border-[#016338] bg-[#222222] ring-2 ring-[#016338]/30 shadow-[0_0_30px_rgba(1,99,56,0.15)] scale-[1.005]'
+              : 'border-[#2a2a2a] bg-[#1a1a1a] hover:border-[#016338]/60 hover:bg-[#202020] shadow-lg shadow-black/40'
           }`}
         >
           <input
@@ -802,7 +802,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
             className="hidden"
             onChange={(e) => e.target.files?.[0] && handleFileSelected(e.target.files[0])}
           />
-          <div className="h-16 w-16 rounded-2xl bg-[#00e676]/10 text-[#00e676] flex items-center justify-center mb-3.5 border border-[#00e676]/30 shadow-[0_0_25px_rgba(0,230,118,0.2)]">
+          <div className="h-16 w-16 rounded-2xl bg-[#016338]/10 text-[#016338] flex items-center justify-center mb-3.5 border border-[#016338]/30 shadow-[0_0_25px_rgba(1,99,56,0.2)]">
             <UploadCloud className="h-8 w-8" />
           </div>
           <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
@@ -819,7 +819,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 e.stopPropagation();
                 fileInputRef.current?.click();
               }}
-              className="px-4 py-2 text-xs font-semibold text-black bg-[#00e676] hover:bg-[#00c853] rounded-lg shadow-md transition-colors"
+              className="px-4 py-2 text-xs font-semibold text-black bg-[#016338] hover:bg-[#014d2b] rounded-lg shadow-md transition-colors"
             >
               Selecionar Foto do Computador
             </button>
@@ -876,8 +876,8 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
         >
           {/* Global Drag-and-Drop overlay when dragging a new file into the workspace */}
           {isDragging && (
-            <div className="absolute inset-0 z-50 rounded-2xl bg-[#121212]/92 border-2 border-dashed border-[#00e676] flex flex-col items-center justify-center p-8 text-center backdrop-blur-sm pointer-events-none">
-              <div className="h-16 w-16 rounded-2xl bg-[#00e676]/10 text-[#00e676] flex items-center justify-center mb-3.5 border border-[#00e676]/30 shadow-[0_0_25px_rgba(0,230,118,0.25)] animate-bounce">
+            <div className="absolute inset-0 z-50 rounded-2xl bg-[#121212]/92 border-2 border-dashed border-[#016338] flex flex-col items-center justify-center p-8 text-center backdrop-blur-sm pointer-events-none">
+              <div className="h-16 w-16 rounded-2xl bg-[#016338]/10 text-[#016338] flex items-center justify-center mb-3.5 border border-[#016338]/30 shadow-[0_0_25px_rgba(1,99,56,0.25)] animate-bounce">
                 <UploadCloud className="h-8 w-8" />
               </div>
               <h3 className="text-lg font-bold text-white tracking-tight">Solte a nova imagem para remover o fundo</h3>
@@ -893,7 +893,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 <label className="block text-xs font-semibold text-neutral-300">
                   Modo de Processamento:
                 </label>
-                <span className="text-[11px] text-[#00e676] font-mono">
+                <span className="text-[11px] text-[#016338] font-mono">
                   {mode === 'ai' && 'IA Neural ativa'}
                   {mode === 'foliage' && 'Vazar Folhas ativo (furos vazados e tronco protegido)'}
                   {mode === 'hair' && 'Cabelos Finos ativo'}
@@ -908,7 +908,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                   onClick={() => handleStartMode('ai')}
                   className={`flex flex-col items-start p-2.5 rounded-lg text-left transition-all ${
                     mode === 'ai'
-                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
+                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#016338]/50'
                       : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
                   }`}
                   title="Segmentação neural profunda automática"
@@ -928,13 +928,13 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                   onClick={() => handleStartMode('foliage')}
                   className={`flex flex-col items-start p-2.5 rounded-lg text-left transition-all ${
                     mode === 'foliage'
-                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
+                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#016338]/50'
                       : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
                   }`}
                   title="Remove céu e luz entre folhas e galhos preservando o tronco"
                 >
                   <div className="flex items-center gap-1.5 mb-1">
-                    <Trees className="h-4 w-4 text-[#00e676] shrink-0" />
+                    <Trees className="h-4 w-4 text-[#016338] shrink-0" />
                     <span className="text-xs font-bold text-white">Vazar Folhas</span>
                   </div>
                   <span className="text-[10px] text-neutral-400 leading-tight">
@@ -948,7 +948,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                   onClick={() => handleStartMode('hair')}
                   className={`flex flex-col items-start p-2.5 rounded-lg text-left transition-all ${
                     mode === 'hair'
-                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
+                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#016338]/50'
                       : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
                   }`}
                   title="Matting suave para cabelos e pelos finos"
@@ -968,14 +968,14 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                   onClick={() => handleStartMode('brush')}
                   className={`flex flex-col items-start p-2.5 rounded-lg text-left transition-all ${
                     mode === 'brush'
-                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#00e676]/50'
+                      ? 'bg-[#262626] text-white border border-[#3e3e3e] shadow-sm ring-1 ring-[#016338]/50'
                       : 'text-neutral-400 hover:text-white hover:bg-[#1e1e1e]'
                   }`}
                   title="Ferramenta de refinamento manual com pincel e borracha"
                 >
                   <div className="flex items-center gap-1.5 mb-1">
                     <Eraser className="h-3.5 w-3.5 text-rose-400 shrink-0" />
-                    <Paintbrush className="h-3.5 w-3.5 text-[#00e676] shrink-0" />
+                    <Paintbrush className="h-3.5 w-3.5 text-[#016338] shrink-0" />
                     <span className="text-xs font-bold text-white">Apagar / Restaurar</span>
                   </div>
                   <span className="text-[10px] text-neutral-400 leading-tight">
@@ -1007,7 +1007,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                     onClick={() => setBrushSubMode('restore')}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md font-medium transition-all ${
                       brushSubMode === 'restore'
-                        ? 'bg-[#18261c] text-[#00e676] border border-[#00e676]/40 font-semibold shadow-sm'
+                        ? 'bg-[#18261c] text-[#016338] border border-[#016338]/40 font-semibold shadow-sm'
                         : 'text-neutral-400 hover:text-white'
                     }`}
                   >
@@ -1028,7 +1028,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                     max="100"
                     value={brushSize}
                     onChange={(e) => setBrushSize(parseInt(e.target.value))}
-                    className="w-24 sm:w-32 accent-[#00e676] cursor-pointer"
+                    className="w-24 sm:w-32 accent-[#016338] cursor-pointer"
                   />
                   <div
                     className="rounded-full border border-neutral-500 shrink-0 shadow-sm"
@@ -1081,7 +1081,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 <div>
                   <div className="flex justify-between text-xs mb-1">
                     <span className="text-neutral-300">Tolerância / Alcance</span>
-                    <span className="font-mono text-[#00e676] font-semibold">{tolerance}%</span>
+                    <span className="font-mono text-[#016338] font-semibold">{tolerance}%</span>
                   </div>
                   <input
                     type="range"
@@ -1097,7 +1097,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                         runRemoval('hair', undefined, feather, { tolerance: val, despillStrength });
                       }
                     }}
-                    className="w-full accent-[#00e676] cursor-pointer"
+                    className="w-full accent-[#016338] cursor-pointer"
                   />
                 </div>
 
@@ -1105,7 +1105,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 <div>
                   <div className="flex justify-between text-xs mb-1">
                     <span className="text-neutral-300 font-medium">Bordas Semitransparentes (Feather)</span>
-                    <span className="font-mono text-[#00e676] font-bold">{feather}px</span>
+                    <span className="font-mono text-[#016338] font-bold">{feather}px</span>
                   </div>
                   <input
                     type="range"
@@ -1113,7 +1113,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                     max="8"
                     value={feather}
                     onChange={(e) => handleFeatherChange(parseInt(e.target.value))}
-                    className="w-full accent-[#00e676] cursor-pointer"
+                    className="w-full accent-[#016338] cursor-pointer"
                     title="Suaviza as bordas com transparência subpixel, eliminando a linha de contorno rígida"
                   />
                 </div>
@@ -1122,7 +1122,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 <div>
                   <div className="flex justify-between text-xs mb-1">
                     <span className="text-neutral-300">Descontaminação de Cores</span>
-                    <span className="font-mono text-[#00e676] font-semibold">{despillStrength}%</span>
+                    <span className="font-mono text-[#016338] font-semibold">{despillStrength}%</span>
                   </div>
                   <input
                     type="range"
@@ -1138,7 +1138,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                         runRemoval('hair', undefined, feather, { tolerance, despillStrength: val });
                       }
                     }}
-                    className="w-full accent-[#00e676] cursor-pointer"
+                    className="w-full accent-[#016338] cursor-pointer"
                     title="Substitui luz ou cor do céu nas bordas semitransparentes pelas cores reais do interior das folhas (estilo Photoshop)"
                   />
                 </div>
@@ -1189,7 +1189,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleDownload('png')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-black bg-[#00e676] hover:bg-[#00c853] rounded-lg shadow-md transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-black bg-[#016338] hover:bg-[#014d2b] rounded-lg shadow-md transition-colors"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>Baixar PNG Transparente</span>
@@ -1206,7 +1206,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 {onSendToOrganizer && (
                   <button
                     onClick={handleSendToAppOrganizer}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#00e676] bg-[#00e676]/10 border border-[#00e676]/30 hover:bg-[#00e676]/20 rounded-lg transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#016338] bg-[#016338]/10 border border-[#016338]/30 hover:bg-[#016338]/20 rounded-lg transition-colors"
                   >
                     <ArrowRight className="h-3.5 w-3.5" />
                     <span>{sentSuccess ? 'Enviado!' : 'Mandar para Organizer'}</span>
@@ -1234,17 +1234,17 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
 
           {/* AI Status Progress Banner (when re-processing after initial result) */}
           {aiStatus && hasFirstResult && (
-            <div className="p-3.5 bg-[#1a1a1a] border border-[#00e676]/40 rounded-xl space-y-2 text-xs shadow-lg">
-              <div className="flex items-center justify-between text-[#00e676]">
+            <div className="p-3.5 bg-[#1a1a1a] border border-[#016338]/40 rounded-xl space-y-2 text-xs shadow-lg">
+              <div className="flex items-center justify-between text-[#016338]">
                 <div className="flex items-center gap-2">
-                  <RefreshCw className="h-4 w-4 animate-spin text-[#00e676]" />
+                  <RefreshCw className="h-4 w-4 animate-spin text-[#016338]" />
                   <span className="font-medium">{aiStatus.stage}</span>
                 </div>
-                <span className="font-mono font-bold text-[#00e676]">{aiStatus.percent}%</span>
+                <span className="font-mono font-bold text-[#016338]">{aiStatus.percent}%</span>
               </div>
               <div className="w-full h-1.5 bg-[#222222] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-[#00e676] to-[#69f0ae] transition-all duration-300 ease-out"
+                  className="h-full bg-gradient-to-r from-[#016338] to-[#69f0ae] transition-all duration-300 ease-out"
                   style={{ width: `${Math.min(100, Math.max(5, aiStatus.percent))}%` }}
                 />
               </div>
@@ -1314,7 +1314,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
               <div className="absolute inset-0 z-30 flex flex-col items-center justify-center p-4 sm:p-8 bg-[#121212]/92 backdrop-blur-md text-center overflow-y-auto">
                 <div className="max-w-xl w-full space-y-4 my-auto">
                   <div className="space-y-1">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#00e676] bg-[#00e676]/10 px-2.5 py-0.5 rounded-full border border-[#00e676]/25">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#016338] bg-[#016338]/10 px-2.5 py-0.5 rounded-full border border-[#016338]/25">
                       Configuração do Recorte
                     </span>
                     <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight">
@@ -1330,14 +1330,14 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                     <button
                       type="button"
                       onClick={() => handleStartMode('ai')}
-                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#00e676]/15 cursor-pointer text-left"
+                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#016338] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#016338]/15 cursor-pointer text-left"
                     >
                       <div className="h-10 w-10 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform text-purple-400">
                         <Brain className="h-5 w-5" />
                       </div>
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-white group-hover:text-[#00e676] transition-colors">
+                          <span className="text-xs font-bold text-white group-hover:text-[#016338] transition-colors">
                             IA Neural
                           </span>
                           <span className="text-[9px] bg-[#2a2a2a] text-neutral-300 px-1.5 py-0.2 rounded font-mono">
@@ -1354,17 +1354,17 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                     <button
                       type="button"
                       onClick={() => handleStartMode('foliage')}
-                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#00e676]/15 cursor-pointer text-left"
+                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#016338] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#016338]/15 cursor-pointer text-left"
                     >
-                      <div className="h-10 w-10 rounded-xl bg-[#00e676]/10 border border-[#00e676]/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform text-[#00e676]">
+                      <div className="h-10 w-10 rounded-xl bg-[#016338]/10 border border-[#016338]/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform text-[#016338]">
                         <Trees className="h-5 w-5" />
                       </div>
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-white group-hover:text-[#00e676] transition-colors">
+                          <span className="text-xs font-bold text-white group-hover:text-[#016338] transition-colors">
                             Vazar Folhas
                           </span>
-                          <span className="text-[9px] bg-[#1a2e20] text-[#00e676] px-1.5 py-0.2 rounded font-mono border border-[#00e676]/25">
+                          <span className="text-[9px] bg-[#1a2e20] text-[#016338] px-1.5 py-0.2 rounded font-mono border border-[#016338]/25">
                             Árvores & Plantas
                           </span>
                         </div>
@@ -1378,14 +1378,14 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                     <button
                       type="button"
                       onClick={() => handleStartMode('hair')}
-                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#00e676]/15 cursor-pointer text-left"
+                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#016338] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#016338]/15 cursor-pointer text-left"
                     >
                       <div className="h-10 w-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform text-amber-400">
                         <Scissors className="h-5 w-5" />
                       </div>
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-white group-hover:text-[#00e676] transition-colors">
+                          <span className="text-xs font-bold text-white group-hover:text-[#016338] transition-colors">
                             Cabelos Finos
                           </span>
                           <span className="text-[9px] bg-[#2a2318] text-amber-400 px-1.5 py-0.2 rounded font-mono border border-amber-400/25">
@@ -1402,15 +1402,15 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                     <button
                       type="button"
                       onClick={() => handleStartMode('brush')}
-                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#00e676] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#00e676]/15 cursor-pointer text-left"
+                      className="group p-3.5 rounded-xl bg-[#1c1c1c] border border-[#2e2e2e] hover:border-[#016338] hover:bg-[#242424] transition-all flex items-start gap-3 shadow-md hover:shadow-[#016338]/15 cursor-pointer text-left"
                     >
                       <div className="h-10 w-10 rounded-xl bg-[#262626] border border-[#383838] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                         <Eraser className="h-4 w-4 text-rose-400 mr-0.5" />
-                        <Paintbrush className="h-4 w-4 text-[#00e676]" />
+                        <Paintbrush className="h-4 w-4 text-[#016338]" />
                       </div>
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-white group-hover:text-[#00e676] transition-colors">
+                          <span className="text-xs font-bold text-white group-hover:text-[#016338] transition-colors">
                             Apagar / Restaurar
                           </span>
                           <span className="text-[9px] bg-[#2a2a2a] text-neutral-300 px-1.5 py-0.2 rounded font-mono">
@@ -1441,27 +1441,27 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                 <div className="absolute inset-0 bg-gradient-to-b from-[#121212]/85 via-[#121212]/92 to-[#121212] pointer-events-none" />
 
                 {/* Animated laser scanning bar across the dropzone */}
-                <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-[#00e676] to-transparent opacity-85 shadow-[0_0_20px_#00e676] animate-pulse pointer-events-none top-1/3" />
+                <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-[#016338] to-transparent opacity-85 shadow-[0_0_20px_#016338] animate-pulse pointer-events-none top-1/3" />
 
                 {/* Center Card */}
                 <div className="relative z-10 max-w-md w-full flex flex-col items-center space-y-5">
                   <div className="relative">
-                    <div className="h-20 w-20 rounded-2xl bg-[#00e676]/10 border border-[#00e676]/40 flex items-center justify-center shadow-[0_0_35px_rgba(0,230,118,0.25)]">
+                    <div className="h-20 w-20 rounded-2xl bg-[#016338]/10 border border-[#016338]/40 flex items-center justify-center shadow-[0_0_35px_rgba(1,99,56,0.25)]">
                       {mode === 'foliage' ? (
-                        <Trees className="h-10 w-10 text-[#00e676] animate-pulse" />
+                        <Trees className="h-10 w-10 text-[#016338] animate-pulse" />
                       ) : mode === 'hair' ? (
                         <Scissors className="h-10 w-10 text-amber-400 animate-pulse" />
                       ) : (
                         <Brain className="h-10 w-10 text-purple-400 animate-pulse" />
                       )}
                     </div>
-                    <div className="absolute -bottom-1 -right-1 h-6 w-6 rounded-full bg-[#181818] border border-[#00e676]/60 flex items-center justify-center">
-                      <RefreshCw className="h-3.5 w-3.5 text-[#00e676] animate-spin" />
+                    <div className="absolute -bottom-1 -right-1 h-6 w-6 rounded-full bg-[#181818] border border-[#016338]/60 flex items-center justify-center">
+                      <RefreshCw className="h-3.5 w-3.5 text-[#016338] animate-spin" />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#00e676] bg-[#00e676]/10 px-2.5 py-0.5 rounded-full border border-[#00e676]/25">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#016338] bg-[#016338]/10 px-2.5 py-0.5 rounded-full border border-[#016338]/25">
                       {mode === 'ai' ? 'Modo IA Neural' : mode === 'foliage' ? 'Modo Vazar Folhas' : mode === 'hair' ? 'Modo Cabelos Finos' : 'Modo Manual'}
                     </span>
                     <h3 className="text-lg font-bold text-white tracking-tight">
@@ -1482,13 +1482,13 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
                   <div className="w-full space-y-1.5 pt-2">
                     <div className="flex justify-between text-xs font-mono">
                       <span className="text-neutral-400">Progresso</span>
-                      <span className="text-[#00e676] font-bold">
+                      <span className="text-[#016338] font-bold">
                         {aiStatus ? Math.min(100, Math.max(15, aiStatus.percent)) : 25}%
                       </span>
                     </div>
                     <div className="w-full h-2 bg-[#222222] rounded-full overflow-hidden p-0.5 border border-[#2e2e2e]">
                       <div
-                        className="h-full bg-gradient-to-r from-[#00e676] to-[#69f0ae] rounded-full transition-all duration-300 ease-out"
+                        className="h-full bg-gradient-to-r from-[#016338] to-[#69f0ae] rounded-full transition-all duration-300 ease-out"
                         style={{ width: `${Math.min(100, Math.max(15, aiStatus ? aiStatus.percent : 25))}%` }}
                       />
                     </div>
@@ -1500,7 +1500,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({ onSendToOr
             {/* Click instruction floating badge */}
             {hasFirstResult && !isProcessing && (
               <div className="absolute bottom-3 left-3 bg-[#141414]/90 backdrop-blur-md border border-[#2a2a2a] px-3 py-1.5 rounded-lg text-[11px] text-neutral-300 flex items-center gap-2 pointer-events-none">
-                <Crosshair className="h-3 w-3 text-[#00e676]" />
+                <Crosshair className="h-3 w-3 text-[#016338]" />
                 <span>
                   {mode === 'ai' && 'Modo IA Neural. Contornos calculados por rede neural.'}
                   {mode === 'foliage' && 'Vazar Folhas: IA identifica vegetação e céu, calcula transparência das bordas e remove a contaminação de cor.'}
