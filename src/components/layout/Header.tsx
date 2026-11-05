@@ -31,7 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="ForgeDev - Voltar ao Painel"
           >
             <span>Forge</span>
-            <span className="text-[#00e676]">Dev</span>
+            <span className="text-[#016338]">Dev</span>
           </a>
         </div>
 
@@ -51,7 +51,7 @@ export const Header: React.FC<HeaderProps> = ({
               alt="ForgeDev Hammer"
               className={`w-16 sm:w-20 md:w-24 max-h-16 h-auto object-contain transform group-hover:scale-105 group-hover:rotate-[-42deg] transition-all duration-300 ${
                 isGlowActive
-                  ? 'drop-shadow-[0_0_22px_rgba(0,230,118,0.45)]'
+                  ? 'drop-shadow-[0_0_14px_rgba(1,99,56,0.38)]'
                   : 'drop-shadow-[0_0_12px_rgba(0,0,0,0.8)]'
               }`}
             />
@@ -64,16 +64,16 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="relative">
               <button
                 onClick={() => setIsDropdownOpen((prev) => !prev)}
-                className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a] hover:border-[#00e676]/60 transition-all text-left"
+                className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a] hover:border-[#016338]/60 transition-all text-left"
               >
                 {user.photoURL ? (
                   <img
                     src={user.photoURL}
                     alt={user.displayName || 'Avatar'}
-                    className="w-7 h-7 rounded-full object-cover border border-[#00e676]/40"
+                    className="w-7 h-7 rounded-full object-cover border border-[#016338]/40"
                   />
                 ) : (
-                  <div className="w-7 h-7 rounded-full bg-[#242424] text-[#00e676] flex items-center justify-center font-bold text-xs">
+                  <div className="w-7 h-7 rounded-full bg-[#242424] text-[#016338] flex items-center justify-center font-bold text-xs">
                     {(user.displayName || user.email || 'U')[0].toUpperCase()}
                   </div>
                 )}
@@ -81,7 +81,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <div className="text-xs font-bold text-white max-w-[130px] truncate leading-tight">
                     {user.displayName || user.email?.split('@')[0]}
                   </div>
-                  <div className="text-[10px] text-[#00e676] font-mono leading-none">
+                  <div className="text-[10px] text-[#016338] font-mono leading-none">
                     Logado
                   </div>
                 </div>
@@ -129,7 +129,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => openAuthModal('signup')}
-                className="px-3 sm:px-4 py-2 rounded-xl bg-[#00e676] hover:bg-[#00c853] text-[#06130b] text-xs font-black uppercase tracking-wider shadow-[0_0_18px_rgba(0,230,118,0.22)] transition-all"
+                className="px-3 sm:px-4 py-2 rounded-xl bg-[#016338] hover:bg-[#014d2b] text-[#06130b] text-xs font-black uppercase tracking-wider shadow-[0_0_18px_rgba(1,99,56,0.22)] transition-all"
               >
                 Criar Conta
               </button>
