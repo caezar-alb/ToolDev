@@ -485,7 +485,7 @@ export const ErrorExplainer: React.FC = () => {
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-bold text-neutral-400 uppercase tracking-wider">
               <div className="flex items-center gap-2">
-                <Terminal className="w-3.5 h-3.5 text-[#00e676]" />
+                <Terminal className="w-3.5 h-3.5 text-[#016338]" />
                 <span>Exemplos comuns para testar:</span>
               </div>
               <div className="flex items-center gap-2">
@@ -493,7 +493,7 @@ export const ErrorExplainer: React.FC = () => {
                   onClick={handlePaste}
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-white bg-[#1e1e1e] hover:bg-[#282828] border border-[#2e2e2e] transition-all"
                 >
-                  <Copy className="w-3 h-3 text-[#00e676]" />
+                  <Copy className="w-3 h-3 text-[#016338]" />
                   <span>Colar</span>
                 </button>
                 {errorInput && (
@@ -516,9 +516,9 @@ export const ErrorExplainer: React.FC = () => {
                 <button
                   key={idx}
                   onClick={() => handleSelectPreset(preset.text)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-300 bg-[#161616] hover:bg-[#222222] border border-[#262626] hover:border-[#00e676]/40 transition-all text-left flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-300 bg-[#161616] hover:bg-[#222222] border border-[#262626] hover:border-[#016338]/40 transition-all text-left flex items-center gap-1.5"
                 >
-                  <span className="text-[10px] text-[#00e676] font-mono">[{preset.category}]</span>
+                  <span className="text-[10px] text-[#016338] font-mono">[{preset.category}]</span>
                   <span className="truncate max-w-[220px] sm:max-w-[300px]">{preset.label}</span>
                 </button>
               ))}
@@ -529,7 +529,7 @@ export const ErrorExplainer: React.FC = () => {
           <div className="bg-[#181818] border border-[#262626] rounded-2xl p-5 shadow-xl relative">
             <div className="flex items-center justify-between mb-2">
               <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-2">
-                <FileCode className="w-4 h-4 text-[#00e676]" />
+                <FileCode className="w-4 h-4 text-[#016338]" />
                 <span>Cole o Erro, Stack Trace ou Log do Terminal:</span>
               </label>
               <span className="text-[11px] font-mono text-neutral-500">
@@ -545,7 +545,7 @@ export const ErrorExplainer: React.FC = () => {
               }}
               placeholder="Cole aqui a mensagem de erro do terminal, console ou stack trace...&#10;&#10;Exemplo:&#10;TypeError: Cannot read properties of undefined (reading 'map')&#10;    at UserList.tsx:24:18"
               rows={5}
-              className="w-full bg-[#111111] border border-[#2e2e2e] focus:border-[#00e676] rounded-xl p-4 text-white font-mono text-xs sm:text-sm placeholder-neutral-600 focus:outline-none focus:ring-2 focus:ring-[#00e676]/20 transition-all resize-y"
+              className="w-full bg-[#111111] border border-[#2e2e2e] focus:border-[#016338] rounded-xl p-4 text-white font-mono text-xs sm:text-sm placeholder-neutral-600 focus:outline-none focus:ring-2 focus:ring-[#016338]/20 transition-all resize-y"
             />
             {errorInput.trim() && !validateErrorInput(errorInput).valid && (
               <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs leading-relaxed text-amber-200">
@@ -557,7 +557,7 @@ export const ErrorExplainer: React.FC = () => {
             <div className="mt-4">
               <div className="flex items-center justify-between gap-3 mb-2">
                 <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-2">
-                  <MessageSquare className="w-4 h-4 text-[#00e676]" />
+                  <MessageSquare className="w-4 h-4 text-[#016338]" />
                   <span>Contexto adicional <span className="text-neutral-500 normal-case">(opcional)</span></span>
                 </label>
                 <span className="text-[11px] font-mono text-neutral-500">
@@ -573,7 +573,7 @@ export const ErrorExplainer: React.FC = () => {
                 maxLength={12000}
                 placeholder="Conte um pouco mais sobre o problema: linguagem/framework, arquivo e trecho de código, o que você estava tentando fazer e em que momento o erro aparece..."
                 rows={3}
-                className="w-full bg-[#111111] border border-[#2e2e2e] focus:border-[#00e676] rounded-xl p-4 text-white text-xs sm:text-sm placeholder-neutral-600 focus:outline-none focus:ring-2 focus:ring-[#00e676]/20 transition-all resize-y"
+                className="w-full bg-[#111111] border border-[#2e2e2e] focus:border-[#016338] rounded-xl p-4 text-white text-xs sm:text-sm placeholder-neutral-600 focus:outline-none focus:ring-2 focus:ring-[#016338]/20 transition-all resize-y"
               />
               <p className="mt-1.5 text-[11px] text-neutral-500">
                 Esse contexto ajuda a explicar o problema com mais precisão. Você pode deixar em branco.
@@ -582,7 +582,7 @@ export const ErrorExplainer: React.FC = () => {
 
             <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-[#242424]">
               <div className="flex items-center gap-2 text-xs text-neutral-400">
-                <Cpu className="w-4 h-4 text-[#00e676] shrink-0" />
+                <Cpu className="w-4 h-4 text-[#016338] shrink-0" />
                 <span>A análise só começa quando você clicar no botão. Contexto adicional é opcional.</span>
               </div>
 
@@ -592,7 +592,7 @@ export const ErrorExplainer: React.FC = () => {
                     void handleAnalyze();
                   }}
                   disabled={!validateErrorInput(errorInput).valid || isAnalyzing}
-                  className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-[#00e676] hover:bg-[#00c853] text-black shadow-lg shadow-[#00e676]/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
+                  className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider bg-[#016338] hover:bg-[#014d2b] text-black shadow-lg shadow-[#016338]/25 disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>Analisar erro</span>
@@ -612,7 +612,7 @@ export const ErrorExplainer: React.FC = () => {
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#292f2b]">
                 <div
-                  className="h-full rounded-full bg-[#00e676] transition-all"
+                  className="h-full rounded-full bg-[#016338] transition-all"
                   style={{ width: (usage ? (usage.used / usage.limit) * 100 : 0) + '%' }}
                 />
               </div>
@@ -625,7 +625,7 @@ export const ErrorExplainer: React.FC = () => {
           </div>
 
           {isAnalyzing && (
-            <div className="rounded-xl border border-[#00e676]/30 bg-[#00e676]/5 px-4 py-3 text-sm text-[#00e676] flex items-center gap-2">
+            <div className="rounded-xl border border-[#016338]/30 bg-[#016338]/5 px-4 py-3 text-sm text-[#016338] flex items-center gap-2">
               <Sparkles className="w-4 h-4 animate-spin" />
               A IA está analisando o erro e preparando a explicação...
             </div>
@@ -642,11 +642,11 @@ export const ErrorExplainer: React.FC = () => {
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
               {/* Main Diagnosis Banner */}
               <div className="bg-[#181818] border border-[#2e2e2e] rounded-2xl p-6 shadow-2xl relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-80 h-80 bg-[#00e676]/[0.03] rounded-full blur-3xl pointer-events-none" />
+                <div className="absolute top-0 right-0 w-80 h-80 bg-[#016338]/[0.03] rounded-full blur-3xl pointer-events-none" />
 
                 {/* Badges */}
                 <div className="flex flex-wrap items-center gap-2 mb-3">
-                  <span className="px-2.5 py-1 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-[#00e676]/10 text-[#00e676] border border-[#00e676]/30">
+                  <span className="px-2.5 py-1 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-[#016338]/10 text-[#016338] border border-[#016338]/30">
                     {analysis.category}
                   </span>
                   <span className="px-2.5 py-1 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-[#222222] text-neutral-300 border border-[#2e2e2e]">
@@ -701,7 +701,7 @@ export const ErrorExplainer: React.FC = () => {
 
                   <div className="mt-4 pt-4 border-t border-[#242424]">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">
-                      <HelpCircle className="w-3.5 h-3.5 text-[#00e676]" />
+                      <HelpCircle className="w-3.5 h-3.5 text-[#016338]" />
                       <span>Por que o erro acontece</span>
                     </div>
                     <p className="text-xs text-neutral-400 leading-relaxed">
@@ -712,7 +712,7 @@ export const ErrorExplainer: React.FC = () => {
 
                 {/* Passo a Passo de Resolução */}
                 <div className="bg-[#181818] border border-[#262626] rounded-2xl p-6">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#00e676] uppercase tracking-wider mb-4">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#016338] uppercase tracking-wider mb-4">
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Passo a Passo Para Corrigir</span>
                   </div>
@@ -720,7 +720,7 @@ export const ErrorExplainer: React.FC = () => {
                   <ul className="space-y-3">
                     {analysis.solutionSteps.map((step, idx) => (
                       <li key={idx} className="flex items-start gap-3 text-xs sm:text-sm text-neutral-200">
-                        <span className="w-5 h-5 rounded-full bg-[#00e676]/15 border border-[#00e676]/40 text-[#00e676] text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
+                        <span className="w-5 h-5 rounded-full bg-[#016338]/15 border border-[#016338]/40 text-[#016338] text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
                           {idx + 1}.
                         </span>
                         <span className="leading-relaxed">{' '}{step.replace(/^(?:\s*\d+[.)-]\s*)+/, '')}</span>
@@ -775,13 +775,13 @@ export const ErrorExplainer: React.FC = () => {
               <div className="bg-[#181818] border border-[#262626] rounded-2xl p-6">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2 text-xs font-bold text-white uppercase tracking-wider">
-                    <Code2 className="w-4 h-4 text-[#00e676]" />
+                    <Code2 className="w-4 h-4 text-[#016338]" />
                     <span>Trecho original e sugestão de código</span>
                   </div>
                   {analysis.codeAfter.trim() && (
                     <button
                       onClick={() => handleCopy(analysis.codeAfter, 'code')}
-                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-[#00e676] bg-[#00e676]/10 hover:bg-[#00e676]/20 border border-[#00e676]/30 transition-all"
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-[#016338] bg-[#016338]/10 hover:bg-[#016338]/20 border border-[#016338]/30 transition-all"
                     >
                       {copiedType === 'code' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>{copiedType === 'code' ? 'Copiado!' : 'Copiar Sugestão'}</span>
@@ -807,8 +807,8 @@ export const ErrorExplainer: React.FC = () => {
                   </div>
 
                   {/* Código Corrigido */}
-                  <div className="bg-[#111111] border border-[#00e676]/30 rounded-xl p-4">
-                    <div className="text-[#00e676] font-bold mb-2 pb-2 border-b border-[#00e676]/20 text-[11px] uppercase">
+                  <div className="bg-[#111111] border border-[#016338]/30 rounded-xl p-4">
+                    <div className="text-[#016338] font-bold mb-2 pb-2 border-b border-[#016338]/20 text-[11px] uppercase">
                       <span>✅ Sugestão de código — revise antes de aplicar</span>
                     </div>
                     {analysis.codeAfter.trim() ? (
