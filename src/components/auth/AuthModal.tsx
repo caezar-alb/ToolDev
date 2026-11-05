@@ -1,365 +1,176 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import {
-  X,
-  Lock,
-  Mail,
-  User,
-  KeyRound,
-  Eye,
-  EyeOff,
-  Loader2,
-  AlertTriangle,
-} from 'lucide-react';
+import { X, Lock, Mail, User, KeyRound, Eye, EyeOff, Loader2, AlertTriangle } from 'lucide-react';
 
 export const AuthModal: React.FC = () => {
   const {
-    isAuthModalOpen,
-    authModalMode,
-    closeAuthModal,
-    signInWithGoogle,
-    signInWithApple,
-    signInWithEmail,
-    signUpWithEmail,
-    openAuthModal,
+    isAuthModalOpen, authModalMode, closeAuthModal, signInWithGoogle, signInWithApple,
+    signInWithEmail, signUpWithEmail, openAuthModal, emailVerificationPending,
+    pendingVerificationEmail, resendVerificationEmail, refreshEmailVerification,
   } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState<string | null>(null); // 'google' | 'apple' | 'email' | null
+  const [isLoading, setIsLoading] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   if (!isAuthModalOpen) return null;
-
   const isSignUp = authModalMode === 'signup';
 
   const resetForm = () => {
-    setEmail('');
-    setPassword('');
-    setDisplayName('');
-    setErrorMessage(null);
-    setShowPassword(false);
+    setEmail(''); setPassword(''); setDisplayName('');
+    setErrorMessage(null); setInfoMessage(null); setShowPassword(false);
   };
-
-  const handleClose = () => {
-    resetForm();
-    closeAuthModal();
-  };
+  const handleClose = () => { resetForm(); closeAuthModal(); };
 
   const formatAuthError = (err: any): string => {
-    const code = err?.code || '';
-    switch (code) {
-      case 'auth/email-already-in-use':
-        return 'Este e-mail já está cadastrado. Alterne para a aba "Entrar".';
-      case 'auth/invalid-email':
-        return 'Digite um endereço de e-mail válido.';
-      case 'auth/weak-password':
-        return 'A senha precisa ter no mínimo 6 caracteres.';
+    switch (err?.code || '') {
+      case 'auth/email-already-in-use': return 'Este e-mail já está cadastrado. Alterne para a aba "Entrar".';
+      case 'auth/invalid-email': return 'Digite um endereço de e-mail válido.';
+      case 'auth/weak-password': return 'A senha precisa ter no mínimo 6 caracteres.';
       case 'auth/user-not-found':
       case 'auth/wrong-password':
-      case 'auth/invalid-credential':
-        return 'E-mail ou senha incorretos. Verifique suas credenciais.';
-      case 'auth/too-many-requests':
-        return 'Muitas tentativas sem sucesso. Aguarde alguns instantes.';
-      case 'auth/operation-not-allowed':
-        return 'Este método de autenticação precisa ser ativado no Firebase Console (Authentication > Sign-in method).';
-      case 'auth/popup-closed-by-user':
-        return '';
-      default:
-        return err?.message || 'Falha ao autenticar. Tente novamente.';
+      case 'auth/invalid-credential': return 'E-mail ou senha incorretos. Verifique suas credenciais.';
+      case 'auth/email-not-verified': return 'Confirme seu endereço pelo link enviado. Depois, clique em “Já confirmei”.';
+      case 'auth/too-many-requests': return 'Muitas tentativas. Aguarde alguns instantes antes de tentar novamente.';
+      case 'auth/operation-not-allowed': return 'Este método precisa estar ativado no Firebase Console (Authentication > Sign-in method).';
+      case 'auth/popup-closed-by-user': return '';
+      default: return err?.message || 'Falha ao autenticar. Tente novamente.';
     }
   };
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
-    if (!email || !email.includes('@')) {
-      setErrorMessage('Por favor, informe um e-mail válido.');
-      return;
+    e.preventDefault(); setErrorMessage(null); setInfoMessage(null);
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+      setErrorMessage('Informe um endereço de e-mail em formato válido.'); return;
     }
-
     if (!password || password.length < 6) {
-      setErrorMessage('A senha deve conter no mínimo 6 caracteres.');
-      return;
+      setErrorMessage('A senha deve conter no mínimo 6 caracteres.'); return;
     }
-
     setIsLoading('email');
     try {
       if (isSignUp) {
         await signUpWithEmail(email, password, displayName);
+        setInfoMessage('Enviamos um link de confirmação para seu e-mail. Abra a mensagem e confirme o endereço antes de entrar no ForgeDev.');
+        setPassword('');
       } else {
         await signInWithEmail(email, password);
+        resetForm();
       }
-      resetForm();
     } catch (err: any) {
       const msg = formatAuthError(err);
       if (msg) setErrorMessage(msg);
-    } finally {
-      setIsLoading(null);
-    }
+    } finally { setIsLoading(null); }
+  };
+
+  const handleResend = async () => {
+    setIsLoading('resend'); setErrorMessage(null); setInfoMessage(null);
+    try {
+      await resendVerificationEmail();
+      setInfoMessage('E-mail de confirmação enviado. Verifique também a pasta de spam.');
+    } catch (err: any) {
+      setErrorMessage(err?.code === 'auth/too-many-requests'
+        ? 'Aguarde antes de solicitar outro e-mail de confirmação.'
+        : (err?.message || 'Não foi possível reenviar o e-mail agora.'));
+    } finally { setIsLoading(null); }
+  };
+
+  const handleCheckVerification = async () => {
+    setIsLoading('check'); setErrorMessage(null); setInfoMessage(null);
+    try {
+      const verified = await refreshEmailVerification();
+      if (verified) resetForm();
+      else setErrorMessage('Ainda não identificamos a confirmação. Abra o link recebido e tente novamente.');
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Não foi possível verificar agora. Tente novamente.');
+    } finally { setIsLoading(null); }
   };
 
   const handleGoogleLogin = async () => {
-    setIsLoading('google');
-    setErrorMessage(null);
-    try {
-      const user = await signInWithGoogle();
-      if (user) {
-        resetForm();
-      }
-    } catch (err: any) {
-      const msg = formatAuthError(err);
-      if (msg) setErrorMessage(msg);
-    } finally {
-      setIsLoading(null);
-    }
+    setIsLoading('google'); setErrorMessage(null);
+    try { if (await signInWithGoogle()) resetForm(); }
+    catch (err: any) { const msg = formatAuthError(err); if (msg) setErrorMessage(msg); }
+    finally { setIsLoading(null); }
   };
-
   const handleAppleLogin = async () => {
-    setIsLoading('apple');
-    setErrorMessage(null);
-    setInfoMessage(null);
-    try {
-      const user = await signInWithApple();
-      if (user) {
-        resetForm();
-      }
-    } catch (err: any) {
-      const code = err?.code;
-      if (code === 'auth/operation-not-allowed' || code === 'auth/configuration-not-found') {
-        setErrorMessage(
-          'O provedor Apple precisa estar ativado no Firebase Console em Authentication > Sign-in method.'
-        );
-      } else {
-        const msg = formatAuthError(err);
-        if (msg) setErrorMessage(msg);
-      }
-    } finally {
-      setIsLoading(null);
-    }
+    setIsLoading('apple'); setErrorMessage(null); setInfoMessage(null);
+    try { if (await signInWithApple()) resetForm(); }
+    catch (err: any) {
+      setErrorMessage(err?.code === 'auth/operation-not-allowed' || err?.code === 'auth/configuration-not-found'
+        ? 'O provedor Apple precisa estar ativado no Firebase Console em Authentication > Sign-in method.'
+        : formatAuthError(err));
+    } finally { setIsLoading(null); }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Dark overlay backdrop */}
-      <div
-        className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity"
-        onClick={handleClose}
-      />
-
-      {/* Modal card in ForgeDev gray & dark monochrome style */}
+      <div className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity" onClick={handleClose} />
       <div className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-[#2a2a2a] bg-[#161616] p-6 sm:p-7 shadow-[0_20px_60px_rgba(0,0,0,0.85)] z-10">
-        {/* Subtle top illumination */}
         <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-[#00e676]/60 to-transparent" />
-
-        {/* Close Button */}
-        <button
-          onClick={handleClose}
-          className="absolute top-4 right-4 rounded-lg p-2 text-neutral-400 hover:text-white hover:bg-[#222222] transition-colors"
-          title="Fechar"
-        >
+        <button onClick={handleClose} className="absolute top-4 right-4 rounded-lg p-2 text-neutral-400 hover:text-white hover:bg-[#222222] transition-colors" title="Fechar">
           <X className="w-5 h-5" />
         </button>
 
-        {/* Header Branding */}
         <div className="text-center mb-5">
-          <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#202020] border border-[#2e2e2e] text-[#00e676] mb-2.5 shadow-[0_0_20px_rgba(0,230,118,0.15)]">
-            <Lock className="w-5 h-5" />
-          </div>
-
+          <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#202020] border border-[#2e2e2e] text-[#00e676] mb-2.5 shadow-[0_0_20px_rgba(0,230,118,0.15)]"><Lock className="w-5 h-5" /></div>
           <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white">
-            {isSignUp ? 'Criar Conta no ForgeDev' : 'Entrar no ForgeDev'}
+            {emailVerificationPending ? 'Confirme seu e-mail' : isSignUp ? 'Criar Conta no ForgeDev' : 'Entrar no ForgeDev'}
           </h2>
           <p className="mt-1 text-xs text-neutral-400">
-            {isSignUp
-              ? 'Crie sua conta gratuitamente.'
-              : 'Entre na sua conta para continuar.'}
+            {emailVerificationPending
+              ? `Aguardando confirmação de ${pendingVerificationEmail || 'seu endereço de e-mail'}.`
+              : isSignUp ? 'Crie sua conta gratuitamente.' : 'Entre na sua conta para continuar.'}
           </p>
         </div>
 
-        {/* Tab switch between Sign In and Sign Up */}
-        <div className="grid grid-cols-2 p-1 rounded-xl bg-[#1d1d1d] border border-[#282828] mb-4">
-          <button
-            type="button"
-            onClick={() => {
-              setErrorMessage(null);
-              openAuthModal('signin');
-            }}
-            className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
-              !isSignUp
-                ? 'bg-[#282828] text-white shadow-sm'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            Entrar
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setErrorMessage(null);
-              openAuthModal('signup');
-            }}
-            className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
-              isSignUp
-                ? 'bg-[#282828] text-white shadow-sm'
-                : 'text-neutral-400 hover:text-neutral-200'
-            }`}
-          >
-            Criar Conta
-          </button>
-        </div>
-
-        {/* Error notification */}
-        {errorMessage && (
-          <div className="mb-4 rounded-lg border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-300 flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
-        {/* Email & Password Form */}
-        <form onSubmit={handleEmailSubmit} className="space-y-3 mb-4">
-          {isSignUp && (
-            <div>
-              <label className="block text-[11px] font-semibold text-neutral-300 mb-1">
-                Nome (opcional)
-              </label>
-              <div className="relative">
-                <User className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -tranneutral-y-1/2" />
-                <input
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Seu nome ou apelido"
-                  className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00e676] transition-colors"
-                  disabled={isLoading !== null}
-                />
-              </div>
+        {emailVerificationPending ? (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-[#00e676]/20 bg-[#00e676]/5 p-4 text-sm text-neutral-200">
+              Para proteger as contas, o acesso por e-mail só é liberado depois que você comprovar que consegue receber mensagens nesse endereço.
             </div>
-          )}
-
-          <div>
-            <label className="block text-[11px] font-semibold text-neutral-300 mb-1">
-              E-mail
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -tranneutral-y-1/2" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="exemplo@email.com"
-                className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00e676] transition-colors"
-                disabled={isLoading !== null}
-              />
-            </div>
+            {infoMessage && <p className="text-xs text-emerald-300">{infoMessage}</p>}
+            {errorMessage && <p className="text-xs text-red-300">{errorMessage}</p>}
+            <button type="button" onClick={handleCheckVerification} disabled={isLoading !== null} className="w-full py-2.5 rounded-xl bg-[#00e676] text-black text-xs font-bold uppercase disabled:opacity-50">
+              {isLoading === 'check' ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Já confirmei, verificar agora'}
+            </button>
+            <button type="button" onClick={handleResend} disabled={isLoading !== null} className="w-full py-2.5 rounded-xl border border-[#333] bg-[#202020] text-white text-xs font-bold disabled:opacity-50">
+              {isLoading === 'resend' ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Reenviar e-mail de confirmação'}
+            </button>
+            <button type="button" onClick={handleClose} className="w-full py-2 text-xs text-neutral-400 hover:text-white">Fechar</button>
           </div>
-
-          <div>
-            <label className="block text-[11px] font-semibold text-neutral-300 mb-1">
-              Senha {isSignUp && <span className="text-neutral-500 font-normal">(mín. 6 caracteres)</span>}
-            </label>
-            <div className="relative">
-              <KeyRound className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -tranneutral-y-1/2" />
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                minLength={6}
-                className="w-full pl-9 pr-10 py-2 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00e676] transition-colors"
-                disabled={isLoading !== null}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -tranneutral-y-1/2 text-neutral-500 hover:text-neutral-300 transition-colors"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        ) : (
+          <>
+            <div className="grid grid-cols-2 p-1 rounded-xl bg-[#1d1d1d] border border-[#282828] mb-4">
+              <button type="button" onClick={() => { setErrorMessage(null); setInfoMessage(null); openAuthModal('signin'); }} className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${!isSignUp ? 'bg-[#282828] text-white shadow-sm' : 'text-neutral-400 hover:text-neutral-200'}`}>Entrar</button>
+              <button type="button" onClick={() => { setErrorMessage(null); setInfoMessage(null); openAuthModal('signup'); }} className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${isSignUp ? 'bg-[#282828] text-white shadow-sm' : 'text-neutral-400 hover:text-neutral-200'}`}>Criar Conta</button>
+            </div>
+            {errorMessage && <div className="mb-4 rounded-lg border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-300 flex items-start gap-2"><AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" /><span>{errorMessage}</span></div>}
+            {infoMessage && <div className="mb-4 rounded-lg border border-[#00e676]/20 bg-[#00e676]/5 p-3 text-xs text-emerald-300">{infoMessage}</div>}
+            <form onSubmit={handleEmailSubmit} className="space-y-3 mb-4">
+              {isSignUp && <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Nome (opcional)</label><div className="relative"><User className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Seu nome ou apelido" className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00e676]" disabled={isLoading !== null} /></div></div>}
+              <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">E-mail</label><div className="relative"><Mail className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="exemplo@email.com" className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00e676]" disabled={isLoading !== null} /></div></div>
+              <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Senha {isSignUp && <span className="text-neutral-500 font-normal">(mín. 6 caracteres)</span>}</label><div className="relative"><KeyRound className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} className="w-full pl-9 pr-10 py-2 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00e676]" disabled={isLoading !== null} /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-2.5 text-neutral-500 hover:text-neutral-300">{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div></div>
+              <button type="submit" disabled={isLoading !== null} className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#00e676] hover:bg-[#00c864] text-black text-xs font-bold uppercase tracking-wider disabled:opacity-50">
+                {isLoading === 'email' && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{isSignUp ? 'Criar Minha Conta' : 'Entrar com E-mail'}</span>
+              </button>
+            </form>
+            <div className="relative my-4 text-center"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-[#262626]" /></div><span className="relative bg-[#161616] px-3 text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">Ou acesse com</span></div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button type="button" onClick={handleGoogleLogin} disabled={isLoading !== null} className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-[#333] bg-[#202020] hover:bg-[#282828] text-white text-xs font-bold disabled:opacity-50">
+                {isLoading === 'google' ? <Loader2 className="w-4 h-4 animate-spin" /> : <svg className="w-4 h-4" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z" /><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.9z" /><path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z" /><path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.4 7.5 23 12 23z" /></svg>}
+                Google
+              </button>
+              <button type="button" onClick={handleAppleLogin} disabled={isLoading !== null} className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-[#333] bg-[#202020] hover:bg-[#282828] text-white text-xs font-bold disabled:opacity-50">
+                {isLoading === 'apple' ? <Loader2 className="w-4 h-4 animate-spin" /> : <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.64-.78 1.08-1.87.96-2.96-.93.04-2.06.62-2.73 1.4-.59.68-1.11 1.77-.97 2.83 1.04.08 2.1-.49 2.74-1.27z" /></svg>}
+                Apple
               </button>
             </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={isLoading !== null}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#00e676] hover:bg-[#00c864] text-black text-xs font-bold uppercase tracking-wider transition-all duration-200 disabled:opacity-50 mt-1 shadow-[0_0_15px_rgba(0,230,118,0.2)]"
-          >
-            {isLoading === 'email' ? (
-              <Loader2 className="w-4 h-4 animate-spin text-black" />
-            ) : null}
-            <span>{isSignUp ? 'Criar Minha Conta' : 'Entrar com E-mail'}</span>
-          </button>
-        </form>
-
-        {/* Separator */}
-        <div className="relative my-4 text-center">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-[#262626]" />
-          </div>
-          <span className="relative bg-[#161616] px-3 text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">
-            Ou acesse com
-          </span>
-        </div>
-
-        {/* Social Buttons: Google & Apple */}
-        <div className="grid grid-cols-2 gap-2.5">
-          {/* Google Button */}
-          <button
-            type="button"
-            onClick={handleGoogleLogin}
-            disabled={isLoading !== null}
-            className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-[#333333] bg-[#202020] hover:bg-[#282828] text-white text-xs font-bold tracking-wider transition-all duration-200 hover:border-[#00e676]/40 disabled:opacity-50"
-          >
-            {isLoading === 'google' ? (
-              <Loader2 className="w-4 h-4 animate-spin text-[#00e676]" />
-            ) : (
-              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                <path
-                  fill="#EA4335"
-                  d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"
-                />
-                <path
-                  fill="#4285F4"
-                  d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.9z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.4 7.5 23 12 23z"
-                />
-              </svg>
-            )}
-            <span>Google</span>
-          </button>
-
-          {/* Apple Button */}
-          <button
-            type="button"
-            onClick={handleAppleLogin}
-            disabled={isLoading !== null}
-            className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-[#333333] bg-[#202020] hover:bg-[#282828] text-white text-xs font-bold tracking-wider transition-all duration-200 hover:border-white/40 disabled:opacity-50"
-          >
-            {isLoading === 'apple' ? (
-              <Loader2 className="w-4 h-4 animate-spin text-white" />
-            ) : (
-              <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24">
-                <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.64-.78 1.08-1.87.96-2.96-.93.04-2.06.62-2.73 1.4-.59.68-1.11 1.77-.97 2.83 1.04.08 2.1-.49 2.74-1.27z" />
-              </svg>
-            )}
-            <span>Apple</span>
-          </button>
-        </div>
-
-
+          </>
+        )}
       </div>
     </div>
   );
