@@ -21,6 +21,7 @@ export const AuthModal: React.FC = () => {
     signInWithApple,
     signInWithEmail,
     signUpWithEmail,
+    openAuthModal,
   } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -104,7 +105,6 @@ export const AuthModal: React.FC = () => {
   const handleGoogleLogin = async () => {
     setIsLoading('google');
     setErrorMessage(null);
-    setInfoMessage(null);
     try {
       const user = await signInWithGoogle();
       if (user) {
@@ -186,6 +186,7 @@ export const AuthModal: React.FC = () => {
             type="button"
             onClick={() => {
               setErrorMessage(null);
+              openAuthModal('signin');
             }}
             className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
               !isSignUp
@@ -199,6 +200,7 @@ export const AuthModal: React.FC = () => {
             type="button"
             onClick={() => {
               setErrorMessage(null);
+              openAuthModal('signup');
             }}
             className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
               isSignUp
