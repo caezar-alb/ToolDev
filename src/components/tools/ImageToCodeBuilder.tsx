@@ -176,15 +176,6 @@ export const ImageToCodeBuilder: React.FC = () => {
   };
 
   const runGeneration = async (action: GenerationAction) => {
-    if (!user) {
-      pendingGenerationRef.current = action;
-      openAuthModal(
-        'signin',
-        'Entre gratuitamente para gerar a interface. Sua imagem e suas instruções ficarão guardadas.'
-      );
-      return;
-    }
-
     if (!imageFile) {
       setError("Envie uma imagem de referência antes de gerar a interface.");
       return;
@@ -199,6 +190,15 @@ export const ImageToCodeBuilder: React.FC = () => {
     }
     if (action === "generate" && mode === "custom" && !activePrompt) {
       setError("Descreva o que deseja alterar no modo personalizado.");
+      return;
+    }
+
+    if (!user) {
+      pendingGenerationRef.current = action;
+      openAuthModal(
+        'signin',
+        'Entre gratuitamente para gerar a interface. Sua imagem e suas instruções ficarão guardadas.'
+      );
       return;
     }
 
