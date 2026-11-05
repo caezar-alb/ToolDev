@@ -150,7 +150,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
     switch (type) {
       case 'sparkles':
         return (
-          <div className="w-12 h-12 rounded-xl bg-[#00e676] text-black flex items-center justify-center shadow-[0_0_16px_rgba(0,230,118,0.4)] group-hover:shadow-[0_0_24px_rgba(0,230,118,0.7)] group-hover:scale-105 transition-all duration-300">
+          <div className="w-12 h-12 rounded-xl bg-[#016338] text-black flex items-center justify-center shadow-[0_0_8px_rgba(1,99,56,0.18)] group-hover:shadow-[0_0_12px_rgba(1,99,56,0.28)] group-hover:scale-105 transition-all duration-300">
             <svg
               className="w-7 h-7 fill-current text-neutral-950 drop-shadow-[0_0_6px_rgba(0,0,0,0.5)]"
               viewBox="0 0 24 24"
@@ -163,22 +163,22 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
         );
       case 'qr':
         return (
-          <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
+          <div className="w-12 h-12 flex items-center justify-center text-[#016338] drop-shadow-[0_0_5px_rgba(1,99,56,0.18)] group-hover:drop-shadow-[0_0_8px_rgba(1,99,56,0.28)] group-hover:scale-105 transition-all duration-300">
             <svg
               className="w-11 h-11"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#00e676"
+              stroke="#016338"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
             >
               <rect x="2" y="2" width="7" height="7" rx="1.5" />
-              <rect x="4.5" y="4.5" width="2" height="2" fill="#00e676" stroke="none" />
+              <rect x="4.5" y="4.5" width="2" height="2" fill="#016338" stroke="none" />
               <rect x="15" y="2" width="7" height="7" rx="1.5" />
-              <rect x="17.5" y="4.5" width="2" height="2" fill="#00e676" stroke="none" />
+              <rect x="17.5" y="4.5" width="2" height="2" fill="#016338" stroke="none" />
               <rect x="2" y="15" width="7" height="7" rx="1.5" />
-              <rect x="4.5" y="17.5" width="2" height="2" fill="#00e676" stroke="none" />
+              <rect x="4.5" y="17.5" width="2" height="2" fill="#016338" stroke="none" />
               <line x1="15" y1="15" x2="15.01" y2="15" strokeWidth="3" />
               <line x1="18" y1="15" x2="22" y2="15" strokeWidth="2.5" />
               <line x1="15" y1="18" x2="19" y2="18" strokeWidth="2.5" />
@@ -189,21 +189,21 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
         );
       case 'ai':
         return (
-          <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
+          <div className="w-12 h-12 flex items-center justify-center text-[#016338] drop-shadow-[0_0_12px_rgba(1,99,56,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(1,99,56,0.8)] group-hover:scale-105 transition-all duration-300">
             <WandSparkles className="w-10 h-10 stroke-[2.2]" />
           </div>
         );
       case 'bug':
         return (
-          <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
+          <div className="w-12 h-12 flex items-center justify-center text-[#016338] drop-shadow-[0_0_12px_rgba(1,99,56,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(1,99,56,0.8)] group-hover:scale-105 transition-all duration-300">
             <Bug className="w-10 h-10 stroke-[2.3]" />
           </div>
         );
       case 'folder':
         return (
-          <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
+          <div className="w-12 h-12 flex items-center justify-center text-[#016338] drop-shadow-[0_0_12px_rgba(1,99,56,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(1,99,56,0.8)] group-hover:scale-105 transition-all duration-300">
             <svg
-              className="w-11 h-11 text-[#00e676]"
+              className="w-11 h-11 text-[#016338]"
               viewBox="0 0 24 24"
               fill="currentColor"
             >
@@ -213,19 +213,19 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
         );
       case 'converter':
         return (
-          <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
+          <div className="w-12 h-12 flex items-center justify-center text-[#016338] drop-shadow-[0_0_12px_rgba(1,99,56,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(1,99,56,0.8)] group-hover:scale-105 transition-all duration-300">
             <RefreshCw className="w-9 h-9 stroke-[2.4]" />
           </div>
         );
       case 'kanban':
         return (
-          <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
+          <div className="w-12 h-12 flex items-center justify-center text-[#016338] drop-shadow-[0_0_12px_rgba(1,99,56,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(1,99,56,0.8)] group-hover:scale-105 transition-all duration-300">
             <Kanban className="w-9 h-9 stroke-[2.3]" />
           </div>
         );
       case 'utilities':
         return (
-          <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
+          <div className="w-12 h-12 flex items-center justify-center text-[#016338] drop-shadow-[0_0_12px_rgba(1,99,56,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(1,99,56,0.8)] group-hover:scale-105 transition-all duration-300">
             <Wrench className="w-9 h-9 stroke-[2.3]" />
           </div>
         );
@@ -251,10 +251,10 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       */}
       <div className="absolute inset-0 pointer-events-none -z-10 overflow-hidden">
         {/* Top-center radial beam */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[450px] bg-[radial-gradient(ellipse_at_top,rgba(0,230,118,0.06)_0%,rgba(30,30,30,0.5)_45%,transparent_80%)] blur-[50px]" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[450px] bg-[radial-gradient(ellipse_at_top,rgba(1,99,56,0.018)_0%,rgba(30,30,30,0.5)_45%,transparent_80%)] blur-[50px]" />
         
         {/* Top-right atmospheric emerald glow */}
-        <div className="absolute top-0 right-0 w-[780px] h-[460px] bg-[radial-gradient(ellipse_at_top_right,rgba(0,230,118,0.07)_0%,rgba(0,230,118,0.025)_34%,transparent_74%)] blur-[65px]" />
+        <div className="absolute top-0 right-0 w-[780px] h-[460px] bg-[radial-gradient(ellipse_at_top_right,rgba(1,99,56,0.01)_0%,rgba(1,99,56,0.025)_34%,transparent_74%)] blur-[65px]" />
         
         {/* Bottom grounding vignette */}
         <div className="absolute bottom-0 inset-x-0 h-80 bg-gradient-to-t from-[#0a0a0a] via-[#111111]/60 to-transparent" />
@@ -277,13 +277,13 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
         {/* Search Bar Capsule in #111111 and dark gray */}
         <div className="w-full max-w-xl mt-7 sm:mt-9">
           <div className="relative flex items-center w-full">
-            <Search className="absolute left-5 w-5 h-5 text-[#00e676] drop-shadow-[0_0_8px_rgba(0,230,118,0.5)] pointer-events-none" />
+            <Search className="absolute left-5 w-5 h-5 text-[#016338] drop-shadow-[0_0_8px_rgba(1,99,56,0.5)] pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar ferramenta pelo nome, função ou formato..."
-              className="w-full text-sm sm:text-base rounded-full py-3.5 pl-14 pr-12 focus:outline-none focus:ring-2 focus:ring-[#00e676]/30 transition-all shadow-inner bg-[#181818] border border-[#2a2a2a] hover:border-[#383838] focus:border-[#00e676] text-white placeholder-neutral-500 shadow-black/60"
+              className="w-full text-sm sm:text-base rounded-full py-3.5 pl-14 pr-12 focus:outline-none focus:ring-2 focus:ring-[#016338]/30 transition-all shadow-inner bg-[#181818] border border-[#2a2a2a] hover:border-[#383838] focus:border-[#016338] text-white placeholder-neutral-500 shadow-black/60"
             />
             {searchQuery && (
               <button
@@ -311,9 +311,9 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
                 e.preventDefault();
                 handleToolClick(tool);
               }}
-              className={`group relative rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 transform hover:-translate-y-1 min-h-[160px] sm:min-h-[175px] bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] hover:border-[#00e676]/70 shadow-lg shadow-black/40 overflow-hidden no-underline text-inherit ${
+              className={`group relative rounded-2xl p-5 sm:p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 transform hover:-translate-y-1 min-h-[160px] sm:min-h-[175px] bg-[#1a1a1a] hover:bg-[#222222] border border-[#2a2a2a] hover:border-[#016338]/70 shadow-lg shadow-black/40 overflow-hidden no-underline text-inherit ${
                 isGlowActive
-                  ? 'hover:shadow-[0_8px_25px_rgba(0,230,118,0.22)]'
+                  ? 'hover:shadow-[0_8px_25px_rgba(1,99,56,0.08)]'
                   : 'hover:shadow-[0_8px_25px_rgba(0,0,0,0.6)]'
               }`}
             >
@@ -323,13 +323,13 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
                   <div
                     className={`px-3 py-0.5 rounded-b-md text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 border-b border-x ${
                       tool.badge === 'NOVO'
-                        ? 'bg-[#142319] text-[#00e676] border-[#00e676]/50 shadow-[0_2px_10px_rgba(0,230,118,0.25)]'
+                        ? 'bg-[#142319] text-[#016338] border-[#016338]/50 shadow-[0_2px_8px_rgba(1,99,56,0.10)]'
                         : 'bg-[#262626] text-neutral-300 border-[#3d3d3d] shadow-sm'
                     }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        tool.badge === 'NOVO' ? 'bg-[#00e676] animate-pulse' : 'bg-neutral-400'
+                        tool.badge === 'NOVO' ? 'bg-[#016338] animate-pulse' : 'bg-neutral-400'
                       }`}
                     />
                     <span>{tool.badge}</span>
@@ -342,7 +342,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
                 <div className="absolute top-2.5 right-2.5 z-10">
                   <span
                     title="Requer Login"
-                    className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#222222] border border-[#333333] text-[9px] font-mono font-bold text-neutral-400 group-hover:text-[#00e676] group-hover:border-[#00e676]/40 transition-colors"
+                    className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#222222] border border-[#333333] text-[9px] font-mono font-bold text-neutral-400 group-hover:text-[#016338] group-hover:border-[#016338]/40 transition-colors"
                   >
                     <Lock className="w-2.5 h-2.5" />
                     <span className="hidden sm:inline">Login</span>
@@ -356,7 +356,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
               </div>
 
               {/* Title with exact 2-line uppercase layout in Portuguese */}
-              <h3 className="text-sm sm:text-base font-black uppercase tracking-tight leading-tight transition-colors text-white group-hover:text-[#00e676]">
+              <h3 className="text-sm sm:text-base font-black uppercase tracking-tight leading-tight transition-colors text-white group-hover:text-[#016338]">
                 {tool.titleTop}
                 <br />
                 {tool.titleBottom}
@@ -372,7 +372,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
             </p>
             <button
               onClick={() => setSearchQuery('')}
-              className="mt-3 px-4 py-2 rounded-full text-xs font-bold text-[#00e676] bg-[#00e676]/10 border border-[#00e676]/30 hover:bg-[#00e676]/20 transition-all"
+              className="mt-3 px-4 py-2 rounded-full text-xs font-bold text-[#016338] bg-[#016338]/10 border border-[#016338]/30 hover:bg-[#016338]/20 transition-all"
             >
               Ver todas as ferramentas
             </button>
