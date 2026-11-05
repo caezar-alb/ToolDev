@@ -19,8 +19,6 @@ Não foi encontrada evidência estática suficiente para afirmar SQL injection, 
 ---
 
 ## F-01 — Leitura de quadros Kanban compartilhados sem convite
-<badge-placeholder/>
-
 **Severidade:** ALTA  
 **Categoria:** IDOR / Broken Access Control / exposição de dados  
 **Arquivo:** `firestore.rules`  
