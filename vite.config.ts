@@ -7,6 +7,11 @@ import { defineConfig } from 'vite';
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig(() => {
+  // APP_URL is injected by the hosted Google AI Studio preview. Its proxy
+  // does not reliably forward Vite's HMR WebSocket, so use manual refresh there.
+  const isHostedPreview = Boolean(String(process.env.APP_URL || '').trim());
+  const disableHmr = process.env.DISABLE_HMR === 'true' || isHostedPreview;
+
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
@@ -15,11 +20,11 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
-      hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      hmr: !disableHmr,
+      // Disable the WebSocket itself as well as the HMR client in hosted preview.
+      ws: disableHmr ? false : undefined,
+      // The hosted preview is refreshed manually; avoid running an unused watcher.
+      watch: disableHmr ? null : {},
     },
   };
 });

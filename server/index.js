@@ -143,14 +143,26 @@ if (isProduction) {
   });
 } else {
   const { createServer: createViteServer } = await import("vite");
+  // Google AI Studio injects APP_URL and serves this preview behind a proxy
+  // that does not reliably forward Vite's development WebSocket.
+  // Disable HMR only in that hosted preview; local development keeps HMR.
+  const isHostedPreview = Boolean(String(process.env.APP_URL || "").trim());
+  const disableHmr = process.env.DISABLE_HMR === "true" || isHostedPreview;
+
   const vite = await createViteServer({
     configFile: path.join(projectRoot, "vite.config.ts"),
     server: {
       middlewareMode: true,
-      hmr: process.env.DISABLE_HMR === "true" ? false : { server: httpServer },
+      hmr: disableHmr ? false : { server: httpServer },
+      ws: disableHmr ? false : undefined,
+      watch: disableHmr ? null : undefined,
     },
     appType: "spa",
   });
+
+  if (disableHmr) {
+    console.log("Vite HMR/WebSocket disabled for hosted preview.");
+  }
   app.use(vite.middlewares);
 }
 
