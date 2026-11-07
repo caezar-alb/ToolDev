@@ -1138,7 +1138,7 @@ export const DevTaskList: React.FC = () => {
             <LayoutDashboard className="w-[18px] h-[18px]" />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-bold text-white leading-tight">ForgeDev</p>
+            <p className="text-sm font-bold text-white leading-tight">ForgeDevWorks</p>
             <p className="text-[10px] text-neutral-500 mt-0.5">Workspace / Kanban</p>
           </div>
         </div>
@@ -1379,7 +1379,7 @@ export const DevTaskList: React.FC = () => {
             <div className="w-16 h-16 rounded-2xl mx-auto mb-5 flex items-center justify-center bg-[#222222] border border-[#383838] text-[#00e676]">
               <Kanban className="w-8 h-8" />
             </div>
-            <p className="text-[10px] font-bold tracking-[0.24em] uppercase text-[#00e676]">ForgeDev Workspace</p>
+            <p className="text-[10px] font-bold tracking-[0.24em] uppercase text-[#00e676]">ForgeDevWorks Workspace</p>
             <h2 className="text-2xl sm:text-3xl font-bold text-white mt-3">Crie seu primeiro quadro</h2>
             <p className="text-sm text-neutral-400 mt-3 max-w-lg mx-auto leading-relaxed">
               Organize suas tarefas por etapas, acompanhe o progresso e convide sua equipe por link.
@@ -1648,7 +1648,7 @@ export const DevTaskList: React.FC = () => {
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-white">Link de convite</p>
-                    <p className="text-[11px] text-neutral-500 mt-1">A pessoa precisa entrar em uma conta ForgeDev para participar.</p>
+                    <p className="text-[11px] text-neutral-500 mt-1">A pessoa precisa entrar em uma conta ForgeDevWorks para participar.</p>
                   </div>
                   <span className="text-[10px] text-neutral-500 whitespace-nowrap">{activeBoard.memberUids.length}/{LIMITS.membersPerBoard} pessoas</span>
                 </div>

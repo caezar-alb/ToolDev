@@ -3,7 +3,7 @@ import { Copy, Check, Trash2, Sparkles, AlertCircle, FileCode, Minimize2, Maximi
 
 export const JsonFormatter: React.FC = () => {
   const [input, setInput] = useState<string>(`{
-  "project": "ToolDev",
+  "project": "ForgeDevWorks",
   "version": "1.0.0",
   "features": [
     "batch-renaming",

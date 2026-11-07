@@ -57,7 +57,7 @@ const ADBLOCK_GUIDES = [
 // Offline AI Adblock Knowledge Q&A (Zero external API, zero keys, 100% client-side)
 const OFFLINE_ADBLOCK_AI_QA: Record<string, string> = {
   brave:
-    'No Brave Browser, o bloqueador é nativo (Brave Shields). Para desativar: clique no ícone do Leão na barra de endereços (à direita da URL) e desative a chave "Shields UP / Proteções ativadas". O ForgeDev é 100% seguro e roda todo o código no seu próprio computador.',
+    'No Brave Browser, o bloqueador é nativo (Brave Shields). Para desativar: clique no ícone do Leão na barra de endereços (à direita da URL) e desative a chave "Shields UP / Proteções ativadas". O ForgeDevWorks é 100% seguro e roda todo o código no seu próprio computador.',
   ublock:
     'No uBlock Origin: abra a extensão clicando no ícone do escudo vermelho no navegador. Clique no grande botão circular azul de liga/desliga. Ele ficará cinza para este domínio. Em seguida, clique em "Verificar Novamente".',
   adguard:
@@ -67,7 +67,7 @@ const OFFLINE_ADBLOCK_AI_QA: Record<string, string> = {
   persistente:
     'Se você não usa adblock ou já desativou e o aviso apareceu por engano, você pode simplesmente clicar no botão "Não estou usando AdBlock (Continuar para as Ferramentas)" abaixo para acessar imediatamente.',
   motivo:
-    'O ForgeDev é gratuito e processa imagens e utilitários localmente no seu computador sem cobrar assinaturas. A liberação de anúncios leves é a única forma de custear a hospedagem e a manutenção contínua das ferramentas.',
+    'O ForgeDevWorks é gratuito e processa imagens e utilitários localmente no seu computador sem cobrar assinaturas. A liberação de anúncios leves é a única forma de custear a hospedagem e a manutenção contínua das ferramentas.',
 };
 
 export const AdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
@@ -200,7 +200,7 @@ export const AdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
 
     const q = query.toLowerCase();
     let answer =
-      'Para desbloquear o ForgeDev, basta clicar no ícone do seu bloqueador no topo do navegador e desativá-lo temporariamente para este site. Se você já desativou ou não usa adblock, clique no botão cinza "Não estou usando AdBlock (Continuar)" logo abaixo.';
+      'Para desbloquear o ForgeDevWorks, basta clicar no ícone do seu bloqueador no topo do navegador e desativá-lo temporariamente para este site. Se você já desativou ou não usa adblock, clique no botão cinza "Não estou usando AdBlock (Continuar)" logo abaixo.';
 
     if (q.includes('brave') || q.includes('leao') || q.includes('leão')) {
       answer = OFFLINE_ADBLOCK_AI_QA.brave;
@@ -254,7 +254,7 @@ export const AdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
                 </span>
               </div>
               <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight mt-1">
-                Desative o AdBlock para Acessar o ForgeDev
+                Desative o AdBlock para Acessar o ForgeDevWorks
               </h1>
             </div>
           </div>
@@ -263,7 +263,7 @@ export const AdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
         {/* Informative Explanation */}
         <div className="text-xs sm:text-sm text-neutral-300 leading-relaxed space-y-2">
           <p>
-            O <strong className="text-white">ForgeDev</strong> é uma suíte profissional de utilitários e manipulação de assets{' '}
+            O <strong className="text-white">ForgeDevWorks</strong> é uma suíte profissional de utilitários e manipulação de assets{' '}
             <span className="text-[#00e676] font-semibold">100% gratuita</span>, processando tudo localmente no seu navegador.
           </p>
           <p className="text-neutral-400 text-xs">
@@ -392,7 +392,7 @@ export const AdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
           </button>
 
           <p className="text-center text-[11px] text-neutral-500 font-mono">
-            Obrigado por apoiar o desenvolvimento de ferramentas open dev gratuitas no ForgeDev.
+            Obrigado por apoiar o desenvolvimento de ferramentas open dev gratuitas no ForgeDevWorks.
           </p>
         </div>
       </div>

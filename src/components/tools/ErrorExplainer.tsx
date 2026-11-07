@@ -45,49 +45,6 @@ interface ErrorExplanation {
 }
 
 
-const PRESET_ERRORS = [
-  {
-    label: "Cannot read properties of undefined (reading 'map')",
-    category: "JavaScript / React",
-    text: "TypeError: Cannot read properties of undefined (reading 'map')\n    at UserList (UserList.tsx:18:24)\n    at renderWithHooks (react-dom.development.js:14985:18)",
-  },
-  {
-    label: "net::ERR_BLOCKED_BY_CLIENT (AdBlock / Extensão)",
-    category: "Navegador / AdBlock",
-    text: "GET https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js net::ERR_BLOCKED_BY_CLIENT\nFailed to load resource: net::ERR_BLOCKED_BY_CLIENT",
-  },
-  {
-    label: "CORS policy: No 'Access-Control-Allow-Origin'",
-    category: "Rede / API",
-    text: "Access to fetch at 'https://api.meuservico.com/dados' from origin 'http://localhost:3000' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
-  },
-  {
-    label: "Hydration failed because initial UI does not match",
-    category: "React / Next.js",
-    text: "Error: Hydration failed because the initial UI does not match what was rendered on the server.\nWarning: Expected server HTML to contain a matching <p> in <div>.",
-  },
-  {
-    label: "listen EADDRINUSE: address already in use :::3000",
-    category: "Node.js / Express",
-    text: "Error: listen EADDRINUSE: address already in use :::3000\n    at Server.setupListenHandle [as _listen2] (node:net:1872:16)\n    at listenInCluster (node:net:1920:12)",
-  },
-  {
-    label: "Too many re-renders. React limits the number",
-    category: "React Hooks",
-    text: "Error: Too many re-renders. React limits the number of renders to prevent an infinite loop.\n    at renderWithHooks (react-dom.development.js:16305:1)",
-  },
-  {
-    label: "Module not found: Can't resolve '@/components/Button'",
-    category: "TypeScript / Vite",
-    text: "Error: Failed to resolve import \"@/components/Button\" from \"src/pages/Home.tsx\". Does the file exist?\nPlugin: vite:import-analysis",
-  },
-  {
-    label: "Git: Your local changes would be overwritten by merge",
-    category: "Git",
-    text: "error: Your local changes to the following files would be overwritten by merge:\n\tsrc/App.tsx\nPlease commit your changes or stash them before you merge.",
-  },
-];
-
 export const ErrorExplainer: React.FC = () => {
   const { user, openAuthModal } = useAuth();
   const [errorInput, setErrorInput] = useState('');
@@ -247,10 +204,6 @@ export const ErrorExplainer: React.FC = () => {
     }
   };
 
-  const handleSelectPreset = (text: string) => {
-    invalidateAnalysis();
-    setErrorInput(text);
-  };
 
   // Structured Error Analysis Engine (100% Local / Zero API)
   const localAnalysis: ErrorExplanation | null = useMemo(() => {
@@ -481,23 +434,26 @@ export const ErrorExplainer: React.FC = () => {
 
       {/* TAB 1: STRUCTURED ERROR EXPLAINER */}
       <div className="space-y-6">
-          {/* Preset Error Pills */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-neutral-400 uppercase tracking-wider">
-              <div className="flex items-center gap-2">
-                <Terminal className="w-3.5 h-3.5 text-[#00e676]" />
-                <span>Exemplos comuns para testar:</span>
-              </div>
+          {/* Input Textarea Card */}
+          <div className="bg-[#181818] border border-[#262626] rounded-2xl p-5 shadow-xl relative">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5">
+              <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-2">
+                <FileCode className="w-4 h-4 text-[#00e676]" />
+                <span>Cole o Erro, Stack Trace ou Log do Terminal:</span>
+              </label>
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={handlePaste}
                   className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-white bg-[#1e1e1e] hover:bg-[#282828] border border-[#2e2e2e] transition-all"
+                  title="Colar da área de transferência"
                 >
                   <Copy className="w-3 h-3 text-[#00e676]" />
                   <span>Colar</span>
                 </button>
                 {errorInput && (
                   <button
+                    type="button"
                     onClick={() => {
                       invalidateAnalysis();
                       setErrorInput('');
@@ -509,32 +465,12 @@ export const ErrorExplainer: React.FC = () => {
                     <span>Limpar</span>
                   </button>
                 )}
+                {errorInput && (
+                  <span className="text-[11px] font-mono text-neutral-500 hidden sm:inline ml-1">
+                    {errorInput.length} caracteres • {errorInput.split('\n').length} linhas
+                  </span>
+                )}
               </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {PRESET_ERRORS.map((preset, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleSelectPreset(preset.text)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-300 bg-[#161616] hover:bg-[#222222] border border-[#262626] hover:border-[#00e676]/40 transition-all text-left flex items-center gap-1.5"
-                >
-                  <span className="text-[10px] text-[#00e676] font-mono">[{preset.category}]</span>
-                  <span className="truncate max-w-[220px] sm:max-w-[300px]">{preset.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Input Textarea Card */}
-          <div className="bg-[#181818] border border-[#262626] rounded-2xl p-5 shadow-xl relative">
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-2">
-                <FileCode className="w-4 h-4 text-[#00e676]" />
-                <span>Cole o Erro, Stack Trace ou Log do Terminal:</span>
-              </label>
-              <span className="text-[11px] font-mono text-neutral-500">
-                {errorInput.length} caracteres • {errorInput.split('\n').length} linhas
-              </span>
             </div>
 
             <textarea

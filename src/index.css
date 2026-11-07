@@ -6,13 +6,55 @@
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
+  /* Disable text selection globally across the site */
+  *,
+  *::before,
+  *::after {
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+  }
+
   body {
     font-family: var(--font-sans);
     overflow-x: hidden;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
   }
 
   code, pre, kbd, samp {
     font-family: var(--font-mono);
+  }
+
+  /* Prevent dragging of images, logos, svgs and links */
+  img,
+  svg,
+  a {
+    -webkit-user-drag: none;
+    user-drag: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Keep drag functionality active for explicitly draggable elements (e.g. Kanban task cards) */
+  [draggable="true"],
+  [draggable="true"] * {
+    -webkit-user-drag: element;
+    user-drag: element;
+  }
+
+  /* Allow text selection and editing ONLY in editable text boxes and inputs */
+  input,
+  textarea,
+  [contenteditable="true"],
+  [contenteditable=""],
+  select {
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    user-select: text !important;
   }
 }
 

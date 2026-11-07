@@ -1,5 +1,5 @@
 /**
- * Advanced In-Browser Local Background Removal Engine (ToolDev)
+ * Advanced In-Browser Local Background Removal Engine (ForgeDevWorks)
  * 100% Client-Side, Zero External API, High-Precision Local Processing
  *
  * Core Principles:

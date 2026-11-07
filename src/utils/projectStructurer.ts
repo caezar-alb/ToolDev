@@ -26,9 +26,9 @@ function makeFramework(options: FrameworkOptions): FrameworkDefinition {
       }).filter(Boolean))).sort();
       return {
         title: 'Instruções de integração',
-        filename: 'TOOLDEV-ASSETS.md',
+        filename: 'FORGEDEVWORKS-ASSETS.md',
         code: [
-          '# ToolDev — integração de assets', '', 'Projeto: ' + (projectName || options.defaultFolder),
+          '# ForgeDevWorks — integração de assets', '', 'Projeto: ' + (projectName || options.defaultFolder),
           'Stack: ' + options.name, '', 'Pastas incluídas:', ...folders.map((path) => '- ' + path),
           '', 'Revise e atualize imports, URLs e referências no código do projeto.',
         ].join('\n'),

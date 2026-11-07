@@ -19,7 +19,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="relative w-full border-b border-[#222222] bg-[#111111]/95 backdrop-blur-md z-40 transition-colors duration-300">
       <div className="w-full max-w-7xl mx-auto px-4 sm:px-8 h-20 sm:h-24 flex items-center justify-between relative">
-        {/* Left: ForgeDev Wordmark */}
+        {/* Left: ForgeDevWorks Logo */}
         <div className="flex items-center gap-4">
           <a
             href="/"
@@ -27,11 +27,15 @@ export const Header: React.FC<HeaderProps> = ({
               e.preventDefault();
               onSelectTab('dashboard');
             }}
-            className="flex items-center text-2xl sm:text-4xl font-black tracking-tight hover:opacity-90 transition-opacity focus:outline-none text-white"
-            title="ForgeDev - Voltar ao Painel"
+            className="flex items-center hover:opacity-90 transition-opacity focus:outline-none select-none"
+            title="ForgeDevWorks - Voltar ao Painel"
           >
-            <span>Forge</span>
-            <span className="text-[#00e676]">Dev</span>
+            <img
+              src="/assets/aistudio/ForgeDrv-removebg-preview_7252c80d.png"
+              alt="ForgeDevWorks"
+              draggable={false}
+              className="h-12 sm:h-16 md:h-18 lg:h-20 max-h-[76px] w-auto object-contain select-none"
+            />
           </a>
         </div>
 
@@ -43,13 +47,14 @@ export const Header: React.FC<HeaderProps> = ({
               e.preventDefault();
               onSelectTab('dashboard');
             }}
-            className="group block focus:outline-none"
-            title="ForgeDev Home"
+            className="group block focus:outline-none select-none"
+            title="ForgeDevWorks Home"
           >
             <img
               src="/assets/aistudio/ForgeDev__1_-removebg-preview_24620fc2.png"
-              alt="ForgeDev Hammer"
-              className={`w-16 sm:w-20 md:w-24 max-h-16 h-auto object-contain transform group-hover:scale-105 group-hover:rotate-[-42deg] transition-all duration-300 ${
+              alt="ForgeDevWorks Hammer"
+              draggable={false}
+              className={`w-16 sm:w-20 md:w-24 max-h-16 h-auto object-contain select-none transform group-hover:scale-105 group-hover:rotate-[-42deg] transition-all duration-300 ${
                 isGlowActive
                   ? 'drop-shadow-[0_0_22px_rgba(0,230,118,0.45)]'
                   : 'drop-shadow-[0_0_12px_rgba(0,0,0,0.8)]'
@@ -97,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <div className="absolute right-0 mt-2 w-52 rounded-xl bg-[#161616] border border-[#2a2a2a] p-2 shadow-xl z-40">
                     <div className="px-3 py-2 border-b border-[#242424] mb-1">
                       <div className="text-xs font-bold text-white truncate">
-                        {user.displayName || 'Usuário ForgeDev'}
+                        {user.displayName || 'Usuário ForgeDevWorks'}
                       </div>
                       <div className="text-[10px] text-neutral-400 truncate">
                         {user.email}

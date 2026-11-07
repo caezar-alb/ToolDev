@@ -57,7 +57,7 @@ export const AuthModal: React.FC = () => {
     try {
       if (isSignUp) {
         await signUpWithEmail(email, password, displayName);
-        setInfoMessage('Enviamos um link de confirmação para seu e-mail. Abra a mensagem e confirme o endereço antes de entrar no ForgeDev.');
+        setInfoMessage('Enviamos um link de confirmação para seu e-mail. Abra a mensagem e confirme o endereço antes de entrar no ForgeDevWorks.');
         setPassword('');
       } else {
         await signInWithEmail(email, password);
@@ -130,7 +130,7 @@ export const AuthModal: React.FC = () => {
         <div className="text-center mb-5">
           <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#202020] border border-[#2e2e2e] text-[#00e676] mb-2.5 shadow-[0_0_20px_rgba(0,230,118,0.15)]"><Lock className="w-5 h-5" /></div>
           <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white">
-            {emailVerificationPending ? 'Confirme seu e-mail' : isSignUp ? 'Criar Conta no ForgeDev' : 'Entrar no ForgeDev'}
+            {emailVerificationPending ? 'Confirme seu e-mail' : isSignUp ? 'Criar Conta no ForgeDevWorks' : 'Entrar no ForgeDevWorks'}
           </h2>
           <p className="mt-1 text-xs text-neutral-400">
             {emailVerificationPending

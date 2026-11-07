@@ -637,7 +637,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
                   Processamento local
                 </div>
                 <p className="mt-2 text-[11px] leading-relaxed text-neutral-400">
-                  O BiRefNet Lite é executado neste navegador. O ToolDev não envia sua imagem para um servidor.
+                  O BiRefNet Lite é executado neste navegador. O ForgeDevWorks não envia sua imagem para um servidor.
                 </p>
                 <div className="mt-3 rounded-lg border border-[#303030] bg-[#141414] p-3">
                   <p className="text-[10px] leading-relaxed text-neutral-400">
@@ -770,7 +770,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
               <div className="rounded-lg border border-[#292929] bg-[#151515] p-3 text-[10px] leading-relaxed text-neutral-500">
                 <p className="font-semibold text-neutral-300">Privacidade e processamento local</p>
                 <p className="mt-1">
-                  A imagem é processada no seu próprio dispositivo e não é enviada ao ToolDev. O desempenho depende da memória e da GPU ou CPU disponíveis.
+                  A imagem é processada no seu próprio dispositivo e não é enviada ao ForgeDevWorks. O desempenho depende da memória e da GPU ou CPU disponíveis.
                 </p>
               </div>
             </aside>

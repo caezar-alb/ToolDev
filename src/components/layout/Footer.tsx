@@ -12,16 +12,21 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 font-semibold">
-            <Code2 className="h-4 w-4 text-[#00e676]" />
             <a
               href="/"
               onClick={(e) => {
                 e.preventDefault();
                 onSelectTab('dashboard');
               }}
-              className="font-bold text-white hover:text-[#00e676] transition-colors"
+              className="flex items-center hover:opacity-90 transition-opacity select-none"
+              title="ForgeDevWorks"
             >
-              Forge<span className="text-[#00e676]">Dev</span>
+              <img
+                src="/assets/aistudio/ForgeDrv-removebg-preview_7252c80d.png"
+                alt="ForgeDevWorks"
+                draggable={false}
+                className="h-9 sm:h-11 w-auto object-contain select-none"
+              />
             </a>
             <span className="text-neutral-700 font-normal">|</span>
             <span className="text-neutral-400 font-normal text-[11px]">
@@ -123,7 +128,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
           </div>
 
           <div className="text-[11px] text-neutral-500">
-            © {new Date().getFullYear()} ForgeDev. Feito para desenvolvedores e criadores.
+            © {new Date().getFullYear()} ForgeDevWorks. Feito para desenvolvedores e criadores.
           </div>
         </div>
       </div>

@@ -1,5 +1,5 @@
 /**
- * ForgeDev SEO & Routing System
+ * ForgeDevWorks SEO & Routing System
  * Manages clean URLs, SEO keywords, canonical paths, OpenGraph, and Schema.org structured data.
  */
 
@@ -18,14 +18,14 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     id: 'dashboard',
     canonicalPath: '/',
     aliases: ['/home', '/dashboard', '/inicio'],
-    title: 'ForgeDev — Ferramentas Gratuitas para Desenvolvedores e Criadores',
+    title: 'ForgeDevWorks — Ferramentas Gratuitas para Desenvolvedores e Criadores',
     description: 'Plataforma completa de ferramentas: removedor de fundo de imagem, gerador de UI com IA, explicador de erros e bugs, organizador de assets e utilitários.',
     keywords: [
       'ferramentas para desenvolvedores',
       'removedor de fundo',
       'gerador de ui',
       'explicador de erros',
-      'forgedev',
+      'forgedevworks',
       'utilitários dev',
       'ferramentas online grátis',
     ],
@@ -42,7 +42,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
       '/background-remover',
       '/remover',
     ],
-    title: 'Removedor de Fundo de Imagem Grátis Online – ForgeDev',
+    title: 'Removedor de Fundo de Imagem Grátis Online – ForgeDevWorks',
     description: 'Remova fundos de imagens instantaneamente no navegador com IA e recorte de alta precisão para folhas, cabelos e detalhes finos. 100% grátis e privado.',
     keywords: [
       'removedor de fundo',
@@ -68,7 +68,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
       '/image-to-code',
       '/design-to-code',
     ],
-    title: 'Gerador de UI e Frontend a partir de Imagem com IA – ForgeDev',
+    title: 'Gerador de UI e Frontend a partir de Imagem com IA – ForgeDevWorks',
     description: 'Transforme capturas de tela e mockups em código funcional HTML, CSS e JavaScript com IA. Geração e refinamento visual rápido no navegador.',
     keywords: [
       'gerador de ui',
@@ -91,7 +91,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
       '/debugger-ia',
       '/explicador-erros',
     ],
-    title: 'Explicador de Erros e Corretor de Bugs – ForgeDev',
+    title: 'Explicador de Erros e Corretor de Bugs – ForgeDevWorks',
     description: 'Cole mensagens de erro, exceções ou logs de terminal para entender a causa e receber sugestões de correção.',
     keywords: [
       'explicador de erros',
@@ -107,7 +107,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     id: 'qr',
     canonicalPath: '/gerador-qr-code',
     aliases: ['/qr-code', '/qr', '/gerador-de-qrcode', '/qrcode'],
-    title: 'Gerador de QR Code Customizado Grátis – ForgeDev',
+    title: 'Gerador de QR Code Customizado Grátis – ForgeDevWorks',
     description: 'Crie QR Codes personalizados instantaneamente para links, redes Wi-Fi, chaves PIX e contatos em alta resolução SVG e PNG para download.',
     keywords: [
       'gerador qr code',
@@ -123,7 +123,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     id: 'organizer',
     canonicalPath: '/organizador-de-assets',
     aliases: ['/organizador', '/assets', '/organizer', '/renomear-assets'],
-    title: 'Organizador e Renomeador de Assets em Lote – ForgeDev',
+    title: 'Organizador e Renomeador de Assets em Lote – ForgeDevWorks',
     description: 'Agrupe, inspecione resoluções e renomeie arquivos e imagens em lote para projetos de software. Processamento 100% local com download em ZIP.',
     keywords: [
       'organizador de assets',
@@ -143,7 +143,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
       '/conversor-webp',
       '/converter-imagem',
     ],
-    title: 'Conversor e Otimizador de Imagens WebP, PNG, JPG – ForgeDev',
+    title: 'Conversor e Otimizador de Imagens WebP, PNG, JPG – ForgeDevWorks',
     description: 'Converta e comprima imagens em lote para formatos modernos (WebP, AVIF, PNG, JPG, SVG) com máxima qualidade visual e menor tamanho de arquivo.',
     keywords: [
       'conversor de imagens',
@@ -158,7 +158,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     id: 'kanban',
     canonicalPath: '/quadro-kanban',
     aliases: ['/kanban', '/tarefas', '/tarefas-dev', '/quadro-tarefas'],
-    title: 'Quadro Kanban e Gestão de Tarefas para Desenvolvedores – ForgeDev',
+    title: 'Quadro Kanban e Gestão de Tarefas para Desenvolvedores – ForgeDevWorks',
     description: 'Quadro Kanban em nuvem para organizar tarefas, acompanhar o progresso e colaborar com equipes por link de convite.',
     keywords: [
       'quadro kanban',
@@ -181,7 +181,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
       '/base64',
       '/gerador-hash',
     ],
-    title: 'Central de Utilitários Dev: JSON, Base64, Hash, Regex – ForgeDev',
+    title: 'Central de Utilitários Dev: JSON, Base64, Hash, Regex – ForgeDevWorks',
     description: 'Ferramentas rápidas para o dia a dia dev: formatador e validador JSON, codificador Base64, gerador de hashes SHA/MD5, UUID e testador de Regex.',
     keywords: [
       'utilitarios dev',
@@ -264,7 +264,7 @@ export function updatePageSeo(route: ToolRouteConfig): void {
   setMeta('property', 'og:description', route.description);
   setMeta('property', 'og:type', 'website');
   setMeta('property', 'og:url', canonicalUrl);
-  setMeta('property', 'og:site_name', 'ForgeDev');
+  setMeta('property', 'og:site_name', 'ForgeDevWorks');
   setMeta('property', 'og:locale', 'pt_BR');
 
   // 4. Twitter Card Tags
@@ -294,7 +294,7 @@ export function updatePageSeo(route: ToolRouteConfig): void {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
     name: route.title.split('–')[0].trim(),
-    alternateName: 'ForgeDev',
+    alternateName: 'ForgeDevWorks',
     url: canonicalUrl,
     description: route.description,
     applicationCategory: route.category,
@@ -307,7 +307,7 @@ export function updatePageSeo(route: ToolRouteConfig): void {
     },
     creator: {
       '@type': 'Organization',
-      name: 'ForgeDev',
+      name: 'ForgeDevWorks',
       url: currentOrigin,
     },
   };

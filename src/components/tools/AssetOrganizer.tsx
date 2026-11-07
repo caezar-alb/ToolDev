@@ -84,7 +84,7 @@ async function prepareImageForAi(file: File): Promise<string> {
 function buildReadme(name: string, stack: string, assets: Asset[]): string {
   const folders = Array.from(new Set(assets.map((asset) => asset.targetPath.slice(0,asset.targetPath.lastIndexOf('/'))))).sort();
   const lines = [
-    '# ToolDev — pacote de assets','', 'Projeto: '+name, 'Stack detectado: '+stack,
+    '# ForgeDevWorks — pacote de assets','', 'Projeto: '+name, 'Stack detectado: '+stack,
     'Quantidade de assets: '+assets.length,'','## Estrutura de pastas',
     ...folders.map((folder) => '- '+folder+'/'),'','## Arquivos',
     ...assets.map((asset) => '- '+asset.targetPath+' — '+getAssetKindLabel(asset.kind)+' ('+formatBytes(asset.size)+')'),
@@ -320,7 +320,7 @@ export const AssetOrganizer: React.FC<AssetOrganizerProps> = ({onFilesExported,e
       className={'rounded-2xl border border-dashed px-5 py-14 text-center transition '+(dragging?'border-emerald-400 bg-emerald-500/10':'border-neutral-700 bg-neutral-900/30 hover:border-neutral-600')}>
       <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-neutral-700 bg-neutral-900 text-emerald-300">{processing?<Loader2 className="h-7 w-7 animate-spin"/>:<FolderOpen className="h-7 w-7"/>}</div>
       <h2 className="text-lg font-semibold text-white">{processing?'Lendo estrutura do projeto…':'Comece selecionando seu projeto'}</h2>
-      <p className="mx-auto mt-2 max-w-xl text-sm text-neutral-400">Envie a pasta completa para detectar Flutter, Next.js, React, Vue, Angular, Android e outros stacks. O ToolDev separa apenas os assets; seu código fica intacto.</p>
+      <p className="mx-auto mt-2 max-w-xl text-sm text-neutral-400">Envie a pasta completa para detectar Flutter, Next.js, React, Vue, Angular, Android e outros stacks. O ForgeDevWorks separa apenas os assets; seu código fica intacto.</p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         <button type="button" disabled={processing} onClick={()=>folderInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-neutral-950 transition hover:bg-emerald-400 disabled:opacity-50"><FolderPlus className="h-4 w-4"/> Selecionar pasta do projeto</button>
         <button type="button" disabled={processing} onClick={()=>fileInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-sm font-medium text-neutral-200 transition hover:border-neutral-500 disabled:opacity-50"><UploadCloud className="h-4 w-4"/> Selecionar assets</button>

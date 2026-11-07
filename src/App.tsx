@@ -71,6 +71,24 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Prevent ghost dragging of text, logos, and images (preserving HTML5 drag for Kanban cards)
+  useEffect(() => {
+    const handleDragStart = (e: DragEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      // Allow dragging only if the element or its parent explicitly has draggable="true"
+      if (target.closest && target.closest('[draggable="true"]')) {
+        return;
+      }
+      e.preventDefault();
+    };
+
+    window.addEventListener('dragstart', handleDragStart, { capture: true });
+    return () => {
+      window.removeEventListener('dragstart', handleDragStart, { capture: true });
+    };
+  }, []);
+
   const handleSelectTab = (tab: string, pushHistory: boolean = true) => {
     const route = getRouteById(tab);
     setCurrentTab(route.id);

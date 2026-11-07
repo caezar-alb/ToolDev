@@ -81,7 +81,7 @@ function buildExportHtml(): string {
     "<!doctype html>\n<html lang=\"pt-BR\">\n<head>\n" +
     "  <meta charset=\"UTF-8\">\n" +
     "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n" +
-    "  <title>Interface gerada pelo ForgeDev</title>\n" +
+    "  <title>Interface gerada pelo ForgeDevWorks</title>\n" +
     "  <link rel=\"stylesheet\" href=\"style.css\">\n" +
     "</head>\n<body>\n" +
     "{{HTML}}\n" +
