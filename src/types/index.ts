@@ -1,28 +1,20 @@
 export type SupportedFormat = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/avif' | 'image/svg+xml' | 'image/x-icon' | 'image/bmp' | 'image/gif';
 export type ExportFormat = 'webp' | 'png' | 'jpeg' | 'avif' | 'svg' | 'ico' | 'bmp' | 'original';
-
 export type NamingCase = 'original' | 'lowercase' | 'kebab-case' | 'snake_case' | 'camelCase';
 
 export type ProjectFramework =
-  | 'flutter'
-  | 'react-next'
-  | 'react-native'
-  | 'vue-nuxt'
-  | 'html-web'
-  | 'node-backend';
+  | 'flutter' | 'nextjs' | 'react-vite' | 'vue-nuxt' | 'angular' | 'svelte' | 'astro'
+  | 'html-web' | 'react-native' | 'android' | 'ios' | 'node-backend' | 'python-backend'
+  | 'laravel' | 'unity' | 'custom';
+
+export type AssetKind =
+  | 'logo' | 'icon' | 'favicon' | 'app-icon' | 'banner' | 'illustration' | 'screenshot'
+  | 'background' | 'avatar' | 'product-image' | 'image' | 'font' | 'audio' | 'video'
+  | 'document' | 'other';
 
 export type AssetCategory =
-  | 'images'
-  | 'icons'
-  | 'fonts'
-  | 'media'
-  | 'code'
-  | 'styles'
-  | 'scripts'
-  | 'documents'
-  | 'config'
-  | 'system'
-  | 'other';
+  | 'images' | 'icons' | 'fonts' | 'media' | 'code' | 'styles' | 'scripts'
+  | 'documents' | 'config' | 'system' | 'other';
 
 export interface ProjectFileItem {
   id: string;
@@ -30,16 +22,19 @@ export interface ProjectFileItem {
   originalName: string;
   originalExtension: string;
   originalSize: number;
-  originalPath: string; // Real path relative to project root, e.g. "public/images/logo.png"
-  originalFolder: string; // Real folder, e.g. "public/images" or "raiz"
+  originalPath: string;
+  originalFolder: string;
   category: AssetCategory;
   categoryLabel?: string;
-  suggestedPath: string; // Framework organized path if reorganization is applied
+  suggestedPath: string;
   customPath?: string;
   newName: string;
   previewUrl?: string;
   width?: number;
   height?: number;
+  assetKind?: AssetKind;
+  aiDescription?: string;
+  aiConfidence?: 'high' | 'medium' | 'low';
 }
 
 export interface IgnoredProjectFileItem {
@@ -79,8 +74,6 @@ export interface ProcessedAsset {
   originalWidth: number;
   originalHeight: number;
   previewUrl: string;
-  
-  // Transformed properties
   newName: string;
   targetExtension: string;
   targetFormat: ExportFormat;

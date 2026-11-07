@@ -1,1091 +1,381 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  UploadCloud,
-  FolderTree,
-  Download,
-  Trash2,
-  RefreshCw,
-  FolderPlus,
-  FileText,
-  Code,
-  Sparkles,
-  Layers,
-  FolderArchive,
-  ArrowRight,
-  Folder,
-  FileCode,
-  FileImage,
-  Type,
-  Check,
-  Copy,
-  Info,
-  ShieldCheck,
-  Eye,
-  Sliders,
-  FileVolume2,
-  Settings,
-  HelpCircle,
-  ExternalLink,
+  AlertCircle, CheckCircle2, ChevronDown, Download, FileText, FolderOpen,
+  FolderPlus, Loader2, LockKeyhole, RefreshCw, ScanEye, Search, ShieldCheck,
+  Sparkles, Trash2, UploadCloud, X,
 } from 'lucide-react';
-import {
-  ProjectFramework,
-  AssetCategory,
-  ProjectFileItem,
-  IgnoredProjectFileItem,
-  DetectedProjectStructure,
-} from '../../types/index.ts';
-import {
-  FRAMEWORKS,
-  classifyFile,
-  calculateFilePath,
-  detectProjectStructure,
-  getCategoryMeta,
-} from '../../utils/projectStructurer.ts';
-import { formatBytes } from '../../utils/fileRenamer.ts';
-import {
-  extractFilesFromDataTransfer,
-  processRawFileList,
-} from '../../utils/folderDrop.ts';
 import JSZip from 'jszip';
+import { useAuth } from '../../context/AuthContext';
+import { getToolUsage, formatUsageReset, type AiUsageSnapshot } from '../../utils/anonymousUsage';
+import {
+  detectProjectStructure, FRAMEWORKS, getAssetFolder, getAssetKindLabel,
+  inferAssetKind, isOrganizableAsset, classifyFile, suggestAssetName,
+} from '../../utils/projectStructurer';
+import type { AssetCategory, AssetKind, DetectedProjectStructure, ProjectFramework } from '../../types/index.ts';
+import { extractFilesFromDataTransfer, processRawFileList } from '../../utils/folderDrop';
+import { formatBytes } from '../../utils/fileRenamer';
 
-interface AssetOrganizerProps {
-  onFilesExported?: (count: number) => void;
-  externalFile?: File | null;
+interface AssetOrganizerProps { onFilesExported?: (count: number) => void; externalFile?: File | null; }
+type Confidence = 'high' | 'medium' | 'low';
+type Asset = {
+  id: string; file: File; originalName: string; originalPath: string;
+  category: AssetCategory; kind: AssetKind; newName: string; targetPath: string;
+  size: number; previewUrl?: string; width?: number; height?: number;
+  description?: string; confidence: Confidence; aiAnalyzed: boolean;
+};
+type Skipped = { path: string; size: number; reason: string };
+type AiResult = { id: string; kind: AssetKind; suggestedName: string; description: string; confidence: Confidence };
+type AiResponse = { results?: AiResult[]; error?: string; usage?: AiUsageSnapshot };
+
+const IMAGE_KINDS: AssetKind[] = ['logo','icon','favicon','app-icon','banner','illustration','screenshot','background','avatar','product-image','image'];
+const KIND_OPTIONS = IMAGE_KINDS.map((kind) => ({ value: kind, label: getAssetKindLabel(kind) }));
+
+function extensionOf(name: string): string { return name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() || ''; }
+function baseNameOf(name: string): string { const ext = extensionOf(name); return ext ? name.slice(0, -(ext.length + 1)) : name; }
+function slugName(value: string, original: string): string {
+  const ext = extensionOf(original);
+  const base = value.trim().replace(new RegExp('\\.' + ext + '$','i'),'')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/([a-z0-9])([A-Z])/g,'$1-$2')
+    .toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80);
+  return (base || 'asset') + (ext ? '.' + ext : '');
+}
+function safeSegment(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]/g,'-')
+    .replace(/-+/g,'-').replace(/^\.+|\.+$/g,'') || 'assets';
+}
+function kindCategory(kind: AssetKind): AssetCategory {
+  if (kind === 'font') return 'fonts';
+  if (kind === 'audio' || kind === 'video') return 'media';
+  if (['icon','favicon','app-icon','logo'].includes(kind)) return 'icons';
+  return 'images';
+}
+function dimensionsOf(file: File): Promise<{width:number;height:number}|undefined> {
+  if (!file.type.startsWith('image/') || typeof createImageBitmap === 'undefined') return Promise.resolve(undefined);
+  return createImageBitmap(file).then((bitmap) => {
+    const size = {width:bitmap.width,height:bitmap.height}; bitmap.close(); return size;
+  }).catch(() => undefined);
+}
+function readAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Não foi possível ler a imagem.'));
+    reader.onerror = () => reject(new Error('Falha ao preparar uma imagem.'));
+    reader.readAsDataURL(blob);
+  });
+}
+async function prepareImageForAi(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1,1000/Math.max(bitmap.width,bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1,Math.round(bitmap.width*scale));
+  canvas.height = Math.max(1,Math.round(bitmap.height*scale));
+  const context = canvas.getContext('2d');
+  if (!context) { bitmap.close(); throw new Error('Não foi possível preparar a imagem.'); }
+  context.fillStyle = '#777777';
+  context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob>((resolve,reject) => {
+    canvas.toBlob((result) => result ? resolve(result) : reject(new Error('Falha ao comprimir imagem.')),'image/jpeg',0.72);
+  });
+  if (blob.size > 2.6*1024*1024) throw new Error('Uma imagem continuou muito grande após a otimização. Tente uma imagem menor.');
+  return readAsDataUrl(blob);
+}
+function buildReadme(name: string, stack: string, assets: Asset[]): string {
+  const folders = Array.from(new Set(assets.map((asset) => asset.targetPath.slice(0,asset.targetPath.lastIndexOf('/'))))).sort();
+  const lines = [
+    '# ToolDev — pacote de assets','', 'Projeto: '+name, 'Stack detectado: '+stack,
+    'Quantidade de assets: '+assets.length,'','## Estrutura de pastas',
+    ...folders.map((folder) => '- '+folder+'/'),'','## Arquivos',
+    ...assets.map((asset) => '- '+asset.targetPath+' — '+getAssetKindLabel(asset.kind)+' ('+formatBytes(asset.size)+')'),
+    '','## Integração',
+    'Este ZIP contém somente assets. O código-fonte e os manifestos do projeto não foram alterados nem incluídos.',
+    'Depois de copiar os arquivos, atualize imports, URLs e referências no código.',
+  ];
+  if (stack.toLowerCase().includes('flutter')) lines.push('','Exemplo para pubspec.yaml:','','flutter:','  assets:',...folders.map((folder) => '    - '+folder+'/'));
+  if (stack.toLowerCase().includes('next.js')) lines.push('','Em Next.js, remova o prefixo public/ ao referenciar arquivos por URL.');
+  return lines.join('\n')+'\n';
 }
 
-export const AssetOrganizer: React.FC<AssetOrganizerProps> = ({
-  onFilesExported,
-  externalFile,
-}) => {
-  const [selectedFramework, setSelectedFramework] = useState<ProjectFramework>('react-next');
-  const [projectName, setProjectName] = useState<string>('meu_projeto');
-  const [files, setFiles] = useState<ProjectFileItem[]>([]);
-  const [ignoredFiles, setIgnoredFiles] = useState<IgnoredProjectFileItem[]>([]);
-  const [detectedStructure, setDetectedStructure] = useState<DetectedProjectStructure | null>(null);
-
-  // Organization mode: By default, strictly PRESERVE original paths!
-  const [organizationMode, setOrganizationMode] = useState<'preserve' | 'reorganize'>('preserve');
-
-  const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [dragActive, setDragActive] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'tree' | 'categories' | 'files' | 'ignored' | 'config'>('tree');
-  const [copiedConfig, setCopiedConfig] = useState<boolean>(false);
-
-  // Explicit toggles: DO NOT generate unexpected files by default!
-  const [includeGeneratedConfigFile, setIncludeGeneratedConfigFile] = useState<boolean>(false);
-  const [includeReadmeManifest, setIncludeReadmeManifest] = useState<boolean>(false);
-
+export const AssetOrganizer: React.FC<AssetOrganizerProps> = ({onFilesExported,externalFile}) => {
+  const {user,openAuthModal} = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const assetsRef = useRef<Asset[]>([]);
+  const lastExternalFileRef = useRef<File|null>(null);
+  const [assets,setAssets] = useState<Asset[]>([]);
+  const [skipped,setSkipped] = useState<Skipped[]>([]);
+  const [detected,setDetected] = useState<DetectedProjectStructure|null>(null);
+  const [frameworkId,setFrameworkId] = useState<ProjectFramework>('custom');
+  const [projectName,setProjectName] = useState('meu-projeto');
+  const [filter,setFilter] = useState<'all'|'images'|'icons'|'fonts'|'media'>('all');
+  const [search,setSearch] = useState('');
+  const [dragging,setDragging] = useState(false);
+  const [processing,setProcessing] = useState(false);
+  const [analyzing,setAnalyzing] = useState(false);
+  const [exporting,setExporting] = useState(false);
+  const [showSkipped,setShowSkipped] = useState(false);
+  const [error,setError] = useState('');
+  const [notice,setNotice] = useState('');
+  const [usage,setUsage] = useState<AiUsageSnapshot|null>(null);
 
-  const currentFramework = FRAMEWORKS.find((f) => f.id === selectedFramework) || FRAMEWORKS[0];
+  useEffect(() => { assetsRef.current=assets; },[assets]);
+  useEffect(() => () => { assetsRef.current.forEach((asset) => {if(asset.previewUrl) URL.revokeObjectURL(asset.previewUrl);}); },[]);
+  const framework = useMemo(() => FRAMEWORKS.find((item) => item.id===frameworkId) || FRAMEWORKS[FRAMEWORKS.length-1],[frameworkId]);
 
-  // Ingest external file (e.g. from Background Remover)
-  useEffect(() => {
-    if (externalFile) {
-      handleProcessFiles([{ file: externalFile, relativePath: externalFile.name }], []);
-    }
-  }, [externalFile]);
-
-  // Unified file processor preserving relative paths and detecting structure
-  const handleProcessFiles = async (
-    validItems: { file: File; relativePath: string }[],
-    ignoredItems: { file: File; relativePath: string; reason: string }[],
-    detectedRoot?: string
+  const processFiles = async (
+    valid: Array<{file:File;relativePath:string}>,
+    ignored: Array<{file:File;relativePath:string;reason:string}>,
+    rootName?: string
   ) => {
-    if (detectedRoot && (!projectName || projectName === 'meu_projeto')) {
-      setProjectName(detectedRoot);
-    }
-
-    // 1. Detect Real Project Structure
-    if (validItems.length > 0) {
-      try {
-        const structure = await detectProjectStructure(validItems);
-        setDetectedStructure(structure);
-        if (structure.suggestedFrameworkId) {
-          setSelectedFramework(structure.suggestedFrameworkId);
-        }
-      } catch (err) {
-        console.warn('Erro na detecção de estrutura:', err);
+    if (!valid.length && !ignored.length) {setError('Nenhum arquivo foi encontrado nessa seleção.');return;}
+    setProcessing(true);setError('');setNotice('');
+    try {
+      const structure = await detectProjectStructure(valid);
+      const firstBatch = assetsRef.current.length===0;
+      const targetFramework = firstBatch ? (structure.suggestedFrameworkId || 'custom') : frameworkId;
+      if (firstBatch) {
+        setDetected(structure);setFrameworkId(targetFramework);
+        if(rootName) setProjectName(safeSegment(rootName).toLowerCase());
       }
-    }
 
-    // 2. Map Valid Files with REAL path preservation
-    const newItems: ProjectFileItem[] = validItems.map((item) => {
-      const file = item.file;
-      const originalPath = item.relativePath;
-
-      // Extract folder from original path
-      const lastSlash = originalPath.lastIndexOf('/');
-      const originalFolder = lastSlash !== -1 ? originalPath.substring(0, lastSlash) : 'raiz';
-
-      const extMatch = file.name.match(/\.([a-zA-Z0-9]+)$/);
-      const originalExtension = extMatch ? extMatch[1].toLowerCase() : '';
-      const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined;
-
-      const category = classifyFile(file, originalPath);
-      const suggestedPath = calculateFilePath(file, category, selectedFramework);
-
-      return {
-        id: `${originalPath}-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
-        file,
-        originalName: file.name,
-        originalExtension,
-        originalSize: file.size,
-        originalPath,
-        originalFolder,
-        category,
-        suggestedPath,
-        newName: file.name,
-        previewUrl,
-      };
-    });
-
-    // 3. Map Ignored Files
-    const newIgnored: IgnoredProjectFileItem[] = ignoredItems.map((item) => {
-      const lastSlash = item.relativePath.lastIndexOf('/');
-      const folder = lastSlash !== -1 ? item.relativePath.substring(0, lastSlash) : 'raiz';
-      return {
-        id: `ignored-${item.relativePath}-${Math.random().toString(36).substr(2, 6)}`,
-        file: item.file,
-        name: item.file.name,
-        originalPath: item.relativePath,
-        folder,
-        size: item.file.size,
-        reason: item.reason,
-      };
-    });
-
-    setFiles((prev) => [...prev, ...newItems]);
-    setIgnoredFiles((prev) => [...prev, ...newIgnored]);
+      const additions: Asset[]=[];
+      const skippedAdditions: Skipped[]=[];
+      for(let index=0;index<valid.length;index+=1) {
+        const item=valid[index];const file=item.file;const path=item.relativePath.replace(/\\/g,'/');
+        if(!isOrganizableAsset(file,path)) {
+          skippedAdditions.push({path,size:file.size,reason:'Arquivo de código, configuração ou documento — mantido fora do pacote de assets.'});
+          continue;
+        }
+        const category=classifyFile(file,path);
+        const dimensions=await dimensionsOf(file);
+        const kind=inferAssetKind(file,path,dimensions);
+        const name=suggestAssetName(file.name,kind,additions.length+assetsRef.current.length+1);
+        additions.push({
+          id:path+'::'+file.size+'::'+index+'::'+Math.random().toString(36).slice(2,8),
+          file,originalName:file.name,originalPath:path,category,kind,newName:name,
+          targetPath:getAssetFolder(targetFramework,kind)+'/'+name,size:file.size,
+          previewUrl:file.type.startsWith('image/')?URL.createObjectURL(file):undefined,
+          width:dimensions?.width,height:dimensions?.height,
+          confidence:kind==='image'?'low':'medium',aiAnalyzed:false,
+        });
+      }
+      setAssets((previous) => {
+        const seen=new Set(previous.map((asset)=>asset.originalPath+'::'+asset.size));
+        return [...previous,...additions.filter((asset)=>{const key=asset.originalPath+'::'+asset.size;if(seen.has(key))return false;seen.add(key);return true;})];
+      });
+      setSkipped((previous) => {
+        const seen=new Set(previous.map((item)=>item.path+'::'+item.size));
+        const items=[...skippedAdditions,...ignored.map((item)=>({path:item.relativePath,size:item.file.size,reason:item.reason}))];
+        return [...previous,...items.filter((item)=>{const key=item.path+'::'+item.size;if(seen.has(key))return false;seen.add(key);return true;})];
+      });
+      setNotice(additions.length?additions.length+' asset(s) encontrado(s). Revise os nomes, tipos e destinos.':'A seleção foi lida, mas não contém assets compatíveis. O código ficou fora do pacote.');
+    } catch(e) {
+      setError(e instanceof Error?e.message:'Não foi possível analisar os arquivos selecionados.');
+    } finally {setProcessing(false);}
   };
 
-  // Input change handler for both loose files and whole directories
-  const handleInputFilesAdded = (fileList: FileList | File[]) => {
-    const { validFiles, ignoredFiles: ignored, detectedRootName } = processRawFileList(fileList);
-    handleProcessFiles(validFiles, ignored, detectedRootName);
-  };
-
-  // Re-run framework suggested paths whenever framework changes (only affects suggestedPath, preserves originalPath)
   useEffect(() => {
-    if (files.length === 0) return;
-
-    setFiles((prev) =>
-      prev.map((item) => {
-        const path = calculateFilePath(item.file, item.category, selectedFramework, item.newName);
-        return {
-          ...item,
-          suggestedPath: path,
-        };
-      })
-    );
-  }, [selectedFramework]);
-
-  // Drag and drop handlers with folder traversal
-  const handleDrag = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === 'dragenter' || e.type === 'dragover') setDragActive(true);
-    else if (e.type === 'dragleave') setDragActive(false);
-  };
-
-  const handleDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-
-    setIsProcessing(true);
-    try {
-      const { validFiles, ignoredFiles: ignored, detectedRootName } = await extractFilesFromDataTransfer(
-        e.dataTransfer
-      );
-      if (validFiles.length > 0 || ignored.length > 0) {
-        await handleProcessFiles(validFiles, ignored, detectedRootName);
-      }
-    } catch (err) {
-      console.error('Erro ao ler arquivos:', err);
-    } finally {
-      setIsProcessing(false);
+    if(externalFile && externalFile!==lastExternalFileRef.current) {
+      lastExternalFileRef.current=externalFile;
+      void processFiles([{file:externalFile,relativePath:externalFile.name}],[],baseNameOf(externalFile.name));
     }
+  },[externalFile]);
+
+  const handleFiles=(list:FileList|File[]) => {
+    const result=processRawFileList(list);
+    void processFiles(result.validFiles,result.ignoredFiles,result.detectedRootName);
+    if(fileInputRef.current)fileInputRef.current.value='';
+    if(folderInputRef.current)folderInputRef.current.value='';
+  };
+  const handleDrop=async(event:React.DragEvent<HTMLDivElement>) => {
+    event.preventDefault();event.stopPropagation();setDragging(false);
+    try {const result=await extractFilesFromDataTransfer(event.dataTransfer);await processFiles(result.validFiles,result.ignoredFiles,result.detectedRootName);}
+    catch {setError('Não foi possível ler a pasta arrastada. Tente selecioná-la pelo botão.');setProcessing(false);}
+  };
+  const updateAsset=(id:string,changes:Partial<Asset>) => setAssets((previous)=>previous.map((asset)=>{
+    if(asset.id!==id)return asset;
+    const next={...asset,...changes};
+    next.newName=slugName(next.newName,next.originalName);
+    next.category=next.kind==='font'?'fonts':next.kind==='audio'||next.kind==='video'?'media':['icon','favicon','app-icon','logo'].includes(next.kind)?'icons':'images';
+    next.targetPath=getAssetFolder(frameworkId,next.kind)+'/'+next.newName;
+    return next;
+  }));
+  const changeFramework=(value:ProjectFramework) => {
+    setFrameworkId(value);
+    setAssets((previous)=>previous.map((asset)=>({...asset,targetPath:getAssetFolder(value,asset.kind)+'/'+asset.newName})));
+  };
+  const removeAsset=(asset:Asset) => {
+    if(asset.previewUrl)URL.revokeObjectURL(asset.previewUrl);
+    setAssets((previous)=>previous.filter((item)=>item.id!==asset.id));
+  };
+  const clearProject=() => {
+    assets.forEach((asset)=>{if(asset.previewUrl)URL.revokeObjectURL(asset.previewUrl);});
+    setAssets([]);setSkipped([]);setDetected(null);setProjectName('meu-projeto');setFrameworkId('custom');setUsage(null);setError('');setNotice('');
+    lastExternalFileRef.current=externalFile||null;
   };
 
-  // Change category of a specific file
-  const handleCategoryChange = (id: string, newCategory: AssetCategory) => {
-    setFiles((prev) =>
-      prev.map((item) => {
-        if (item.id === id) {
-          const suggestedPath = calculateFilePath(item.file, newCategory, selectedFramework, item.newName);
-          return {
-            ...item,
-            category: newCategory,
-            suggestedPath,
-          };
-        }
-        return item;
-      })
-    );
-  };
-
-  // Remove file
-  const handleRemoveFile = (id: string) => {
-    setFiles((prev) => {
-      const target = prev.find((f) => f.id === id);
-      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
-      return prev.filter((f) => f.id !== id);
+  const filtered=useMemo(()=>{
+    const query=search.trim().toLowerCase();
+    return assets.filter((asset)=>{
+      const matchesFilter=filter==='all'||asset.category===filter;
+      const matchesSearch=!query||[asset.originalName,asset.newName,asset.originalPath,asset.targetPath,asset.description||''].some((value)=>value.toLowerCase().includes(query));
+      return matchesFilter&&matchesSearch;
     });
-  };
+  },[assets,filter,search]);
 
-  // Calculate strict counts by category
-  const categoryCounts: Record<AssetCategory, number> = {
-    images: files.filter((f) => f.category === 'images').length,
-    icons: files.filter((f) => f.category === 'icons').length,
-    fonts: files.filter((f) => f.category === 'fonts').length,
-    media: files.filter((f) => f.category === 'media').length,
-    code: files.filter((f) => f.category === 'code' || f.category === 'scripts' || f.category === 'styles').length,
-    styles: 0,
-    scripts: 0,
-    documents: files.filter((f) => f.category === 'documents').length,
-    config: files.filter((f) => f.category === 'config').length,
-    system: files.filter((f) => f.category === 'system').length,
-    other: files.filter((f) => f.category === 'other').length,
-  };
-
-  // Real folders group (Strict preservation of real project location)
-  const realFolderGroups: Record<string, ProjectFileItem[]> = {};
-  files.forEach((item) => {
-    const folder = item.originalFolder || 'raiz';
-    if (!realFolderGroups[folder]) realFolderGroups[folder] = [];
-    realFolderGroups[folder].push(item);
-  });
-
-  // Virtual category groups (Clearly identified as virtual groupings)
-  const allVirtualCategoryGroups: { category: AssetCategory; label: string; items: ProjectFileItem[] }[] = [
-    { category: 'images', label: 'Imagens (PNG, JPG, WebP, etc.)', items: files.filter((f) => f.category === 'images') },
-    { category: 'icons', label: 'Ícones e Vetores (SVG, ICO)', items: files.filter((f) => f.category === 'icons') },
-    { category: 'fonts', label: 'Fontes (WOFF, TTF, OTF)', items: files.filter((f) => f.category === 'fonts') },
-    { category: 'media', label: 'Áudio e Vídeo (MP3, MP4, etc.)', items: files.filter((f) => f.category === 'media') },
-    { category: 'documents', label: 'Documentos (PDF, MD, TXT, etc.)', items: files.filter((f) => f.category === 'documents') },
-    {
-      category: 'code',
-      label: 'Código-fonte (HTML, CSS, JS, TS, etc.)',
-      items: files.filter((f) => f.category === 'code' || f.category === 'scripts' || f.category === 'styles'),
-    },
-    { category: 'config', label: 'Configuração (JSON, YAML, ENV)', items: files.filter((f) => f.category === 'config') },
-    { category: 'other', label: 'Outros Arquivos', items: files.filter((f) => f.category === 'other') },
-  ];
-  const virtualCategoryGroups = allVirtualCategoryGroups.filter((group) => group.items.length > 0);
-
-  // Framework reorganized folders group (only used when user chooses reorganization mode)
-  const reorganizedFolderGroups: Record<string, ProjectFileItem[]> = {};
-  files.forEach((item) => {
-    const targetPath = item.customPath || item.suggestedPath;
-    const lastSlash = targetPath.lastIndexOf('/');
-    const folder = lastSlash !== -1 ? targetPath.substring(0, lastSlash) : 'raiz';
-    if (!reorganizedFolderGroups[folder]) reorganizedFolderGroups[folder] = [];
-    reorganizedFolderGroups[folder].push(item);
-  });
-
-  const generatedConfig = currentFramework.generateConfigCode(files, projectName);
-
-  // Generate and Download the structured project ZIP
-  const handleDownloadStructuredZip = async () => {
-    if (files.length === 0) return;
-    setIsProcessing(true);
-
-    try {
-      const zip = new JSZip();
-      const rootFolder = zip.folder(projectName.trim() || currentFramework.defaultFolder);
-
-      if (!rootFolder) throw new Error('Falha ao instanciar ZIP');
-
-      // Add files respecting the user-selected organization mode
-      for (const item of files) {
-        const finalPath =
-          organizationMode === 'preserve'
-            ? item.originalPath
-            : item.customPath || item.suggestedPath;
-        rootFolder.file(finalPath, item.file);
+  const aiCandidates=assets.filter((asset)=>(asset.category==='images'||asset.category==='icons')&&['image/png','image/jpeg','image/webp'].includes(asset.file.type)&&!asset.aiAnalyzed).length;
+  const analyzeImages=async()=>{
+    const candidates=assets.filter((asset)=>(asset.category==='images'||asset.category==='icons')&&['image/png','image/jpeg','image/webp'].includes(asset.file.type)&&!asset.aiAnalyzed);
+    if(!candidates.length){setNotice('Não há novas imagens PNG, JPG ou WebP para analisar. SVG e ICO são classificados por nome e formato.');return;}
+    if(!user){openAuthModal('signin','Entre gratuitamente para reconhecer visualmente logos, ícones, banners e outras imagens.');return;}
+    setAnalyzing(true);setError('');setNotice('');
+    try{
+      const token=await user.getIdToken();
+      const snapshot=await getToolUsage('asset-organizer',token);setUsage(snapshot);
+      if(snapshot.remaining<=0){setError('Limite de análises atingido. '+formatUsageReset(snapshot.resetAt));return;}
+      let analyzed=0;
+      for(let index=0;index<candidates.length&&index/3<snapshot.remaining;index+=3){
+        const batch=candidates.slice(index,index+3);
+        const images=await Promise.all(batch.map(async(asset)=>({id:asset.id,name:asset.originalPath,data:await prepareImageForAi(asset.file)})));
+        const response=await fetch('/api/asset-organizer',{
+          method:'POST',credentials:'same-origin',
+          headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+          body:JSON.stringify({images}),
+        });
+        const raw=await response.text();let data:AiResponse={};
+        if(raw.trim()){try{data=JSON.parse(raw) as AiResponse;}catch{throw new Error('O servidor retornou uma resposta inválida. Atualize a prévia e tente novamente.');}}
+        if(!response.ok){if(data.usage)setUsage(data.usage);throw new Error(data.error||'A análise visual não pôde ser concluída.');}
+        const results=data.results||[];
+        setAssets((previous)=>previous.map((asset)=>{
+          const result=results.find((entry)=>entry.id===asset.id);if(!result)return asset;
+          const kind=IMAGE_KINDS.includes(result.kind)?result.kind:asset.kind;
+          const extension=extensionOf(asset.originalName);
+          const suggested=(result.suggestedName||baseNameOf(asset.newName)).replace(/[^a-z0-9-]/gi,'-').replace(/-+/g,'-').replace(/^-|-$/g,'').toLowerCase();
+          const name=(suggested||baseNameOf(asset.newName))+(extension?'.'+extension:'');
+          return {...asset,kind,category:['icon','favicon','app-icon','logo'].includes(kind)?'icons':'images',newName:name,targetPath:getAssetFolder(frameworkId,kind)+'/'+name,description:result.description,confidence:result.confidence,aiAnalyzed:true};
+        }));
+        analyzed+=results.length;if(data.usage)setUsage(data.usage);
       }
+      const remaining=Math.max(0,candidates.length-analyzed);
+      setNotice(analyzed+' imagem(ns) analisada(s).'+(remaining?' '+remaining+' ficou/ficaram com sugestões automáticas por causa do limite.':' Revise as sugestões antes de exportar.'));
+    }catch(e){setError(e instanceof Error?e.message:'Falha no reconhecimento visual.');}
+    finally{setAnalyzing(false);}
+  };
 
-      // Include generated configuration code ONLY if explicitly requested
-      if (includeGeneratedConfigFile) {
-        rootFolder.file(generatedConfig.filename, generatedConfig.code);
+  const exportZip=async()=>{
+    if(!assets.length)return;
+    setExporting(true);setError('');setNotice('');
+    try{
+      const zip=new JSZip();const rootName=safeSegment(projectName.trim()||framework.defaultFolder);
+      const root=zip.folder(rootName);if(!root)throw new Error('Não foi possível criar a pasta do pacote.');
+      const used=new Set<string>();let count=0;
+      for(const asset of assets){
+        const parts=asset.targetPath.split('/').filter((part)=>part&&part!=='.'&&part!=='..').map(safeSegment);
+        const parent=parts.slice(0,-1).join('/');
+        const folder=parent?root.folder(parent):root;if(!folder)continue;
+        const ext=extensionOf(asset.newName);const base=baseNameOf(asset.newName);let name=safeSegment(asset.newName);
+        let key=(parent?parent+'/':'')+name;let counter=2;
+        while(used.has(key.toLowerCase())){name=base+'-'+counter+(ext?'.'+ext:'');key=(parent?parent+'/':'')+name;counter+=1;}
+        used.add(key.toLowerCase());folder.file(name,asset.file);count+=1;
       }
-
-      // Include README manifest ONLY if explicitly requested
-      if (includeReadmeManifest) {
-        const totalSize = files.reduce((acc, f) => acc + f.originalSize, 0);
-        const readmeContent = `========================================================================
-                      TOOLDEV PROJECT & ASSET ORGANIZER
-========================================================================
-Projeto: ${projectName}
-Modo de Exportação: ${organizationMode === 'preserve' ? 'Estrutura Original Preservada' : `Reorganizado para ${currentFramework.name}`}
-Arquitetura Detectada: ${detectedStructure?.frameworkName || 'Personalizada'}
-Total de Arquivos: ${files.length} (${formatBytes(totalSize)})
-Arquivos Internos Ignorados: ${ignoredFiles.length} (.git, dependências, etc.)
-Data de Geração: ${new Date().toLocaleString('pt-BR')}
-
-ESTRUTURA DE PASTAS NO ARQUIVO ZIP:
-${Object.keys(organizationMode === 'preserve' ? realFolderGroups : reorganizedFolderGroups)
-  .sort()
-  .map(
-    (folder) =>
-      `/${folder}/\n` +
-      (organizationMode === 'preserve' ? realFolderGroups : reorganizedFolderGroups)[folder]
-        .map((f) => `   ├── ${f.newName} (${formatBytes(f.originalSize)}) [${f.category}]`)
-        .join('\n')
-  )
-  .join('\n\n')}
-
-Gerado por ToolDev — processamento 100% local no seu navegador.
-`;
-        rootFolder.file('README.txt', readmeContent);
-      }
-
-      // Generate Blob and trigger download
-      const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-      const downloadUrl = URL.createObjectURL(zipBlob);
-      const a = document.createElement('a');
-      a.href = downloadUrl;
-      a.download = `${projectName || currentFramework.defaultFolder}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(downloadUrl), 2000);
-
-      onFilesExported?.(files.length);
-    } catch (err) {
-      console.error('Erro na exportação ZIP:', err);
-    } finally {
-      setIsProcessing(false);
-    }
+      root.file('README.md',buildReadme(projectName||rootName,detected?.frameworkName||framework.name,assets));
+      const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}});
+      const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=rootName+'-assets.zip';
+      document.body.appendChild(anchor);anchor.click();document.body.removeChild(anchor);window.setTimeout(()=>URL.revokeObjectURL(url),2500);
+      setNotice('Pacote criado com '+count+' asset(s). Os arquivos originais não foram alterados.');onFilesExported?.(count);
+    }catch(e){setError(e instanceof Error?e.message:'Não foi possível gerar o ZIP.');}
+    finally{setExporting(false);}
   };
 
-  const handleCopyConfig = () => {
-    navigator.clipboard.writeText(generatedConfig.code);
-    setCopiedConfig(true);
-    setTimeout(() => setCopiedConfig(false), 2000);
+  const counts={
+    images:assets.filter((asset)=>asset.category==='images').length,
+    icons:assets.filter((asset)=>asset.category==='icons').length,
+    fonts:assets.filter((asset)=>asset.category==='fonts').length,
+    media:assets.filter((asset)=>asset.category==='media').length,
   };
 
-  const getCategoryIcon = (category: AssetCategory) => {
-    switch (category) {
-      case 'images':
-        return <FileImage className="h-3.5 w-3.5 text-emerald-400" />;
-      case 'icons':
-        return <Sparkles className="h-3.5 w-3.5 text-amber-400" />;
-      case 'fonts':
-        return <Type className="h-3.5 w-3.5 text-neutral-400" />;
-      case 'media':
-        return <FileVolume2 className="h-3.5 w-3.5 text-neutral-300" />;
-      case 'documents':
-        return <FileText className="h-3.5 w-3.5 text-neutral-400" />;
-      case 'code':
-      case 'scripts':
-      case 'styles':
-        return <Code className="h-3.5 w-3.5 text-neutral-400" />;
-      case 'config':
-        return <Settings className="h-3.5 w-3.5 text-neutral-400" />;
-      default:
-        return <FileCode className="h-3.5 w-3.5 text-neutral-400" />;
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      {/* Hidden inputs: One for loose files, one for whole directories */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        onChange={(e) => e.target.files && handleInputFilesAdded(e.target.files)}
-        className="hidden"
-      />
-      <input
-        ref={folderInputRef}
-        type="file"
-        // @ts-expect-error webkitdirectory is standard in all modern browsers
-        webkitdirectory=""
-        directory=""
-        multiple
-        onChange={(e) => e.target.files && handleInputFilesAdded(e.target.files)}
-        className="hidden"
-      />
-
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-800/60 pb-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-            Organizador de Projetos Dev
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
-            Varredura e classificação profissional de arquivos com preservação de caminhos originais e exclusão de pastas internas.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {files.length > 0 && (
-            <button
-              onClick={() => {
-                setFiles([]);
-                setIgnoredFiles([]);
-                setDetectedStructure(null);
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors border border-rose-500/20"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Limpar Projeto</span>
-            </button>
-          )}
-        </div>
+  return <div className="space-y-5">
+    <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(event)=>event.target.files&&handleFiles(event.target.files)}/>
+    <input ref={folderInputRef} type="file" multiple className="hidden"
+      // @ts-expect-error webkitdirectory is supported by Chromium-based browsers
+      webkitdirectory="" directory="" onChange={(event)=>event.target.files&&handleFiles(event.target.files)}/>
+    <header className="flex flex-col gap-3 border-b border-neutral-800/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-300"><ShieldCheck className="h-3.5 w-3.5"/> Local-first · sem alterar arquivos originais</div>
+        <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Organizador de Assets</h1>
+        <p className="mt-1 max-w-2xl text-sm text-neutral-400">Detecte o stack, identifique a função de cada recurso e monte uma pasta assets profissional.</p>
       </div>
+      {assets.length>0&&<button onClick={clearProject} className="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-800 px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-rose-500/40 hover:text-rose-300"><Trash2 className="h-3.5 w-3.5"/> Limpar seleção</button>}
+    </header>
 
-      {/* Main Dropzone / File Area */}
-      {files.length === 0 ? (
-        <div
-          onDragEnter={handleDrag}
-          onDragOver={handleDrag}
-          onDragLeave={handleDrag}
-          onDrop={handleDrop}
-          className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-10 text-center transition-all ${
-            dragActive
-              ? 'border-emerald-500 bg-emerald-500/5'
-              : 'border-neutral-800/80 bg-neutral-900/30 hover:border-neutral-700 hover:bg-neutral-900/50'
-          }`}
-        >
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-800 text-emerald-400 mb-3 border border-neutral-700/60">
-            <FolderTree className="h-6 w-6" />
-          </div>
-          <h3 className="text-base font-semibold text-white">
-            Arraste sua pasta de projeto ou arquivos aqui
-          </h3>
-          <p className="mt-1 text-xs text-neutral-400 max-w-md">
-            O ToolDev identifica a estrutura real, preserva os caminhos exatos de cada arquivo, classifica por função provável e ignora automaticamente artefatos internos (.git, node_modules, etc.).
-          </p>
+    {error&&<div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0"/><span>{error}</span><button onClick={()=>setError('')} className="ml-auto"><X className="h-4 w-4"/></button></div>}
+    {notice&&<div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2.5 text-xs text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0"/><span>{notice}</span><button onClick={()=>setNotice('')} className="ml-auto"><X className="h-4 w-4"/></button></div>}
 
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => folderInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm transition-colors"
-            >
-              <FolderPlus className="h-4 w-4" />
-              <span>Selecionar Pasta do Projeto</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-neutral-300 bg-neutral-800 hover:bg-neutral-700 rounded-lg transition-colors"
-            >
-              <UploadCloud className="h-4 w-4" />
-              <span>Selecionar Arquivos</span>
-            </button>
-          </div>
+    {assets.length===0?<section
+      onDragEnter={(event)=>{event.preventDefault();setDragging(true);}}
+      onDragOver={(event)=>{event.preventDefault();setDragging(true);}}
+      onDragLeave={(event)=>{event.preventDefault();if(event.currentTarget===event.target)setDragging(false);}}
+      onDrop={handleDrop}
+      className={'rounded-2xl border border-dashed px-5 py-14 text-center transition '+(dragging?'border-emerald-400 bg-emerald-500/10':'border-neutral-700 bg-neutral-900/30 hover:border-neutral-600')}>
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-neutral-700 bg-neutral-900 text-emerald-300">{processing?<Loader2 className="h-7 w-7 animate-spin"/>:<FolderOpen className="h-7 w-7"/>}</div>
+      <h2 className="text-lg font-semibold text-white">{processing?'Lendo estrutura do projeto…':'Comece selecionando seu projeto'}</h2>
+      <p className="mx-auto mt-2 max-w-xl text-sm text-neutral-400">Envie a pasta completa para detectar Flutter, Next.js, React, Vue, Angular, Android e outros stacks. O ToolDev separa apenas os assets; seu código fica intacto.</p>
+      <div className="mt-6 flex flex-wrap justify-center gap-2">
+        <button type="button" disabled={processing} onClick={()=>folderInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-neutral-950 transition hover:bg-emerald-400 disabled:opacity-50"><FolderPlus className="h-4 w-4"/> Selecionar pasta do projeto</button>
+        <button type="button" disabled={processing} onClick={()=>fileInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2.5 text-sm font-medium text-neutral-200 transition hover:border-neutral-500 disabled:opacity-50"><UploadCloud className="h-4 w-4"/> Selecionar assets</button>
+      </div>
+      <div className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[11px] text-neutral-500"><span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-emerald-400"/> Organização no navegador</span><span>Ignora dependências e builds</span><span className="inline-flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5"/> IA visual opcional</span></div>
+    </section>:<>
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          {label:'Assets encontrados',value:assets.length,detail:'Prontos para revisão'},
+          {label:'Imagens',value:counts.images,detail:'Fotos, banners e ilustrações'},
+          {label:'Ícones e logos',value:counts.icons,detail:'SVG, ICO e marcas'},
+          {label:'Fontes e mídias',value:counts.fonts+counts.media,detail:counts.fonts+' fontes · '+counts.media+' mídias'},
+        ].map((item)=><div key={item.label} className="rounded-xl border border-neutral-800 bg-neutral-900/50 p-3.5"><p className="text-xs text-neutral-400">{item.label}</p><p className="mt-1 text-2xl font-semibold tabular-nums text-white">{item.value}</p><p className="mt-1 text-[10px] text-neutral-500">{item.detail}</p></div>)}
+      </section>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-[11px] text-neutral-400">
-            <span className="flex items-center gap-1">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              Sem upload externo (100% local no navegador)
-            </span>
-            <span>•</span>
-            <span>Exclusão automática de .git e caches</span>
-            <span>•</span>
-            <span>Preservação de caminhos originais</span>
-          </div>
+      <section className="rounded-xl border border-neutral-800 bg-neutral-900/50 p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-white">{detected?.frameworkName||framework.name}</span><span className={'rounded-full px-2 py-0.5 text-[10px] '+(detected?.confidence==='high'?'bg-emerald-500/10 text-emerald-300':'bg-amber-500/10 text-amber-300')}>{detected?.confidence==='high'?'Detectado com confiança':detected?.confidence==='medium'?'Detecção provável':'Confirme o stack'}</span></div><p className="mt-1 text-xs text-neutral-400">{detected?.details||framework.description}</p></div>
+          <div className="sm:min-w-64"><label htmlFor="asset-framework" className="mb-1.5 block text-[10px] font-medium uppercase tracking-wide text-neutral-500">Estrutura de destino</label><div className="relative"><select id="asset-framework" value={frameworkId} onChange={(event)=>changeFramework(event.target.value as ProjectFramework)} className="w-full appearance-none rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 pr-8 text-xs text-neutral-200 outline-none focus:border-emerald-500">{FRAMEWORKS.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select><ChevronDown className="pointer-events-none absolute right-2.5 top-2.5 h-3.5 w-3.5 text-neutral-500"/></div></div>
         </div>
-      ) : (
-        <div className="space-y-5">
-          {/* Detected Project Structure & Stats Banner */}
-          <div className="p-4 rounded-xl bg-neutral-900/70 border border-neutral-800 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                  <FolderTree className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-white">
-                      Estrutura: {detectedStructure?.frameworkName || 'Projeto Web'}
-                    </span>
-                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono">
-                      {detectedStructure?.confidence === 'high' ? 'Identificação Confiável' : 'Analisado'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-neutral-400 mt-0.5">
-                    {detectedStructure?.details || 'Estrutura analisada a partir dos arquivos presentes.'}
-                  </p>
-                </div>
-              </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-800 pt-3 text-[11px]"><span className="text-neutral-400">Pasta-base: <code className="text-emerald-300">{(framework.categoryMap.images||'assets/images').replace(/\/images$/,'')}/</code></span>{skipped.length>0&&<button onClick={()=>setShowSkipped((value)=>!value)} className="text-amber-300 hover:text-amber-200">{showSkipped?'Ocultar':'Ver'} {skipped.length} arquivo(s) fora do pacote</button>}</div>
+        {showSkipped&&<div className="mt-3 max-h-44 overflow-auto rounded-lg border border-neutral-800 bg-neutral-950/70 p-2">{skipped.slice(0,100).map((item,index)=><div key={item.path+index} className="flex flex-wrap justify-between gap-2 border-b border-neutral-800/60 py-1.5 text-[10px] last:border-0"><span className="min-w-0 truncate font-mono text-neutral-300">{item.path}</span><span className="text-neutral-500">{item.reason}</span></div>)}{skipped.length>100&&<p className="pt-2 text-[10px] text-neutral-500">Exibindo os primeiros 100 arquivos.</p>}</div>}
+      </section>
 
-              {/* Ignored files indicator */}
-              <div className="flex items-center gap-2">
-                {ignoredFiles.length > 0 && (
-                  <button
-                    onClick={() => setActiveTab('ignored')}
-                    className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-amber-300 bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 rounded-lg transition-colors"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
-                    <span>{ignoredFiles.length} arquivos internos ignorados (.git / build)</span>
-                  </button>
-                )}
-              </div>
-            </div>
+      <section className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3.5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-2.5"><ScanEye className="mt-0.5 h-5 w-5 shrink-0 text-sky-300"/><div><p className="text-xs font-semibold text-white">Reconhecimento visual por IA</p><p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-neutral-400">Opcional. Ao clicar, prévias otimizadas de até 3 imagens por chamada são enviadas ao modelo visual para identificar logos, ícones, banners, ilustrações e sugerir nomes. O ZIP continua sendo montado no navegador.</p>{usage&&<p className="mt-1 text-[10px] text-sky-200">Restam {usage.remaining} de {usage.limit} análises · {formatUsageReset(usage.resetAt)}</p>}</div></div><button onClick={analyzeImages} disabled={analyzing||aiCandidates===0} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs font-semibold text-sky-100 transition hover:bg-sky-400/20 disabled:cursor-not-allowed disabled:opacity-50">{analyzing?<Loader2 className="h-4 w-4 animate-spin"/>:user?<Sparkles className="h-4 w-4"/>:<LockKeyhole className="h-4 w-4"/>}{analyzing?'Analisando…':'Reconhecer imagens com IA'}</button></div>
+        <p className="mt-2 text-[10px] text-neutral-500">A análise visual usa conexão externa e requer login. Imagens não são enviadas enquanto você não clicar neste botão.</p>
+      </section>
 
-            {/* Detected Assets Folders */}
-            {detectedStructure && detectedStructure.detectedAssetFolders.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-1 border-t border-neutral-800/80 text-neutral-400">
-                <span className="text-neutral-300 font-medium">Pastas de assets encontradas no projeto:</span>
-                {detectedStructure.detectedAssetFolders.map((dir) => (
-                  <span
-                    key={dir}
-                    className="px-2 py-0.5 rounded bg-neutral-950 font-mono text-emerald-400 text-[10px] border border-neutral-800"
-                  >
-                    {dir}/
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Category Summary Cards (Section 2 & 5: Exact Counts by Probable Function) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
-              <div className="flex items-center justify-between text-xs text-neutral-400">
-                <span>Imagens</span>
-                <FileImage className="h-3.5 w-3.5 text-emerald-400" />
-              </div>
-              <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.images}</div>
-              <div className="text-[10px] text-neutral-500">PNG, JPG, WebP</div>
-            </div>
-
-            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
-              <div className="flex items-center justify-between text-xs text-neutral-400">
-                <span>Ícones / Vetores</span>
-                <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-              </div>
-              <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.icons}</div>
-              <div className="text-[10px] text-neutral-500">SVG, ICO, Logos</div>
-            </div>
-
-            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
-              <div className="flex items-center justify-between text-xs text-neutral-400">
-                <span>Código-fonte</span>
-                <Code className="h-3.5 w-3.5 text-neutral-400" />
-              </div>
-              <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.code}</div>
-              <div className="text-[10px] text-neutral-500">HTML, CSS, JS, TS</div>
-            </div>
-
-            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
-              <div className="flex items-center justify-between text-xs text-neutral-400">
-                <span>Documentos</span>
-                <FileText className="h-3.5 w-3.5 text-neutral-400" />
-              </div>
-              <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.documents}</div>
-              <div className="text-[10px] text-neutral-500">MD, PDF, TXT</div>
-            </div>
-
-            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
-              <div className="flex items-center justify-between text-xs text-neutral-400">
-                <span>Fontes</span>
-                <Type className="h-3.5 w-3.5 text-neutral-400" />
-              </div>
-              <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.fonts}</div>
-              <div className="text-[10px] text-neutral-500">WOFF, TTF, OTF</div>
-            </div>
-
-            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
-              <div className="flex items-center justify-between text-xs text-neutral-400">
-                <span>Configuração</span>
-                <Settings className="h-3.5 w-3.5 text-neutral-400" />
-              </div>
-              <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.config}</div>
-              <div className="text-[10px] text-neutral-500">JSON, YAML, ENV</div>
-            </div>
-
-            <div className="p-2.5 rounded-xl bg-neutral-900/40 border border-neutral-800">
-              <div className="flex items-center justify-between text-xs text-neutral-400">
-                <span>Outros</span>
-                <FileCode className="h-3.5 w-3.5 text-neutral-400" />
-              </div>
-              <div className="text-base font-bold text-white mt-1 font-mono">{categoryCounts.other}</div>
-              <div className="text-[10px] text-neutral-500">Não classificados</div>
-            </div>
-          </div>
-
-          {/* Mode Selector: Preserve Original Paths VS Reorganize for Framework */}
-          <div className="p-4 rounded-xl bg-neutral-900/40 border border-neutral-800 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <label className="text-xs font-semibold text-white block">
-                  Modo de Tratamento de Caminhos
-                </label>
-                <p className="text-[11px] text-neutral-400">
-                  {organizationMode === 'preserve'
-                    ? 'Caminhos originais mantidos: cada arquivo fica exatamente em sua pasta real (ex: public/images/, src/scripts/).'
-                    : 'Reorganização para framework: caminhos sugeridos pelo padrão selecionado.'}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-1.5 p-1 rounded-lg bg-neutral-950 border border-neutral-800 text-xs">
-                <button
-                  onClick={() => setOrganizationMode('preserve')}
-                  className={`px-3 py-1 rounded-md transition-colors ${
-                    organizationMode === 'preserve'
-                      ? 'bg-emerald-600 text-white font-medium shadow-sm'
-                      : 'text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  Preservar Caminhos Originais
-                </button>
-                <button
-                  onClick={() => setOrganizationMode('reorganize')}
-                  className={`px-3 py-1 rounded-md transition-colors ${
-                    organizationMode === 'reorganize'
-                      ? 'bg-emerald-600 text-white font-medium shadow-sm'
-                      : 'text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  Reorganizar para Framework
-                </button>
-              </div>
-            </div>
-
-            {/* Framework selector only relevant if reorganizing or inspecting config snippet */}
-            {organizationMode === 'reorganize' && (
-              <div className="pt-2 border-t border-neutral-800/80">
-                <label className="block text-[11px] font-medium text-neutral-400 mb-1.5">
-                  Selecione o framework de destino:
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                  {FRAMEWORKS.map((fw) => {
-                    const isSelected = selectedFramework === fw.id;
-                    return (
-                      <button
-                        key={fw.id}
-                        onClick={() => setSelectedFramework(fw.id)}
-                        className={`flex items-center justify-between p-2 rounded-lg border text-left text-xs ${
-                          isSelected
-                            ? 'border-emerald-500 bg-emerald-500/10 text-white font-semibold'
-                            : 'border-neutral-800 bg-neutral-950 text-neutral-400 hover:border-neutral-700 hover:text-white'
-                        }`}
-                      >
-                        <span className="truncate">{fw.name}</span>
-                        {isSelected && <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0 ml-1" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Options Bar: Project Name & Controlled ZIP Export Options */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-xl bg-neutral-900/60 border border-neutral-800">
-            <div>
-              <label className="block text-xs font-medium text-neutral-300 mb-1">
-                Nome da Pasta Raiz no ZIP
-              </label>
-              <input
-                type="text"
-                value={projectName}
-                onChange={(e) => setProjectName(e.target.value)}
-                placeholder="meu_projeto"
-                className="w-full px-3 py-1.5 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-white font-mono focus:outline-none focus:border-emerald-500"
-              />
-            </div>
-
-            <div className="space-y-1.5 pt-1">
-              <label className="flex items-center gap-2 text-xs text-neutral-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includeGeneratedConfigFile}
-                  onChange={(e) => setIncludeGeneratedConfigFile(e.target.checked)}
-                  className="rounded border-neutral-800 bg-neutral-950 text-emerald-500 focus:ring-0"
-                />
-                <span>Incluir snippet <code className="text-emerald-400 font-mono text-[11px]">{generatedConfig.filename}</code></span>
-              </label>
-              <label className="flex items-center gap-2 text-xs text-neutral-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={includeReadmeManifest}
-                  onChange={(e) => setIncludeReadmeManifest(e.target.checked)}
-                  className="rounded border-neutral-800 bg-neutral-950 text-emerald-500 focus:ring-0"
-                />
-                <span>Incluir manifesto README.txt</span>
-              </label>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                onClick={() => folderInputRef.current?.click()}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-neutral-800 hover:bg-neutral-700 rounded-lg transition-colors"
-                title="Adicionar mais pastas"
-              >
-                <FolderPlus className="h-3.5 w-3.5" />
-                <span>Adicionar Pasta</span>
-              </button>
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-neutral-800 hover:bg-neutral-700 rounded-lg transition-colors"
-                title="Adicionar mais arquivos"
-              >
-                <UploadCloud className="h-3.5 w-3.5" />
-                <span>Adicionar Arquivos</span>
-              </button>
-              <button
-                onClick={handleDownloadStructuredZip}
-                disabled={isProcessing}
-                className="flex items-center gap-2 px-4 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm transition-colors"
-              >
-                {isProcessing ? (
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Download className="h-3.5 w-3.5" />
-                )}
-                <span>Baixar ZIP ({files.length})</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Tabbed View: Real Tree | Virtual Categories | Detailed Table | Ignored Files | Config Snippet */}
-          <div className="rounded-xl border border-neutral-800 bg-neutral-900/30 overflow-hidden">
-            {/* Tab Navigation */}
-            <div className="flex flex-wrap items-center justify-between border-b border-neutral-800 px-4 py-2.5 bg-neutral-950/60 gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  onClick={() => setActiveTab('tree')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                    activeTab === 'tree' ? 'bg-neutral-800 text-white font-semibold' : 'text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  <FolderTree className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>Estrutura de Pastas ({files.length})</span>
-                </button>
-                <button
-                  onClick={() => setActiveTab('categories')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                    activeTab === 'categories' ? 'bg-neutral-800 text-white font-semibold' : 'text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  <Layers className="h-3.5 w-3.5 text-neutral-400" />
-                  <span>Categorias Virtuais ({virtualCategoryGroups.length})</span>
-                </button>
-                <button
-                  onClick={() => setActiveTab('files')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                    activeTab === 'files' ? 'bg-neutral-800 text-white font-semibold' : 'text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  <FileText className="h-3.5 w-3.5 text-amber-400" />
-                  <span>Lista Detalhada ({files.length})</span>
-                </button>
-                {ignoredFiles.length > 0 && (
-                  <button
-                    onClick={() => setActiveTab('ignored')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                      activeTab === 'ignored' ? 'bg-amber-500/20 text-amber-300 font-semibold' : 'text-neutral-400 hover:text-amber-300'
-                    }`}
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
-                    <span>Ignorados ({ignoredFiles.length})</span>
-                  </button>
-                )}
-                <button
-                  onClick={() => setActiveTab('config')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
-                    activeTab === 'config' ? 'bg-neutral-800 text-white font-semibold' : 'text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  <FileCode className="h-3.5 w-3.5 text-neutral-400" />
-                  <span>Snippet ({generatedConfig.filename})</span>
-                </button>
-              </div>
-
-              {activeTab === 'config' && (
-                <button
-                  onClick={handleCopyConfig}
-                  className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-neutral-200 bg-neutral-800 hover:bg-neutral-700 rounded-md transition-colors"
-                >
-                  {copiedConfig ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      <span>Copiado!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>Copiar Código</span>
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
-
-            {/* TAB 1: Real Project Tree */}
-            {activeTab === 'tree' && (
-              <div className="p-6 font-mono text-xs text-neutral-300 space-y-4">
-                <div className="p-3 bg-neutral-950 rounded-lg border border-neutral-800/80 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Folder className="h-4 w-4 text-emerald-400" />
-                    <span className="font-bold text-white">{projectName || currentFramework.defaultFolder}/</span>
-                    <span className="text-[11px] text-neutral-400 font-sans">
-                      ({organizationMode === 'preserve' ? 'Pastas reais do projeto' : `Organizado para ${currentFramework.name}`})
-                    </span>
-                  </div>
-                  <span className="text-xs text-neutral-400 font-sans">
-                    Total: <strong className="text-white font-mono">{files.length} arquivos</strong>
-                  </span>
-                </div>
-
-                <div className="space-y-4 pl-3 sm:pl-4 border-l-2 border-neutral-800">
-                  {Object.keys(organizationMode === 'preserve' ? realFolderGroups : reorganizedFolderGroups)
-                    .sort()
-                    .map((folder) => {
-                      const groupFiles = (organizationMode === 'preserve' ? realFolderGroups : reorganizedFolderGroups)[
-                        folder
-                      ];
-                      return (
-                        <div key={folder} className="space-y-2">
-                          <div className="flex items-center gap-2 text-emerald-400 font-semibold">
-                            <Folder className="h-4 w-4" />
-                            <span>{folder}/</span>
-                            <span className="text-[11px] text-neutral-500 font-normal">
-                              ({groupFiles.length} {groupFiles.length === 1 ? 'arquivo' : 'arquivos'})
-                            </span>
-                          </div>
-
-                          <div className="pl-5 space-y-1.5 text-neutral-300">
-                            {groupFiles.map((file) => {
-                              const meta = getCategoryMeta(file.category);
-                              return (
-                                <div
-                                  key={file.id}
-                                  className="flex items-center justify-between py-1.5 px-3 rounded bg-neutral-950/40 border border-neutral-800/50 hover:border-neutral-700"
-                                >
-                                  <div className="flex items-center gap-2.5 truncate">
-                                    {getCategoryIcon(file.category)}
-                                    <span className="text-neutral-200">{file.newName}</span>
-                                    <span
-                                      className={`text-[9px] px-1.5 py-0.5 rounded border font-sans font-medium ${meta.badgeColor}`}
-                                    >
-                                      {meta.label}
-                                    </span>
-                                  </div>
-                                  <span className="text-[11px] text-neutral-500 tabular-nums font-mono shrink-0 ml-2">
-                                    {formatBytes(file.originalSize)}
-                                  </span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-              </div>
-            )}
-
-            {/* TAB 2: Virtual Categories View (Clearly Labeled as Virtual) */}
-            {activeTab === 'categories' && (
-              <div className="p-6 space-y-5">
-                <div className="p-3 rounded-lg bg-neutral-900 border border-neutral-800 text-xs text-neutral-300 flex items-center gap-2">
-                  <Info className="h-4 w-4 shrink-0 text-neutral-400" />
-                  <span>
-                    <strong>Agrupamento Virtual:</strong> Os arquivos estão separados por tipo funcional para facilitar a inspeção. Os caminhos reais de cada arquivo são preservados individualmente.
-                  </span>
-                </div>
-
-                <div className="space-y-4">
-                  {virtualCategoryGroups.map((group) => (
-                    <div key={group.category} className="rounded-lg border border-neutral-800 bg-neutral-950/40 p-3.5 space-y-2">
-                      <div className="flex items-center justify-between text-xs font-semibold text-white">
-                        <div className="flex items-center gap-2">
-                          {getCategoryIcon(group.category)}
-                          <span>{group.label}</span>
-                        </div>
-                        <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                          {group.items.length} {group.items.length === 1 ? 'item' : 'itens'}
-                        </span>
-                      </div>
-
-                      <div className="space-y-1 pl-4 pt-1">
-                        {group.items.map((file) => (
-                          <div
-                            key={file.id}
-                            className="flex items-center justify-between text-xs py-1 px-2 rounded hover:bg-neutral-900/60 font-mono text-neutral-300"
-                          >
-                            <span className="truncate max-w-md">{file.originalPath}</span>
-                            <span className="text-[11px] text-neutral-500 shrink-0 ml-2">
-                              {formatBytes(file.originalSize)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* TAB 3: Detailed File Table */}
-            {activeTab === 'files' && (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-neutral-800 bg-neutral-950/60 text-neutral-400">
-                    <tr>
-                      <th className="py-2.5 px-4 w-10 text-center">#</th>
-                      <th className="py-2.5 px-4">Nome do Arquivo</th>
-                      <th className="py-2.5 px-4">Caminho Real no Projeto</th>
-                      <th className="py-2.5 px-4">Classificação</th>
-                      <th className="py-2.5 px-4 text-right">Tamanho</th>
-                      <th className="py-2.5 px-4 w-10 text-center">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-800/60 font-sans">
-                    {files.map((file, idx) => (
-                      <tr key={file.id} className="hover:bg-neutral-900/50 transition-colors">
-                        <td className="py-2.5 px-4 text-center font-mono text-neutral-500">
-                          {idx + 1}
-                        </td>
-                        <td className="py-2.5 px-4">
-                          <div className="flex items-center gap-2 font-mono text-neutral-200">
-                            {getCategoryIcon(file.category)}
-                            <span className="truncate max-w-xs">{file.originalName}</span>
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-4 font-mono text-emerald-400 text-xs">
-                          {file.originalPath}
-                        </td>
-                        <td className="py-2.5 px-4">
-                          <select
-                            value={file.category}
-                            onChange={(e) =>
-                              handleCategoryChange(file.id, e.target.value as AssetCategory)
-                            }
-                            className="px-2 py-1 text-xs bg-neutral-950 border border-neutral-800 rounded text-neutral-300 focus:outline-none focus:border-emerald-500"
-                          >
-                            <option value="images">Imagens</option>
-                            <option value="icons">Ícones e Vetores</option>
-                            <option value="fonts">Fontes</option>
-                            <option value="media">Áudio e Vídeo</option>
-                            <option value="code">Código-fonte</option>
-                            <option value="documents">Documentos</option>
-                            <option value="config">Configuração</option>
-                            <option value="other">Outros</option>
-                          </select>
-                        </td>
-                        <td className="py-2.5 px-4 text-right font-mono text-neutral-400 tabular-nums">
-                          {formatBytes(file.originalSize)}
-                        </td>
-                        <td className="py-2.5 px-4 text-center">
-                          <button
-                            onClick={() => handleRemoveFile(file.id)}
-                            className="p-1 text-neutral-500 hover:text-rose-400 transition-colors"
-                            title="Remover arquivo"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* TAB 4: Ignored Files (Section 3: Advance view of excluded tool artifacts) */}
-            {activeTab === 'ignored' && (
-              <div className="p-6 space-y-4">
-                <div className="p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
-                    <span>
-                      Estes arquivos foram excluídos automaticamente da lista de assets para não poluir o projeto nem expor estado interno de ferramentas de versão ou compilação.
-                    </span>
-                  </div>
-                  <span className="font-mono font-bold text-amber-400 shrink-0">
-                    {ignoredFiles.length} arquivos ignorados
-                  </span>
-                </div>
-
-                <div className="overflow-x-auto rounded-lg border border-neutral-800 bg-neutral-950">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-neutral-800 text-neutral-400 bg-neutral-900/60">
-                      <tr>
-                        <th className="py-2.5 px-4">Caminho do Arquivo Ignorado</th>
-                        <th className="py-2.5 px-4">Motivo da Exclusão</th>
-                        <th className="py-2.5 px-4 text-right">Tamanho</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-neutral-800/60 font-mono text-neutral-300">
-                      {ignoredFiles.map((item) => (
-                        <tr key={item.id} className="hover:bg-neutral-900/40">
-                          <td className="py-2 px-4 text-neutral-300">{item.originalPath}</td>
-                          <td className="py-2 px-4 font-sans text-amber-400/90 text-[11px]">
-                            {item.reason}
-                          </td>
-                          <td className="py-2 px-4 text-right text-neutral-500">
-                            {formatBytes(item.size)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 5: Framework Configuration Snippet */}
-            {activeTab === 'config' && (
-              <div className="p-6 bg-neutral-950 font-mono text-xs text-neutral-300 space-y-4">
-                <div className="p-3 bg-neutral-900 border border-neutral-800 rounded-lg text-neutral-300">
-                  <span className="text-emerald-400 font-semibold">// Snippet de Configuração:</span>{' '}
-                  Você pode copiar este trecho para o seu projeto{' '}
-                  <strong className="text-white">{currentFramework.name}</strong>. Se quiser incluí-lo automaticamente dentro do ZIP, marque a opção &quot;Incluir snippet {generatedConfig.filename}&quot; no topo.
-                </div>
-                <pre className="p-4 bg-neutral-900 rounded-lg border border-neutral-800 overflow-x-auto leading-relaxed max-h-96">
-                  {generatedConfig.code}
-                </pre>
-              </div>
-            )}
-          </div>
-
-          {/* Bottom Export Card */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-xl bg-neutral-900/90 border border-neutral-800 shadow-xl">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                <FolderArchive className="h-6 w-6" />
-              </div>
-              <div>
-                <h4 className="text-sm font-semibold text-white">
-                  Pronto para exportar {files.length} arquivos
-                </h4>
-                <p className="text-xs text-neutral-400">
-                  Modo: <span className="text-emerald-400 font-semibold">{organizationMode === 'preserve' ? 'Caminhos Originais Preservados' : currentFramework.name}</span> · Arquivo: <span className="font-mono text-neutral-300">{projectName}.zip</span>
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={handleDownloadStructuredZip}
-              disabled={isProcessing}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-md transition-all disabled:opacity-50"
-            >
-              {isProcessing ? (
-                <>
-                  <RefreshCw className="h-4 w-4 animate-spin" />
-                  <span>Compactando arquivos...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="h-4 w-4" />
-                  <span>Baixar ZIP ({files.length} Arquivos)</span>
-                </>
-              )}
-            </button>
-          </div>
+      <section className="space-y-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-sm font-semibold text-white">Revise os assets</h2><p className="text-[11px] text-neutral-500">Edite o nome ou a classificação. O caminho de destino acompanha suas alterações.</p></div><div className="flex items-center gap-2 rounded-lg border border-neutral-800 bg-neutral-900 px-2.5 py-1.5"><Search className="h-3.5 w-3.5 text-neutral-500"/><input value={search} onChange={(event)=>setSearch(event.target.value)} placeholder="Buscar arquivo…" className="w-40 bg-transparent text-xs text-white outline-none placeholder:text-neutral-600"/></div></div>
+        <div className="flex flex-wrap gap-1.5">
+          {[{id:'all',label:'Todos',count:assets.length},{id:'images',label:'Imagens',count:counts.images},{id:'icons',label:'Ícones / Logos',count:counts.icons},{id:'fonts',label:'Fontes',count:counts.fonts},{id:'media',label:'Mídia',count:counts.media}].map((item)=><button key={item.id} onClick={()=>setFilter(item.id as typeof filter)} className={'rounded-lg px-3 py-1.5 text-[11px] transition '+(filter===item.id?'bg-neutral-100 font-semibold text-neutral-950':'border border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-white')}>{item.label}<span className="ml-1 opacity-60">{item.count}</span></button>)}
+          <button onClick={()=>fileInputRef.current?.click()} className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-neutral-800 px-3 py-1.5 text-[11px] text-neutral-300 hover:border-neutral-600"><UploadCloud className="h-3.5 w-3.5"/> Adicionar arquivos</button>
         </div>
-      )}
-    </div>
-  );
+        <div className="space-y-2">
+          {filtered.map((asset)=><article key={asset.id} className="grid gap-3 rounded-xl border border-neutral-800 bg-neutral-900/50 p-3 sm:grid-cols-[88px_minmax(0,1fr)]">
+            <div className="flex h-22 w-full items-center justify-center overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950">{asset.previewUrl?<img src={asset.previewUrl} alt={asset.originalName} className="max-h-22 max-w-full object-contain"/>:<FileText className="h-7 w-7 text-neutral-500"/>}</div>
+            <div className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{asset.originalName}</p><p className="mt-0.5 truncate font-mono text-[10px] text-neutral-500">{asset.originalPath} · {formatBytes(asset.size)}{asset.width&&asset.height?' · '+asset.width+'×'+asset.height:''}</p></div><div className="flex items-center gap-2"><span className={'rounded-full px-2 py-0.5 text-[9px] '+(asset.aiAnalyzed?'bg-sky-500/10 text-sky-300':asset.confidence==='low'?'bg-amber-500/10 text-amber-300':'bg-neutral-800 text-neutral-400')}>{asset.aiAnalyzed?'IA · '+asset.confidence+' confiança':asset.confidence==='low'?'Revisar sugestão':'Sugestão automática'}</span><button onClick={()=>removeAsset(asset)} title="Remover asset" className="rounded-md p-1 text-neutral-500 transition hover:bg-rose-500/10 hover:text-rose-300"><Trash2 className="h-3.5 w-3.5"/></button></div></div>
+              <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_190px]"><label className="block min-w-0"><span className="mb-1 block text-[10px] text-neutral-500">Nome final (editável)</span><div className="flex items-center rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 focus-within:border-emerald-500"><input value={baseNameOf(asset.newName)} onChange={(event)=>updateAsset(asset.id,{newName:slugName(event.target.value,asset.originalName)})} className="min-w-0 flex-1 bg-transparent py-2 text-xs text-neutral-100 outline-none"/><span className="text-[10px] text-neutral-600">.{extensionOf(asset.originalName)||'file'}</span></div></label>
+                <label className="block"><span className="mb-1 block text-[10px] text-neutral-500">Tipo do asset</span><div className="relative"><select value={asset.kind} onChange={(event)=>updateAsset(asset.id,{kind:event.target.value as AssetKind})} className="w-full appearance-none rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-2 pr-7 text-xs text-neutral-200 outline-none focus:border-emerald-500">{KIND_OPTIONS.map((option)=><option key={option.value} value={option.value}>{option.label}</option>)}{asset.kind==='font'&&<option value="font">Fonte</option>}{asset.kind==='audio'&&<option value="audio">Áudio</option>}{asset.kind==='video'&&<option value="video">Vídeo</option>}</select><ChevronDown className="pointer-events-none absolute right-2.5 top-2.5 h-3.5 w-3.5 text-neutral-500"/></div></label></div>
+              <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md bg-neutral-950/70 px-2.5 py-2"><span className="text-[10px] text-neutral-500">Destino no pacote</span><code className="max-w-full break-all text-[10px] text-emerald-300">{asset.targetPath}</code></div>
+              {asset.description&&<p className="text-[10px] leading-relaxed text-sky-200/80">{asset.description}</p>}
+            </div>
+          </article>)}
+          {filtered.length===0&&<div className="rounded-xl border border-dashed border-neutral-800 py-8 text-center text-xs text-neutral-500">Nenhum asset corresponde a este filtro.</div>}
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4"><div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_230px_auto] sm:items-end">
+        <label className="block"><span className="mb-1.5 block text-[10px] font-medium uppercase tracking-wide text-neutral-500">Nome do pacote</span><input value={projectName} onChange={(event)=>setProjectName(event.target.value)} className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-xs text-white outline-none focus:border-emerald-500"/></label>
+        <div><p className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-neutral-500">Prévia de destino</p><p className="truncate rounded-lg border border-neutral-800 bg-neutral-950 px-3 py-2.5 font-mono text-[11px] text-emerald-300">{projectName||framework.defaultFolder}/{(framework.categoryMap.images||'assets/images').replace(/\/images$/,'')}/…</p></div>
+        <button onClick={exportZip} disabled={exporting||assets.length===0} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-500 px-5 py-2.5 text-xs font-bold text-neutral-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50">{exporting?<RefreshCw className="h-4 w-4 animate-spin"/>:<Download className="h-4 w-4"/>}{exporting?'Gerando ZIP…':'Baixar pacote ZIP'}</button>
+      </div><p className="mt-3 flex items-start gap-2 text-[10px] leading-relaxed text-neutral-500"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400"/> O ZIP contém somente assets e um README. Código-fonte, configurações e arquivos originais não são modificados. Atualize imports e referências ao integrar as novas pastas.</p></section>
+    </>}
+  </div>;
 };
