@@ -1,401 +1,419 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ShieldAlert,
-  RefreshCw,
   CheckCircle2,
-  Lock,
-  Bot,
-  Sparkles,
-  ArrowRight,
-  ShieldCheck,
+  LockKeyhole,
+  RefreshCw,
+  ShieldAlert,
 } from 'lucide-react';
 
 interface AdBlockGuardProps {
   children: React.ReactNode;
 }
 
-// Built-in browser/adblock guides
+type GateState = 'checking' | 'blocked' | 'allowed';
+type DetectionIssue = 'cosmetic' | 'network' | 'unavailable' | null;
+
+interface DetectionResult {
+  blocked: boolean;
+  issue: DetectionIssue;
+}
+
+const AD_NETWORK_PROBE =
+  'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
+
 const ADBLOCK_GUIDES = [
   {
     name: 'uBlock Origin',
-    icon: '🛡️',
     steps: [
-      'Clique no ícone vermelho do uBlock Origin na barra de extensões.',
-      'Clique no grande botão azul circular (Desativar para este site).',
-      'Clique no botão verde "Verificar Novamente" abaixo ou recarregue a página.',
+      'Clique no ícone do uBlock Origin na barra de extensões.',
+      'No painel que abrir, clique no botão grande de ligar/desligar para este site.',
+      'Volte para esta página. A verificação será refeita automaticamente ou pelo botão abaixo.',
     ],
   },
   {
     name: 'Brave Shields',
-    icon: '🦁',
     steps: [
-      'Clique no ícone de leão do Brave Shields à direita da barra de URL.',
-      'Mude a chave de "Proteções estão ATIVADAS" para "DESATIVADAS".',
-      'A página recarregará automaticamente liberando o acesso total.',
+      'Clique no ícone do leão ao lado do endereço do site.',
+      'Desative o Brave Shields somente para este domínio.',
+      'Volte para esta página e aguarde a nova verificação.',
     ],
   },
   {
     name: 'AdGuard / AdBlock',
-    icon: '🛑',
     steps: [
-      'Clique no ícone do AdBlock/AdGuard no canto superior do navegador.',
-      'Selecione "Pausar neste site" ou "Não executar em páginas deste domínio".',
-      'Clique em "Verificar Novamente" para liberar o acesso.',
+      'Abra a extensão pelo ícone ao lado da barra de endereço.',
+      'Escolha “Pausar neste site” ou “Não executar neste domínio”.',
+      'Volte para esta página e clique em “Verificar acesso”.',
     ],
   },
   {
     name: 'Opera / Opera GX',
-    icon: '⭕',
     steps: [
-      'Clique no ícone de escudo na barra de endereços (ao lado do cadeado).',
-      'Desmarque a opção "Bloquear anúncios" para este site.',
-      'Clique em "Verificar Novamente" logo abaixo.',
+      'Clique no ícone de bloqueio de anúncios na barra de endereço.',
+      'Desative o bloqueio de anúncios para este site.',
+      'Volte para esta página e aguarde a verificação.',
     ],
   },
-];
+] as const;
 
-// Offline AI Adblock Knowledge Q&A (Zero external API, zero keys, 100% client-side)
-const OFFLINE_ADBLOCK_AI_QA: Record<string, string> = {
-  brave:
-    'No Brave Browser, o bloqueador é nativo (Brave Shields). Para desativar: clique no ícone do Leão na barra de endereços (à direita da URL) e desative a chave "Shields UP / Proteções ativadas". O ForgeDevWorks é 100% seguro e roda todo o código no seu próprio computador.',
-  ublock:
-    'No uBlock Origin: abra a extensão clicando no ícone do escudo vermelho no navegador. Clique no grande botão circular azul de liga/desliga. Ele ficará cinza para este domínio. Em seguida, clique em "Verificar Novamente".',
-  adguard:
-    'No AdGuard: abra a extensão e desative a chave de proteção para o site, ou adicione o domínio à lista de permissões (whitelist). O bloqueio é liberado instantaneamente.',
-  whitelist:
-    'Para colocar na Whitelist permanente: abra seu bloqueador de anúncios, acesse "Configurações" ou "Lista de Permissões" (Whitelist) e adicione o endereço do site. Assim você nunca mais precisará desativá-lo manualmente.',
-  persistente:
-    'Se você não usa adblock ou já desativou e o aviso apareceu por engano, você pode simplesmente clicar no botão "Não estou usando AdBlock (Continuar para as Ferramentas)" abaixo para acessar imediatamente.',
-  motivo:
-    'O ForgeDevWorks é gratuito e processa imagens e utilitários localmente no seu computador sem cobrar assinaturas. A liberação de anúncios leves é a única forma de custear a hospedagem e a manutenção contínua das ferramentas.',
-};
+function wait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+}
 
-export const AdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
-  // Check if previously dismissed in this browser session
-  const [isDismissed, setIsDismissed] = useState<boolean>(() => {
+/**
+ * Detecta filtros cosméticos comuns. Os elementos ficam fora da área visível,
+ * mas mantêm dimensões reais para evitar falsos positivos por position: fixed.
+ */
+async function detectCosmeticBlocking(): Promise<boolean> {
+  if (!document.body) return true;
+
+  const probeDefinitions = [
+    {
+      id: 'ad-banner-top',
+      className: 'adsbox ad-banner ad-placement pub_300x250 pub_300x250m',
+    },
+    {
+      id: 'sponsor-ad-probe',
+      className: 'text-ad textAd text_ads advertisement ad-unit sponsored-content',
+    },
+  ];
+
+  const probes: HTMLDivElement[] = [];
+
+  try {
+    for (const definition of probeDefinitions) {
+      const probe = document.createElement('div');
+      probe.id = definition.id;
+      probe.className = definition.className;
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.setProperty('position', 'absolute', 'important');
+      probe.style.setProperty('left', '-10000px', 'important');
+      probe.style.setProperty('top', '0', 'important');
+      probe.style.setProperty('width', '300px', 'important');
+      probe.style.setProperty('height', '250px', 'important');
+      probe.style.setProperty('display', 'block', 'important');
+      probe.style.setProperty('visibility', 'visible', 'important');
+      probe.style.setProperty('opacity', '1', 'important');
+      probe.style.setProperty('pointer-events', 'none', 'important');
+      probe.textContent = ' ';
+      document.body.appendChild(probe);
+      probes.push(probe);
+    }
+
+    await wait(140);
+
+    return probes.some((probe) => {
+      if (!probe.isConnected) return true;
+
+      const computed = window.getComputedStyle(probe);
+      const bounds = probe.getBoundingClientRect();
+
+      return (
+        computed.display === 'none' ||
+        computed.visibility === 'hidden' ||
+        Number(computed.opacity) === 0 ||
+        bounds.width < 10 ||
+        bounds.height < 10
+      );
+    });
+  } finally {
+    probes.forEach((probe) => probe.remove());
+  }
+}
+
+/**
+ * Testa o carregamento de um recurso de anúncios conhecido por listas de
+ * bloqueio. A requisição não inclui identificador do usuário nem referrer.
+ * Falha/timeout é tratado como "não foi possível liberar", nunca como acesso.
+ */
+function detectNetworkBlocking(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const script = document.createElement('script');
+    let settled = false;
+
+    const finish = (blocked: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      script.onload = null;
+      script.onerror = null;
+      script.remove();
+      resolve(blocked);
+    };
+
+    const timeout = window.setTimeout(() => finish(true), 4500);
+
+    script.async = true;
+    script.referrerPolicy = 'no-referrer';
+    script.src = `${AD_NETWORK_PROBE}?forgedev_check=${Date.now()}`;
+    script.onload = () => finish(false);
+    script.onerror = () => finish(true);
+
     try {
-      return sessionStorage.getItem('forgedev_adblock_dismissed') === 'true';
+      document.head.appendChild(script);
     } catch {
-      return false;
+      finish(true);
     }
   });
+}
 
-  const [isAdBlockActive, setIsAdBlockActive] = useState<boolean>(false);
-  const [isChecking, setIsChecking] = useState<boolean>(true);
-  const [activeGuideTab, setActiveGuideTab] = useState<number>(0);
-  const [aiQuestion, setAiQuestion] = useState<string>('');
-  const [aiAnswer, setAiAnswer] = useState<string | null>(null);
-
-  // Reliable AdBlock Detection Engine without False Positives
-  const runDetection = useCallback(async (): Promise<boolean> => {
-    // If the user already confirmed in this session that they don't have adblock, don't block them
-    try {
-      if (sessionStorage.getItem('forgedev_adblock_dismissed') === 'true') {
-        return false;
-      }
-    } catch {
-      // ignore storage errors
+async function runAdBlockDetection(): Promise<DetectionResult> {
+  try {
+    if (!navigator.onLine) {
+      return { blocked: true, issue: 'network' };
     }
 
-    let detected = false;
-
-    // Vector 1: DOM Cosmetic Bait Element
-    // We create a visible element styled off-screen using position: absolute (NEVER position: fixed)
-    // NOTE: position: fixed elements always have offsetParent === null per W3C specification, which caused 100% false positives previously.
-    try {
-      const bait = document.createElement('div');
-      bait.id = 'ad-banner-top';
-      bait.className =
-        'pub_300x250 pub_300x250m pub_728x90 text-ad textAd text_ad text_ads banner-ad adsbox adsbygoogle ad-placement advertisement ad_unit';
-      
-      bait.style.setProperty('position', 'absolute', 'important');
-      bait.style.setProperty('left', '-9999px', 'important');
-      bait.style.setProperty('top', '-9999px', 'important');
-      bait.style.setProperty('width', '100px', 'important');
-      bait.style.setProperty('height', '100px', 'important');
-      bait.style.setProperty('display', 'block', 'important');
-      bait.style.setProperty('pointer-events', 'none', 'important');
-      bait.innerHTML = '&nbsp;';
-      document.body.appendChild(bait);
-
-      // Short delay to give extensions time to inject hiding cosmetic stylesheets
-      await new Promise((r) => setTimeout(r, 80));
-
-      const style = window.getComputedStyle(bait);
-      // AdBlockers like uBlock Origin and AdBlock Plus inject CSS rules (e.g. ##.adsbox { display: none !important; })
-      if (
-        style.display === 'none' ||
-        style.visibility === 'hidden' ||
-        bait.offsetHeight === 0 ||
-        bait.clientHeight === 0
-      ) {
-        detected = true;
-      }
-
-      if (bait.parentNode) {
-        document.body.removeChild(bait);
-      }
-    } catch {
-      // If error creating element, do not falsely convict
-      detected = false;
+    if (await detectCosmeticBlocking()) {
+      return { blocked: true, issue: 'cosmetic' };
     }
 
-    return detected;
+    if (await detectNetworkBlocking()) {
+      return { blocked: true, issue: 'network' };
+    }
+
+    return { blocked: false, issue: null };
+  } catch {
+    return { blocked: true, issue: 'unavailable' };
+  }
+}
+
+export const AdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
+  // O estado começa fechado. Nenhuma ferramenta é montada antes da checagem.
+  const [gateState, setGateState] = useState<GateState>('checking');
+  const [isChecking, setIsChecking] = useState(true);
+  const [issue, setIssue] = useState<DetectionIssue>(null);
+  const [activeGuideTab, setActiveGuideTab] = useState(0);
+
+  const gateStateRef = useRef<GateState>('checking');
+  const checkSequenceRef = useRef(0);
+  const lastCheckAtRef = useRef(0);
+  const hasPassedInitialCheckRef = useRef(false);
+
+  const updateGateState = useCallback((nextState: GateState) => {
+    // Atualiza a ref imediatamente para que o observador do DOM não confunda
+    // a remoção normal do aviso com uma tentativa de apagá-lo manualmente.
+    gateStateRef.current = nextState;
+    setGateState(nextState);
   }, []);
 
   const performCheck = useCallback(async () => {
-    if (isDismissed) {
-      setIsAdBlockActive(false);
-      setIsChecking(false);
-      return;
-    }
-
+    const sequence = ++checkSequenceRef.current;
+    lastCheckAtRef.current = Date.now();
     setIsChecking(true);
-    const blocked = await runDetection();
-    setIsAdBlockActive(blocked);
-    setIsChecking(false);
 
-    // Manage body scroll
-    if (blocked && !isDismissed) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-  }, [runDetection, isDismissed]);
+    try {
+      const result = await runAdBlockDetection();
+      if (sequence !== checkSequenceRef.current) return;
 
-  // Initial check on mount
-  useEffect(() => {
-    performCheck();
+      setIssue(result.issue);
 
-    // Re-verify on window focus (user switches back after toggling adblock extension)
-    const handleFocus = () => {
-      if (!isDismissed) {
-        performCheck();
+      if (result.blocked) {
+        hasPassedInitialCheckRef.current = false;
+        updateGateState('blocked');
+      } else {
+        hasPassedInitialCheckRef.current = true;
+        updateGateState('allowed');
       }
+    } catch {
+      if (sequence !== checkSequenceRef.current) return;
+      hasPassedInitialCheckRef.current = false;
+      setIssue('unavailable');
+      updateGateState('blocked');
+    } finally {
+      if (sequence === checkSequenceRef.current) {
+        setIsChecking(false);
+      }
+    }
+  }, [updateGateState]);
+
+  useEffect(() => {
+    void performCheck();
+  }, [performCheck]);
+
+  // Revalida quando a pessoa retorna à aba e periodicamente durante o uso.
+  useEffect(() => {
+    const checkOnReturn = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (Date.now() - lastCheckAtRef.current < 12000) return;
+      void performCheck();
     };
 
-    window.addEventListener('focus', handleFocus);
+    window.addEventListener('focus', checkOnReturn);
+    document.addEventListener('visibilitychange', checkOnReturn);
+
+    const interval = window.setInterval(() => {
+      void performCheck();
+    }, 60000);
 
     return () => {
-      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('focus', checkOnReturn);
+      document.removeEventListener('visibilitychange', checkOnReturn);
+      window.clearInterval(interval);
+    };
+  }, [performCheck]);
+
+  // Enquanto o acesso não foi validado, apagar o aviso causa uma nova carga.
+  // As ferramentas não ficam escondidas atrás dele: elas ainda nem foram montadas.
+  useEffect(() => {
+    if (gateState === 'allowed' || !document.body) return;
+
+    const observer = new MutationObserver(() => {
+      if (
+        gateStateRef.current !== 'allowed' &&
+        !document.getElementById('forgedev-adblock-enforcer')
+      ) {
+        window.location.reload();
+      }
+    });
+
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [gateState]);
+
+  useEffect(() => {
+    document.body.style.overflow = gateState === 'allowed' ? '' : 'hidden';
+    return () => {
       document.body.style.overflow = '';
     };
-  }, [performCheck, isDismissed]);
+  }, [gateState]);
 
-  // Handle manual confirmation / bypass for users without adblock or who turned it off
-  const handleDismiss = () => {
-    try {
-      sessionStorage.setItem('forgedev_adblock_dismissed', 'true');
-    } catch {
-      // ignore
-    }
-    setIsDismissed(true);
-    setIsAdBlockActive(false);
-    document.body.style.overflow = '';
-  };
-
-  // Offline AI Query Handler (100% Client-Side, No External API, Instant)
-  const handleAskOfflineAi = (query: string) => {
-    setAiQuestion(query);
-
-    const q = query.toLowerCase();
-    let answer =
-      'Para desbloquear o ForgeDevWorks, basta clicar no ícone do seu bloqueador no topo do navegador e desativá-lo temporariamente para este site. Se você já desativou ou não usa adblock, clique no botão cinza "Não estou usando AdBlock (Continuar)" logo abaixo.';
-
-    if (q.includes('brave') || q.includes('leao') || q.includes('leão')) {
-      answer = OFFLINE_ADBLOCK_AI_QA.brave;
-    } else if (q.includes('ublock') || q.includes('origin')) {
-      answer = OFFLINE_ADBLOCK_AI_QA.ublock;
-    } else if (q.includes('adguard') || q.includes('plus')) {
-      answer = OFFLINE_ADBLOCK_AI_QA.adguard;
-    } else if (q.includes('whitelist') || q.includes('permitir') || q.includes('exceção')) {
-      answer = OFFLINE_ADBLOCK_AI_QA.whitelist;
-    } else if (
-      q.includes('continua') ||
-      q.includes('ainda') ||
-      q.includes('persiste') ||
-      q.includes('desativei') ||
-      q.includes('não uso')
-    ) {
-      answer = OFFLINE_ADBLOCK_AI_QA.persistente;
-    } else if (q.includes('por que') || q.includes('motivo') || q.includes('precisa')) {
-      answer = OFFLINE_ADBLOCK_AI_QA.motivo;
-    }
-
-    setAiAnswer(answer);
-  };
-
-  // If no AdBlock is detected or user dismissed, render the app normally
-  if (!isAdBlockActive || isDismissed) {
+  if (gateState === 'allowed') {
     return <>{children}</>;
   }
 
-  // AdBlock Notice Modal
+  if (gateState === 'checking') {
+    return (
+      <div
+        id="forgedev-adblock-enforcer"
+        className="fixed inset-0 z-[999999] flex items-center justify-center bg-[#0b0d0c] px-5"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-white/10 bg-[#141715] px-7 py-9 text-center shadow-2xl">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#00e676]/20 bg-[#00e676]/10 text-[#00e676]">
+            <RefreshCw className="h-5 w-5 animate-spin" />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-sm font-semibold text-white">
+              Verificando acesso
+            </p>
+            <p className="text-xs leading-relaxed text-neutral-400">
+              Estamos verificando se o navegador permite carregar os recursos de anúncios.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const selectedGuide = ADBLOCK_GUIDES[activeGuideTab];
+
+  const issueMessage =
+    issue === 'cosmetic'
+      ? 'O navegador ainda está ocultando elementos identificados como anúncios.'
+      : issue === 'network'
+        ? 'O recurso de verificação foi bloqueado ou não pôde ser carregado. Confira sua conexão e as proteções de anúncios do navegador.'
+        : 'Não foi possível confirmar o acesso. A liberação permanece bloqueada até uma verificação concluída.';
+
   return (
     <div
       id="forgedev-adblock-enforcer"
-      className="fixed inset-0 z-[999999] flex items-center justify-center p-4 sm:p-6 bg-[#0a0a0a]/95 backdrop-blur-xl select-none overflow-y-auto"
+      className="fixed inset-0 z-[999999] flex items-center justify-center overflow-y-auto bg-[#0b0d0c] px-4 py-6 sm:px-6"
       style={{ isolation: 'isolate' }}
     >
-      <div className="relative w-full max-w-2xl rounded-3xl border-2 border-rose-500/40 bg-[#141414] p-6 sm:p-8 shadow-[0_0_80px_rgba(244,63,94,0.2)] text-neutral-100 space-y-6 my-auto animate-fade-in">
-        {/* Top Warning Banner */}
-        <div className="flex items-start sm:items-center justify-between gap-4 border-b border-[#262626] pb-5">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-400 border border-rose-500/30 shrink-0 shadow-[0_0_20px_rgba(244,63,94,0.3)]">
-              <ShieldAlert className="h-6 w-6" />
+      <section
+        className="my-auto w-full max-w-xl rounded-2xl border border-white/10 bg-[#141715] p-5 text-neutral-100 shadow-2xl sm:p-7"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="adblock-title"
+        aria-describedby="adblock-description"
+      >
+        <div className="flex items-start gap-4 border-b border-white/10 pb-5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/20 bg-amber-400/10 text-amber-300">
+            <ShieldAlert className="h-5 w-5" />
+          </div>
+
+          <div className="min-w-0">
+            <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-300">
+              <LockKeyhole className="h-3.5 w-3.5" />
+              Acesso condicionado
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono font-bold text-rose-400 uppercase tracking-widest px-2 py-0.5 rounded bg-rose-500/10 border border-rose-500/20">
-                  Bloqueador Detectado
-                </span>
-                <span className="text-[10px] font-mono text-neutral-500 flex items-center gap-1">
-                  <Lock className="w-3 h-3 text-rose-400" /> Verificação de Acesso
-                </span>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight mt-1">
-                Desative o AdBlock para Acessar o ForgeDevWorks
-              </h1>
-            </div>
+            <h1
+              id="adblock-title"
+              className="text-xl font-bold tracking-tight text-white sm:text-2xl"
+            >
+              Desative o bloqueador de anúncios
+            </h1>
+            <p
+              id="adblock-description"
+              className="mt-2 text-sm leading-relaxed text-neutral-400"
+            >
+              O ForgeDevWorks é gratuito. Para continuar, o navegador precisa permitir o carregamento dos recursos de anúncios neste domínio.
+            </p>
           </div>
         </div>
 
-        {/* Informative Explanation */}
-        <div className="text-xs sm:text-sm text-neutral-300 leading-relaxed space-y-2">
-          <p>
-            O <strong className="text-white">ForgeDevWorks</strong> é uma suíte profissional de utilitários e manipulação de assets{' '}
-            <span className="text-[#00e676] font-semibold">100% gratuita</span>, processando tudo localmente no seu navegador.
-          </p>
-          <p className="text-neutral-400 text-xs">
-            Para manter nossos servidores ativos e novas ferramentas em constante evolução sem cobrar assinaturas, pedimos
-            a desativação de bloqueadores de anúncios em nosso domínio. Não usamos pop-ups invasivos.
+        <div className="mt-5 rounded-xl border border-amber-400/15 bg-amber-400/[0.05] px-4 py-3">
+          <p className="text-xs leading-relaxed text-neutral-300">
+            {issueMessage}
           </p>
         </div>
 
-        {/* Browser Guides Tabs */}
-        <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-2xl p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-neutral-300 uppercase tracking-wider flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#00e676]" />
-              Como desativar no seu navegador:
-            </span>
+        <div className="mt-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-[#00e676]" />
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-200">
+              Como liberar neste navegador
+            </h2>
           </div>
 
-          {/* Guide Selector Pills */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {ADBLOCK_GUIDES.map((guide, idx) => (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {ADBLOCK_GUIDES.map((guide, index) => (
               <button
                 key={guide.name}
-                onClick={() => setActiveGuideTab(idx)}
-                className={`py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                  activeGuideTab === idx
-                    ? 'bg-[#00e676]/15 text-[#00e676] border border-[#00e676]/40 shadow-[0_0_12px_rgba(0,230,118,0.2)]'
-                    : 'bg-[#141414] text-neutral-400 hover:text-white border border-[#242424] hover:bg-[#1f1f1f]'
+                type="button"
+                onClick={() => setActiveGuideTab(index)}
+                aria-pressed={activeGuideTab === index}
+                className={`rounded-lg border px-2.5 py-2.5 text-xs font-medium transition-colors ${
+                  activeGuideTab === index
+                    ? 'border-[#00e676]/40 bg-[#00e676]/10 text-[#00e676]'
+                    : 'border-white/10 bg-[#101311] text-neutral-400 hover:border-white/20 hover:text-neutral-200'
                 }`}
               >
-                <span>{guide.icon}</span>
-                <span className="truncate">{guide.name}</span>
+                {guide.name}
               </button>
             ))}
           </div>
 
-          {/* Selected Guide Instructions */}
-          <div className="p-3.5 rounded-xl bg-[#111111] border border-[#242424] text-xs text-neutral-300">
-            <ol className="list-decimal pl-5 space-y-2 leading-relaxed">
-              {ADBLOCK_GUIDES[activeGuideTab].steps.map((step, idx) => (
-                <li key={idx}>
-                  <span>{step}</span>
-                </li>
+          <div className="rounded-xl border border-white/10 bg-[#101311] px-4 py-4">
+            <ol className="list-decimal space-y-2.5 pl-4 text-xs leading-relaxed text-neutral-300 marker:font-semibold marker:text-[#00e676]">
+              {selectedGuide.steps.map((step, index) => (
+                <li key={index}>{step}</li>
               ))}
             </ol>
           </div>
         </div>
 
-        {/* Offline AI Assistant Section (Zero External API Calls) */}
-        <div className="bg-[#181818] border border-[#262626] rounded-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-[#00e676]/10 text-[#00e676] flex items-center justify-center border border-[#00e676]/30">
-                <Bot className="w-3.5 h-3.5" />
-              </div>
-              <span className="text-xs font-bold text-white uppercase tracking-wider">
-                Assistente Local de Dúvidas
-              </span>
-            </div>
-            <span className="text-[10px] font-mono text-[#00e676] bg-[#00e676]/10 px-2 py-0.5 rounded border border-[#00e676]/20">
-              ⚡ Instantâneo & Offline
-            </span>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              onClick={() => handleAskOfflineAi('Como desativar no Brave?')}
-              className="px-2.5 py-1 text-[11px] rounded-lg bg-[#111111] hover:bg-[#222222] text-neutral-300 hover:text-white border border-[#2a2a2a] transition-colors"
-            >
-              🦁 Desativar no Brave
-            </button>
-            <button
-              onClick={() => handleAskOfflineAi('Como pausar no uBlock Origin?')}
-              className="px-2.5 py-1 text-[11px] rounded-lg bg-[#111111] hover:bg-[#222222] text-neutral-300 hover:text-white border border-[#2a2a2a] transition-colors"
-            >
-              🛡️ Pausar no uBlock
-            </button>
-            <button
-              onClick={() => handleAskOfflineAi('Já desativei mas o aviso ainda continua')}
-              className="px-2.5 py-1 text-[11px] rounded-lg bg-[#111111] hover:bg-[#222222] text-neutral-300 hover:text-white border border-[#2a2a2a] transition-colors"
-            >
-              ❓ Já desativei ou não uso
-            </button>
-            <button
-              onClick={() => handleAskOfflineAi('Por que preciso desativar o adblock?')}
-              className="px-2.5 py-1 text-[11px] rounded-lg bg-[#111111] hover:bg-[#222222] text-neutral-300 hover:text-white border border-[#2a2a2a] transition-colors"
-            >
-              💡 Por que apoiar o site?
-            </button>
-          </div>
-
-          {aiAnswer && (
-            <div className="p-3.5 rounded-xl bg-[#111111] border border-[#00e676]/30 text-xs text-neutral-200 space-y-1">
-              <div className="font-bold text-[#00e676] flex items-center gap-1.5 text-[11px]">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Resposta do Assistente:</span>
-              </div>
-              <p className="leading-relaxed text-neutral-300">{aiAnswer}</p>
-            </div>
-          )}
-        </div>
-
-        {/* Action Buttons: Primary Re-verify + Secondary Continue for Legitimate Users */}
-        <div className="pt-2 space-y-2.5">
+        <div className="mt-5">
           <button
-            onClick={performCheck}
+            type="button"
+            onClick={() => void performCheck()}
             disabled={isChecking}
-            className="w-full flex items-center justify-center gap-2 py-3.5 px-6 text-xs sm:text-sm font-black uppercase tracking-wider text-black bg-[#00e676] hover:bg-[#00c853] rounded-2xl shadow-[0_0_25px_rgba(0,230,118,0.35)] transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00e676] px-5 py-3.5 text-sm font-bold text-[#07100b] transition-colors hover:bg-[#00c965] disabled:cursor-wait disabled:opacity-60"
           >
             {isChecking ? (
               <RefreshCw className="h-4 w-4 animate-spin" />
             ) : (
               <RefreshCw className="h-4 w-4" />
             )}
-            <span>
-              {isChecking ? 'Verificando...' : 'Já Desativei / Verificar Novamente'}
-            </span>
+            {isChecking ? 'Verificando...' : 'Verificar acesso'}
           </button>
 
-          <button
-            onClick={handleDismiss}
-            className="w-full flex items-center justify-center gap-2 py-3 px-6 text-xs font-bold text-neutral-300 hover:text-white bg-[#1a1a1a] hover:bg-[#242424] border border-[#333333] hover:border-[#00e676]/40 rounded-2xl transition-all active:scale-[0.98] cursor-pointer"
-          >
-            <ShieldCheck className="h-4 w-4 text-[#00e676]" />
-            <span>Não estou usando AdBlock (Continuar para as Ferramentas)</span>
-            <ArrowRight className="h-3.5 w-3.5 opacity-60" />
-          </button>
-
-          <p className="text-center text-[11px] text-neutral-500 font-mono">
-            Obrigado por apoiar o desenvolvimento de ferramentas open dev gratuitas no ForgeDevWorks.
+          <p className="mt-3 text-center text-[11px] leading-relaxed text-neutral-500">
+            Não existe liberação manual. O acesso só é liberado quando a verificação confirma que os recursos podem ser carregados.
           </p>
         </div>
-      </div>
+      </section>
     </div>
   );
 };
