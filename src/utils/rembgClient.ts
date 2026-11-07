@@ -5,6 +5,8 @@ type ServiceHealth = {
   service?: string;
   ready?: boolean;
   missing?: string[];
+  environment?: string;
+  detail?: string;
 };
 
 async function readErrorMessage(response: Response): Promise<string> {
@@ -69,10 +71,14 @@ async function diagnoseUnexpectedResponse(contentType: string): Promise<string> 
         return [
           "A função Cloudflare foi encontrada, mas o serviço rembg ainda não está configurado.",
           "Configurações ausentes: " + missing.join(", ") + ".",
-          "Configure essas variáveis no ambiente do Cloudflare Pages e publique novamente.",
+          health.environment === "google-ai-studio"
+            ? "Adicione essas chaves em Settings > Secrets do Google AI Studio e reinicie a prévia."
+            : "Configure essas variáveis no ambiente do Cloudflare Pages e publique novamente.",
         ].join(" ");
       }
-      return "A função Cloudflare foi encontrada, mas o serviço rembg ainda não está pronto. Confira a configuração do Pages.";
+      return health.environment === "google-ai-studio"
+        ? "O servidor de teste do Google AI Studio está ativo, mas não conseguiu alcançar o serviço Python rembg. " + (health.detail || "Confira a URL configurada.")
+        : "A função Cloudflare foi encontrada, mas o serviço rembg ainda não está pronto. Confira a configuração do Pages.";
     }
 
     return [

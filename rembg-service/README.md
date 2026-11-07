@@ -74,3 +74,21 @@ Os testes substituem a inferência por um mock: não baixam os pesos do modelo n
 ## Modelo e licenças
 
 O código do rembg é MIT. O modelo principal selecionado é birefnet-general, não o modelo padrão bria-rmbg; a licença dos pesos é independente da licença do rembg. Verifique o aviso de terceiros e a licença do modelo antes de distribuir uma implantação comercial. Não troque silenciosamente para bria-rmbg, pois os termos desse modelo são diferentes.
+
+
+## Testar somente pela prévia do Google AI Studio
+
+O site não precisa ser publicado no Cloudflare para testar o removedor. A prévia do ToolDev pode chamar diretamente este serviço Python pelo backend Node.js do AI Studio.
+
+1. Hospede **somente o container Python** desta pasta em um serviço HTTPS de teste (por exemplo, um serviço dedicado no Cloud Run). O site continua privado na prévia do AI Studio.
+2. Gere um token aleatório com pelo menos 32 caracteres. O mesmo token deve existir no container Python e nos Secrets do AI Studio.
+3. Em Google AI Studio > Settings > Secrets, adicione:
+   - `REMBG_SERVICE_URL`: URL HTTPS base do container (sem `/remove-background`).
+   - `REMBG_SERVICE_TOKEN`: o mesmo token configurado no container.
+   - `TOOLDEV_REMBG_MODE`: `direct` (opcional quando a prévia está em desenvolvimento; recomendado para deixar o modo explícito).
+4. Reinicie a prévia do app. A rota `GET /api/remove-background` deve indicar `environment: google-ai-studio` e `ready: true`.
+5. Teste o upload. Nesse modo, o servidor Node encaminha a imagem diretamente para o FastAPI, sem passar pelo Cloudflare Pages e sem consumir o limite persistente do D1.
+
+O modo direto é selecionado explicitamente por `TOOLDEV_REMBG_MODE=direct`; sem essa variável, ambientes de desenvolvimento usam o serviço direto e o ambiente Node em produção mantém o fluxo Cloudflare. Para forçar o fluxo antigo durante desenvolvimento, use `TOOLDEV_REMBG_MODE=cloudflare`.
+
+**Importante:** o AI Studio executa o backend do app em Node.js; o serviço Python/ONNX continua sendo um processo separado. Não coloque o token em código React, em variáveis `VITE_*` ou no Git. Não é necessário configurar `REMBG_SERVICE_URL` nem `REMBG_SERVICE_TOKEN` no Cloudflare Pages enquanto estiver testando apenas pela prévia.
