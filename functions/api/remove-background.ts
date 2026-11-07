@@ -34,7 +34,7 @@ function jsonResponse(
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-async function readBodyLimited(request: Request): Promise<Uint8Array> {
+async function readBodyLimited(request: Request): Promise<ArrayBuffer> {
   const declaredLength = Number(request.headers.get("Content-Length") || "0");
   if (Number.isFinite(declaredLength) && declaredLength > MAX_UPLOAD_BYTES) {
     throw new Error("BODY_TOO_LARGE");
@@ -63,7 +63,7 @@ async function readBodyLimited(request: Request): Promise<Uint8Array> {
     result.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return result;
+  return result.buffer as ArrayBuffer;
 }
 
 function getDeviceId(request: Request): { id: string; needsCookie: boolean } {
