@@ -49,6 +49,13 @@ type RuntimeBundle = {
 let webGpuRuntimePromise: Promise<RuntimeBundle> | null = null;
 let wasmRuntimePromise: Promise<RuntimeBundle> | null = null;
 
+function throwIfAborted(signal?: AbortSignal): void {
+  if (!signal?.aborted) return;
+  const error = new Error("Processamento cancelado.");
+  error.name = "AbortError";
+  throw error;
+}
+
 function report(
   callback: ((status: AIProgressStatus) => void) | undefined,
   stage: string,
@@ -62,9 +69,11 @@ async function downloadModel(
   onProgress: ((status: AIProgressStatus) => void) | undefined,
   label: string,
   startPercent: number,
-  endPercent: number
+  endPercent: number,
+  signal?: AbortSignal
 ): Promise<Uint8Array> {
-  const response = await fetch(url, { mode: 'cors', cache: 'force-cache' });
+  throwIfAborted(signal);
+  const response = await fetch(url, { mode: 'cors', cache: 'force-cache', signal });
   if (!response.ok) {
     throw new Error(`Não foi possível baixar o modelo BiRefNet (HTTP ${response.status}).`);
   }
@@ -82,6 +91,7 @@ async function downloadModel(
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
+    throwIfAborted(signal);
     if (!value) continue;
     chunks.push(value);
     loaded += value.byteLength;
@@ -106,13 +116,18 @@ async function downloadModel(
 }
 
 async function createWasmRuntime(
-  onProgress?: (status: AIProgressStatus) => void
+  onProgress?: (status: AIProgressStatus) => void,
+  signal?: AbortSignal
 ): Promise<RuntimeBundle> {
   // @ts-expect-error onnxruntime-web 1.21 has declarations that TypeScript 7 cannot resolve through its exports map.
   const ort = (await import('onnxruntime-web')) as unknown as OrtRuntimeLike;
   ort.env.logLevel = 'error';
   if (!ort.env.wasm) ort.env.wasm = {};
   ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/';
+  ort.env.wasm.numThreads = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated
+    ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 4))
+    : 1;
+  ort.env.wasm.simd = true;
 
   report(onProgress, 'Preparando o BiRefNet para processamento por CPU...', 12);
   const model = await downloadModel(
@@ -120,7 +135,8 @@ async function createWasmRuntime(
     onProgress,
     'Baixando BiRefNet (modelo compatível com CPU)...',
     14,
-    66
+    66,
+    signal
   );
 
   try {
@@ -138,13 +154,18 @@ async function createWasmRuntime(
 }
 
 async function createWebGpuRuntime(
-  onProgress?: (status: AIProgressStatus) => void
+  onProgress?: (status: AIProgressStatus) => void,
+  signal?: AbortSignal
 ): Promise<RuntimeBundle> {
   // @ts-expect-error onnxruntime-web 1.21 has declarations that TypeScript 7 cannot resolve through its exports map.
   const ort = (await import('onnxruntime-web/webgpu')) as unknown as OrtRuntimeLike;
   ort.env.logLevel = 'error';
   if (!ort.env.wasm) ort.env.wasm = {};
   ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/';
+  ort.env.wasm.numThreads = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated
+    ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 4))
+    : 1;
+  ort.env.wasm.simd = true;
 
   report(onProgress, 'Preparando o BiRefNet para aceleração pela GPU...', 12);
   const model = await downloadModel(
@@ -152,7 +173,8 @@ async function createWebGpuRuntime(
     onProgress,
     'Baixando BiRefNet otimizado para GPU...',
     14,
-    66
+    66,
+    signal
   );
 
   try {
@@ -170,20 +192,25 @@ async function createWebGpuRuntime(
 }
 
 async function getWasmRuntime(
-  onProgress?: (status: AIProgressStatus) => void
+  onProgress?: (status: AIProgressStatus) => void,
+  signal?: AbortSignal
 ): Promise<RuntimeBundle> {
   if (!wasmRuntimePromise) {
-    wasmRuntimePromise = createWasmRuntime(onProgress).catch((error) => {
+    wasmRuntimePromise = createWasmRuntime(onProgress, signal).catch((error) => {
       wasmRuntimePromise = null;
       throw error;
     });
   }
-  return wasmRuntimePromise;
+  const runtime = await wasmRuntimePromise;
+  report(onProgress, 'BiRefNet pronto. Analisando a imagem...', 70);
+  return runtime;
 }
 
 async function getRuntime(
-  onProgress?: (status: AIProgressStatus) => void
+  onProgress?: (status: AIProgressStatus) => void,
+  signal?: AbortSignal
 ): Promise<RuntimeBundle> {
+  throwIfAborted(signal);
   const browserNavigator = typeof navigator !== 'undefined' ? navigator : null;
   const gpu = browserNavigator
     ? (browserNavigator as Navigator & { gpu?: { requestAdapter: () => Promise<unknown | null> } }).gpu
@@ -192,21 +219,25 @@ async function getRuntime(
   if (gpu) {
     try {
       const adapter = await gpu.requestAdapter();
+      throwIfAborted(signal);
       if (adapter) {
         if (!webGpuRuntimePromise) {
-          webGpuRuntimePromise = createWebGpuRuntime(onProgress).catch((error) => {
+          webGpuRuntimePromise = createWebGpuRuntime(onProgress, signal).catch((error) => {
             webGpuRuntimePromise = null;
             throw error;
           });
         }
-        return await webGpuRuntimePromise;
+        const runtime = await webGpuRuntimePromise;
+        report(onProgress, 'BiRefNet pronto com aceleração GPU. Analisando a imagem...', 70);
+        return runtime;
       }
     } catch (error) {
+      throwIfAborted(signal);
       console.warn('BiRefNet WebGPU indisponível; tentando CPU/WASM.', error);
     }
   }
 
-  return getWasmRuntime(onProgress);
+  return getWasmRuntime(onProgress, signal);
 }
 
 function sigmoid(value: number): number {
@@ -285,12 +316,15 @@ function createModelInput(
 async function runModel(
   runtime: RuntimeBundle,
   input: Float32Array,
-  onProgress?: (status: AIProgressStatus) => void
+  onProgress?: (status: AIProgressStatus) => void,
+  signal?: AbortSignal
 ): Promise<Float32Array> {
+  throwIfAborted(signal);
   const inputName = runtime.session.inputNames[0] || 'input_image';
   const outputName = runtime.session.outputNames[0];
   const tensor = new runtime.ort.Tensor('float32', input, [1, 3, MODEL_SIZE, MODEL_SIZE]);
   const outputs = await runtime.session.run({ [inputName]: tensor });
+  throwIfAborted(signal);
   const output = outputs[outputName] || Object.values(outputs)[0];
 
   if (!output || output.data.length !== PIXELS) {
@@ -341,24 +375,27 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 export async function removeBackgroundWithAI(
   imageSource: File | Blob | HTMLImageElement | string,
   onProgress?: (status: AIProgressStatus) => void,
-  _preferredModel: AIModelType = 'birefnet_lite_512'
+  _preferredModel: AIModelType = 'birefnet_lite_512',
+  signal?: AbortSignal
 ): Promise<Blob> {
   let imageSourceInfo: Awaited<ReturnType<typeof toImageSource>> | null = null;
 
   try {
+    throwIfAborted(signal);
     report(onProgress, 'Carregando a imagem...', 4);
     imageSourceInfo = await toImageSource(imageSource);
+    throwIfAborted(signal);
 
-    if (imageSourceInfo.width * imageSourceInfo.height > 40_000_000) {
-      throw new Error('A imagem excede o limite de 40 megapixels para processamento seguro no navegador.');
+    if (imageSourceInfo.width * imageSourceInfo.height > 20_000_000) {
+      throw new Error('A imagem excede o limite de 20 megapixels para processamento seguro no navegador.');
     }
 
     const input = createModelInput(imageSourceInfo.image, onProgress);
-    let runtime = await getRuntime(onProgress);
+    let runtime = await getRuntime(onProgress, signal);
     let logits: Float32Array;
 
     try {
-      logits = await runModel(runtime, input, onProgress);
+      logits = await runModel(runtime, input, onProgress, signal);
     } catch (webGpuError) {
       if (runtime.backend !== 'webgpu') throw webGpuError;
 
@@ -371,40 +408,34 @@ export async function removeBackgroundWithAI(
       webGpuRuntimePromise = null;
       report(onProgress, 'A GPU não concluiu o processamento. Alternando para o modo compatível...', 18);
       runtime = await getWasmRuntime(onProgress);
-      logits = await runModel(runtime, input, onProgress);
+      throwIfAborted(signal);
+      logits = await runModel(runtime, input, onProgress, signal);
     }
 
+    throwIfAborted(signal);
     const mask = createAlphaMask(logits);
     const width = imageSourceInfo.width;
     const height = imageSourceInfo.height;
     const outputCanvas = document.createElement('canvas');
-    const resizedMask = document.createElement('canvas');
-    outputCanvas.width = resizedMask.width = width;
-    outputCanvas.height = resizedMask.height = height;
+    outputCanvas.width = width;
+    outputCanvas.height = height;
 
-    const outputContext = outputCanvas.getContext('2d', { willReadFrequently: true });
-    const maskContext = resizedMask.getContext('2d', { willReadFrequently: true });
-    if (!outputContext || !maskContext) {
+    const outputContext = outputCanvas.getContext('2d');
+    if (!outputContext) {
       throw new Error('Não foi possível compor a imagem transparente.');
     }
 
     outputContext.drawImage(imageSourceInfo.image, 0, 0, width, height);
-    maskContext.imageSmoothingEnabled = true;
-    maskContext.imageSmoothingQuality = 'high';
-    maskContext.drawImage(mask, 0, 0, width, height);
+    outputContext.globalCompositeOperation = 'destination-in';
+    outputContext.imageSmoothingEnabled = true;
+    outputContext.imageSmoothingQuality = 'high';
+    outputContext.drawImage(mask, 0, 0, width, height);
+    outputContext.globalCompositeOperation = 'source-over';
 
-    const output = outputContext.getImageData(0, 0, width, height);
-    const alphaMask = maskContext.getImageData(0, 0, width, height).data;
-    for (let pixel = 0; pixel < width * height; pixel++) {
-      const offset = pixel * 4;
-      output.data[offset + 3] = Math.round(
-        output.data[offset + 3] * (alphaMask[offset + 3] / 255)
-      );
-    }
-    outputContext.putImageData(output, 0, 0);
-
+    throwIfAborted(signal);
     report(onProgress, 'Recorte BiRefNet concluído!', 98);
     const result = await canvasToBlob(outputCanvas);
+    throwIfAborted(signal);
     report(onProgress, 'Recorte concluído com sucesso!', 100);
     return result;
   } catch (error) {

@@ -19,7 +19,7 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
-import { removeBackgroundWithRembg } from "../../utils/rembgClient";
+import { removeBackgroundWithAI } from "../../utils/aiBackgroundRemoval";
 import { generateHairSample, generateTreeSample } from "../../utils/sampleImages";
 
 interface BackgroundRemoverProps {
@@ -52,9 +52,9 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
   const [hasResult, setHasResult] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [status, setStatus] = useState("");
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
-  const [refineDetails, setRefineDetails] = useState(true);
   const [previewBackground, setPreviewBackground] = useState<PreviewBackground>("checker");
   const [showOriginal, setShowOriginal] = useState(false);
   const [editMode, setEditMode] = useState<EditMode>(null);
@@ -141,6 +141,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
     requestRef.current?.abort();
     setIsProcessing(false);
     setStatus("");
+    setProgress(0);
     setFile(nextFile);
     setHasResult(false);
     setShowOriginal(false);
@@ -165,6 +166,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
     setEditMode(null);
     setIsProcessing(false);
     setStatus("");
+    setProgress(0);
     setError("");
     clearHistory();
   };
@@ -178,17 +180,24 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
     setIsProcessing(true);
     setError("");
     setEditMode(null);
-    setStatus("Enviando a imagem para o motor rembg...");
+    setStatus("Preparando o BiRefNet no navegador...");
+    setProgress(1);
 
     try {
-      const resultBlob = await removeBackgroundWithRembg(
+      const resultBlob = await removeBackgroundWithAI(
         file,
-        refineDetails,
+        ({ stage, percent }) => {
+          if (controller.signal.aborted) return;
+          setStatus(stage);
+          setProgress(percent);
+        },
+        "birefnet_lite_512",
         controller.signal
       );
 
       if (controller.signal.aborted) return;
       setStatus("Preparando o PNG transparente...");
+      setProgress(99);
       const bitmap = await createImageBitmap(resultBlob);
       if (controller.signal.aborted) {
         bitmap.close();
@@ -210,7 +219,8 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
 
       setHasResult(true);
       setShowOriginal(false);
-      setStatus("Fundo removido com sucesso.");
+      setStatus("Fundo removido localmente com sucesso.");
+      setProgress(100);
       clearHistory();
     } catch (cause) {
       if (controller.signal.aborted) return;
@@ -405,11 +415,11 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
               Removedor de Fundo
             </h1>
             <span className="rounded-full border border-[#00e676]/30 bg-[#00e676]/10 px-2.5 py-1 text-[10px] font-mono font-semibold uppercase tracking-wide text-[#00e676]">
-              rembg · BiRefNet
+              BiRefNet · local
             </span>
           </div>
           <p className="mt-1 text-xs text-neutral-400 sm:text-sm">
-            Remova o fundo no servidor e refine o recorte sem perder a resolução original.
+            Remova o fundo diretamente no navegador, usando a GPU ou CPU do seu dispositivo.
           </p>
         </div>
         {file && (
@@ -624,28 +634,16 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
               <section className="rounded-xl border border-[#2a2a2a] bg-[#191919] p-4">
                 <div className="flex items-center gap-2 text-sm font-bold text-white">
                   <Sparkles className="h-4 w-4 text-[#00e676]" />
-                  Processamento rembg
+                  Processamento local
                 </div>
                 <p className="mt-2 text-[11px] leading-relaxed text-neutral-400">
-                  BiRefNet General analisa a imagem no servidor e devolve o recorte em resolução original.
+                  O BiRefNet Lite é executado neste navegador. O ToolDev não envia sua imagem para um servidor.
                 </p>
-                <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border border-[#303030] bg-[#141414] p-3">
-                  <input
-                    type="checkbox"
-                    checked={refineDetails}
-                    onChange={(event) => setRefineDetails(event.target.checked)}
-                    disabled={isProcessing}
-                    className="mt-0.5 accent-[#00e676]"
-                  />
-                  <span>
-                    <span className="block text-xs font-semibold text-neutral-200">
-                      Recuperar detalhes finos
-                    </span>
-                    <span className="mt-1 block text-[10px] leading-relaxed text-neutral-500">
-                      Usa ViTMatte para ajudar em fios de cabelo, pelos e bordas delicadas. O primeiro uso pode baixar um modelo adicional.
-                    </span>
-                  </span>
-                </label>
+                <div className="mt-3 rounded-lg border border-[#303030] bg-[#141414] p-3">
+                  <p className="text-[10px] leading-relaxed text-neutral-400">
+                    No primeiro uso, o navegador baixa o modelo: cerca de 94 MB com WebGPU ou 183 MB no modo CPU. Depois, ele pode ser reutilizado pelo cache do navegador.
+                  </p>
+                </div>
 
                 <button
                   type="button"
@@ -660,15 +658,21 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
                   ) : (
                     <Scissors className="h-4 w-4" />
                   )}
-                  {isProcessing ? "Processando..." : hasResult ? "Processar novamente" : "Remover fundo"}
+                  {isProcessing ? "Processando no dispositivo..." : hasResult ? "Processar novamente" : "Remover fundo"}
                 </button>
 
                 {isProcessing && (
                   <div className="mt-3 space-y-2" role="status" aria-live="polite">
                     <div className="h-1.5 overflow-hidden rounded-full bg-[#303030]">
-                      <div className="h-full w-2/5 animate-pulse rounded-full bg-[#00e676]" />
+                      <div
+                        className="h-full rounded-full bg-[#00e676] transition-[width] duration-300"
+                        style={{ width: progress + "%" }}
+                      />
                     </div>
-                    <p className="text-[10px] leading-relaxed text-neutral-400">{status}</p>
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-[10px] leading-relaxed text-neutral-400">{status}</p>
+                      <span className="shrink-0 text-[10px] tabular-nums text-neutral-500">{progress}%</span>
+                    </div>
                   </div>
                 )}
                 {!isProcessing && status && !error && (
@@ -764,9 +768,9 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
               )}
 
               <div className="rounded-lg border border-[#292929] bg-[#151515] p-3 text-[10px] leading-relaxed text-neutral-500">
-                <p className="font-semibold text-neutral-300">Privacidade e limite gratuito</p>
+                <p className="font-semibold text-neutral-300">Privacidade e processamento local</p>
                 <p className="mt-1">
-                  A imagem é enviada para o serviço de processamento e não é armazenada pelo ToolDev. Limite atual: 15 processamentos por dispositivo a cada 24 horas.
+                  A imagem é processada no seu próprio dispositivo e não é enviada ao ToolDev. O desempenho depende da memória e da GPU ou CPU disponíveis.
                 </p>
               </div>
             </aside>
