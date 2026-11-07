@@ -22,7 +22,7 @@ export default defineConfig(() => {
     server: {
       hmr: !disableHmr,
       // Disable the WebSocket itself as well as the HMR client in hosted preview.
-      ws: disableHmr ? false : undefined,
+      ws: disableHmr ? (false as const) : undefined,
       // The hosted preview is refreshed manually; avoid running an unused watcher.
       watch: disableHmr ? null : {},
     },
