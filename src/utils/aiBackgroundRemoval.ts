@@ -397,6 +397,7 @@ export async function removeBackgroundWithAI(
     try {
       logits = await runModel(runtime, input, onProgress, signal);
     } catch (webGpuError) {
+      throwIfAborted(signal);
       if (runtime.backend !== 'webgpu') throw webGpuError;
 
       console.warn('Falha na inferência WebGPU; repetindo com BiRefNet FP32 via WASM.', webGpuError);
@@ -407,7 +408,7 @@ export async function removeBackgroundWithAI(
       }
       webGpuRuntimePromise = null;
       report(onProgress, 'A GPU não concluiu o processamento. Alternando para o modo compatível...', 18);
-      runtime = await getWasmRuntime(onProgress);
+      runtime = await getWasmRuntime(onProgress, signal);
       throwIfAborted(signal);
       logits = await runModel(runtime, input, onProgress, signal);
     }
