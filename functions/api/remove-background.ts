@@ -103,7 +103,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     return jsonResponse({ error: "O limite de uso do removedor ainda não está configurado no servidor." }, 503);
   }
 
-  let imageBytes: Uint8Array;
+  let imageBytes: ArrayBuffer;
   try {
     imageBytes = await readBodyLimited(request);
   } catch (error) {
