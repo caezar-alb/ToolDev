@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "src/**"
+      - "server/**"
+      - "vite.config.ts"
       - "firestore.rules"
       - "functions/**"
       - "tests/**"
@@ -15,6 +17,8 @@ on:
   pull_request:
     paths:
       - "src/**"
+      - "server/**"
+      - "vite.config.ts"
       - "functions/**"
       - "tests/**"
       - "package.json"
