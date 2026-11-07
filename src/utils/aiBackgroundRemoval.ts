@@ -10,7 +10,14 @@ interface OrtSessionLike {
 }
 
 interface OrtRuntimeLike {
-  env: { logLevel: string };
+  env: {
+    logLevel: string;
+    wasm?: {
+      wasmPaths?: string | { [name: string]: string };
+      numThreads?: number;
+      simd?: boolean;
+    };
+  };
   Tensor: new (type: 'float32', data: Float32Array, dims: number[]) => OrtTensorLike;
   InferenceSession: {
     create(
@@ -104,6 +111,8 @@ async function createWasmRuntime(
   // @ts-expect-error onnxruntime-web 1.21 has declarations that TypeScript 7 cannot resolve through its exports map.
   const ort = (await import('onnxruntime-web')) as unknown as OrtRuntimeLike;
   ort.env.logLevel = 'error';
+  if (!ort.env.wasm) ort.env.wasm = {};
+  ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/';
 
   report(onProgress, 'Preparando o BiRefNet para processamento por CPU...', 12);
   const model = await downloadModel(
@@ -134,6 +143,8 @@ async function createWebGpuRuntime(
   // @ts-expect-error onnxruntime-web 1.21 has declarations that TypeScript 7 cannot resolve through its exports map.
   const ort = (await import('onnxruntime-web/webgpu')) as unknown as OrtRuntimeLike;
   ort.env.logLevel = 'error';
+  if (!ort.env.wasm) ort.env.wasm = {};
+  ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/';
 
   report(onProgress, 'Preparando o BiRefNet para aceleração pela GPU...', 12);
   const model = await downloadModel(

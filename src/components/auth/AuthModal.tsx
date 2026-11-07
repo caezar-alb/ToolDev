@@ -37,8 +37,10 @@ export const AuthModal: React.FC = () => {
       case 'auth/invalid-credential': return 'E-mail ou senha incorretos. Verifique suas credenciais.';
       case 'auth/email-not-verified': return 'Confirme seu endereço pelo link enviado. Depois, clique em “Já confirmei”.';
       case 'auth/too-many-requests': return 'Muitas tentativas. Aguarde alguns instantes antes de tentar novamente.';
-      case 'auth/operation-not-allowed': return 'Este método precisa estar ativado no Firebase Console (Authentication > Sign-in method).';
-      case 'auth/popup-closed-by-user': return '';
+      case 'auth/popup-closed-by-user':
+      case 'auth/cancelled-popup-request': return '';
+      case 'auth/popup-blocked': return 'O pop-up de login foi bloqueado pelo navegador. Permita pop-ups para autenticar.';
+      case 'auth/network-request-failed': return 'Falha na conexão de rede. Verifique sua internet e tente novamente.';
       default: return err?.message || 'Falha ao autenticar. Tente novamente.';
     }
   };

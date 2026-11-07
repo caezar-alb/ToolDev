@@ -88,25 +88,45 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signInWithGoogle = async (): Promise<User | null> => {
-    const result = await signInWithPopup(auth, googleProvider);
-    if (!result.user) return null;
-    await syncUserProfile(result.user);
-    setEmailVerificationPending(false);
-    setPendingVerificationEmail(null);
-    setIsAuthModalOpen(false);
-    setAuthReason(null);
-    return result.user;
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      if (!result.user) return null;
+      await syncUserProfile(result.user);
+      setEmailVerificationPending(false);
+      setPendingVerificationEmail(null);
+      setIsAuthModalOpen(false);
+      setAuthReason(null);
+      return result.user;
+    } catch (err: any) {
+      if (
+        err?.code === 'auth/popup-closed-by-user' ||
+        err?.code === 'auth/cancelled-popup-request'
+      ) {
+        return null;
+      }
+      throw err;
+    }
   };
 
   const signInWithApple = async (): Promise<User | null> => {
-    const result = await signInWithPopup(auth, appleProvider);
-    if (!result.user) return null;
-    await syncUserProfile(result.user);
-    setEmailVerificationPending(false);
-    setPendingVerificationEmail(null);
-    setIsAuthModalOpen(false);
-    setAuthReason(null);
-    return result.user;
+    try {
+      const result = await signInWithPopup(auth, appleProvider);
+      if (!result.user) return null;
+      await syncUserProfile(result.user);
+      setEmailVerificationPending(false);
+      setPendingVerificationEmail(null);
+      setIsAuthModalOpen(false);
+      setAuthReason(null);
+      return result.user;
+    } catch (err: any) {
+      if (
+        err?.code === 'auth/popup-closed-by-user' ||
+        err?.code === 'auth/cancelled-popup-request'
+      ) {
+        return null;
+      }
+      throw err;
+    }
   };
 
   const signInWithEmail = async (email: string, pass: string): Promise<User | null> => {
