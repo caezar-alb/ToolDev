@@ -22,7 +22,11 @@ interface OrtRuntimeLike {
   InferenceSession: {
     create(
       model: Uint8Array,
-      options: { executionProviders: string[]; graphOptimizationLevel: 'all' }
+      options: {
+        executionProviders: string[];
+        graphOptimizationLevel?: 'disabled' | 'basic' | 'extended' | 'all';
+        logSeverityLevel?: 0 | 1 | 2 | 3 | 4;
+      }
     ): Promise<OrtSessionLike>;
   };
 }
@@ -143,6 +147,7 @@ async function createWasmRuntime(
     const session = await ort.InferenceSession.create(model, {
       executionProviders: ['wasm'],
       graphOptimizationLevel: 'all',
+      logSeverityLevel: 3,
     });
     report(onProgress, 'BiRefNet carregado. Analisando a imagem...', 70);
     return { ort, session, backend: 'wasm' };
@@ -181,6 +186,7 @@ async function createWebGpuRuntime(
     const session = await ort.InferenceSession.create(model, {
       executionProviders: ['webgpu'],
       graphOptimizationLevel: 'all',
+      logSeverityLevel: 3,
     });
     report(onProgress, 'BiRefNet carregado com aceleração GPU. Analisando a imagem...', 70);
     return { ort, session, backend: 'webgpu' };

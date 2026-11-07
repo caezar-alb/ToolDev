@@ -36,13 +36,33 @@
           }
         } catch (e) {}
 
+        try {
+          var filterMsg = function(msg) {
+            if (!msg) return false;
+            var str = typeof msg === 'string' ? msg : (msg && msg.message) ? String(msg.message) : '';
+            return str.indexOf('onnxruntime') !== -1 || str.indexOf('constant_folding') !== -1;
+          };
+          var origWarn = console.warn;
+          console.warn = function() {
+            if (filterMsg(arguments[0])) return;
+            return origWarn.apply(console, arguments);
+          };
+          var origError = console.error;
+          console.error = function() {
+            if (filterMsg(arguments[0])) return;
+            return origError.apply(console, arguments);
+          };
+        } catch (e) {}
+
         window.addEventListener('error', function(event) {
           var source = (event.filename || '') + (event.error && event.error.stack ? event.error.stack : '');
           var message = event.message || '';
           if (
             source.indexOf('chrome-extension://') !== -1 ||
             source.indexOf('moz-extension://') !== -1 ||
-            message.indexOf('Cannot set property fetch') !== -1
+            message.indexOf('Cannot set property fetch') !== -1 ||
+            message.indexOf('onnxruntime') !== -1 ||
+            message.indexOf('constant_folding') !== -1
           ) {
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -57,7 +77,9 @@
           if (
             stack.indexOf('chrome-extension://') !== -1 ||
             stack.indexOf('moz-extension://') !== -1 ||
-            message.indexOf('Cannot set property fetch') !== -1
+            message.indexOf('Cannot set property fetch') !== -1 ||
+            message.indexOf('onnxruntime') !== -1 ||
+            message.indexOf('constant_folding') !== -1
           ) {
             event.preventDefault();
             event.stopImmediatePropagation();
