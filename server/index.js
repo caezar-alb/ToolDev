@@ -54,14 +54,19 @@ async function relayToCloudflare(req, res, pathname, method) {
   }
 
   if (method === "GET") {
-    const tool = String(req.query.tool || "");
-    if (tool !== "ui-builder" && tool !== "error-explainer") {
-      return res.status(400).json({ error: "Ferramenta inválida." });
-    }
-    target.searchParams.set("tool", tool);
+    if (pathname === "/api/remove-background") {
+      const deviceId = readDeviceCookie(req.headers.cookie);
+      if (deviceId) headers.set("Cookie", "forge_device=" + deviceId);
+    } else {
+      const tool = String(req.query.tool || "");
+      if (tool !== "ui-builder" && tool !== "error-explainer" && tool !== "background-removal") {
+        return res.status(400).json({ error: "Ferramenta inválida." });
+      }
+      target.searchParams.set("tool", tool);
 
-    const deviceId = readDeviceCookie(req.headers.cookie);
-    if (deviceId) headers.set("Cookie", "forge_device=" + deviceId);
+      const deviceId = readDeviceCookie(req.headers.cookie);
+      if (deviceId) headers.set("Cookie", "forge_device=" + deviceId);
+    }
   } else {
     headers.set("Content-Type", "application/json");
   }
@@ -190,6 +195,10 @@ app.get("/api/health", (_req, res) => {
 
 app.get("/api/usage", (req, res) => {
   void relayToCloudflare(req, res, "/api/usage", "GET");
+});
+
+app.get("/api/remove-background", (req, res) => {
+  void relayToCloudflare(req, res, "/api/remove-background", "GET");
 });
 
 app.post(

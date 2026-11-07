@@ -18,6 +18,29 @@ type PagesFunctionContext = {
 
 const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 const ALLOWED_CONTENT_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+export async function onRequestGet(context: PagesFunctionContext): Promise<Response> {
+  const { request, env } = context;
+  const origin = request.headers.get("Origin");
+
+  if (origin && origin !== new URL(request.url).origin) {
+    return jsonResponse({ error: "Origem não autorizada." }, 403);
+  }
+
+  const missing: string[] = [];
+  if (!env.REMBG_SERVICE_URL?.trim()) missing.push("REMBG_SERVICE_URL");
+  if (!env.REMBG_SERVICE_TOKEN?.trim() || env.REMBG_SERVICE_TOKEN.trim().length < 32) {
+    missing.push("REMBG_SERVICE_TOKEN");
+  }
+  if (!env.FORGE_USAGE_DB) missing.push("FORGE_USAGE_DB");
+
+  return jsonResponse({
+    service: "tooldev-rembg",
+    ready: missing.length === 0,
+    missing,
+    endpoint: "/api/remove-background",
+  });
+}
+
 
 function jsonResponse(
   body: unknown,
