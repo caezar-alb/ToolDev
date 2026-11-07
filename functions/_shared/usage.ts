@@ -1,7 +1,8 @@
 export const AI_USAGE_LIMIT = 7;
+export const BACKGROUND_REMOVAL_USAGE_LIMIT = 15;
 export const AI_USAGE_WINDOW_SECONDS = 24 * 60 * 60;
 
-export type AiUsageTool = "ui-builder" | "error-explainer";
+export type AiUsageTool = "ui-builder" | "error-explainer" | "background-removal";
 
 interface UsageRow {
   used: number;
@@ -30,6 +31,12 @@ export interface UsageResult {
 }
 
 const USAGE_DEVICE_COOKIE = "forge_device";
+
+function getToolLimit(tool: AiUsageTool): number {
+  return tool === "background-removal"
+    ? BACKGROUND_REMOVAL_USAGE_LIMIT
+    : AI_USAGE_LIMIT;
+}
 
 export function readUsageDeviceId(request: Request): string | null {
   const cookieHeader = request.headers.get("Cookie") || "";
@@ -62,25 +69,30 @@ export async function createUsageUserKey(request: Request): Promise<string | nul
   return deviceId ? createUsageUserKeyFromDeviceId(deviceId) : null;
 }
 
-function makeSnapshot(row: UsageRow | null, now: number): UsageSnapshot {
+function makeSnapshot(
+  row: UsageRow | null,
+  now: number,
+  tool: AiUsageTool
+): UsageSnapshot {
+  const limit = getToolLimit(tool);
   if (!row || now - row.window_started_at >= AI_USAGE_WINDOW_SECONDS) {
     return {
-      limit: AI_USAGE_LIMIT,
+      limit,
       used: 0,
-      remaining: AI_USAGE_LIMIT,
+      remaining: limit,
       resetAt: null,
     };
   }
 
-  const used = Math.min(AI_USAGE_LIMIT, Math.max(0, Number(row.used) || 0));
+  const used = Math.min(limit, Math.max(0, Number(row.used) || 0));
   const resetAt = new Date(
     (row.window_started_at + AI_USAGE_WINDOW_SECONDS) * 1000
   ).toISOString();
 
   return {
-    limit: AI_USAGE_LIMIT,
+    limit,
     used,
-    remaining: Math.max(0, AI_USAGE_LIMIT - used),
+    remaining: Math.max(0, limit - used),
     resetAt,
   };
 }
@@ -97,7 +109,7 @@ export async function readUsage(
     .bind(userKey, tool)
     .first<UsageRow>();
 
-  return makeSnapshot(row, Math.floor(Date.now() / 1000));
+  return makeSnapshot(row, Math.floor(Date.now() / 1000), tool);
 }
 
 export async function consumeUsage(
@@ -106,6 +118,7 @@ export async function consumeUsage(
   tool: AiUsageTool
 ): Promise<UsageResult> {
   const now = Math.floor(Date.now() / 1000);
+  const limit = getToolLimit(tool);
   const sql = [
     "INSERT INTO ai_usage (user_key, tool, used, window_started_at) VALUES (?, ?, 1, ?)",
     "ON CONFLICT(user_key, tool) DO UPDATE SET",
@@ -128,14 +141,14 @@ export async function consumeUsage(
       now,
       now,
       AI_USAGE_WINDOW_SECONDS,
-      AI_USAGE_LIMIT
+      limit
     )
     .first<UsageRow>();
 
   if (row) {
     return {
       allowed: true,
-      usage: makeSnapshot(row, now),
+      usage: makeSnapshot(row, now, tool),
     };
   }
 

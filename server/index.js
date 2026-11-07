@@ -105,6 +105,84 @@ async function relayToCloudflare(req, res, pathname, method) {
   }
 }
 
+async function relayBinaryToCloudflare(req, res) {
+  if (!requestHasSameOrigin(req)) {
+    return res.status(403).json({ error: "Origem não autorizada." });
+  }
+
+  const contentType = String(req.headers["content-type"] || "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
+  if (!["image/png", "image/jpeg", "image/webp"].includes(contentType)) {
+    return res.status(415).json({ error: "Envie uma imagem PNG, JPG ou WebP." });
+  }
+
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+    return res.status(400).json({ error: "O arquivo enviado está vazio." });
+  }
+
+  let target;
+  try {
+    target = new URL("/api/remove-background", pagesApiOrigin);
+    if (target.protocol !== "https:") throw new Error("HTTPS_REQUIRED");
+    const refine = String(req.query.refine || "0") === "1";
+    target.searchParams.set("refine", refine ? "1" : "0");
+  } catch {
+    return res.status(500).json({ error: "A configuração do serviço rembg é inválida." });
+  }
+
+  const headers = new Headers({
+    Accept: "image/png, application/json",
+    "Content-Type": contentType,
+  });
+  const deviceId = readDeviceCookie(req.headers.cookie);
+  if (deviceId) headers.set("Cookie", "forge_device=" + deviceId);
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 160000);
+  req.once("aborted", () => controller.abort());
+  res.once("close", () => {
+    if (!res.writableEnded) controller.abort();
+  });
+
+  try {
+    const upstream = await fetch(target, {
+      method: "POST",
+      headers,
+      body: req.body,
+      signal: controller.signal,
+    });
+
+    const responseBody = Buffer.from(await upstream.arrayBuffer());
+    const contentTypeHeader = upstream.headers.get("content-type");
+    const setCookie = upstream.headers.get("set-cookie");
+
+    res.status(upstream.status);
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Type", contentTypeHeader || "application/json; charset=utf-8");
+
+    const quotaLimit = upstream.headers.get("x-tooldev-quota-limit");
+    const quotaRemaining = upstream.headers.get("x-tooldev-quota-remaining");
+    if (quotaLimit) res.setHeader("X-ToolDev-Quota-Limit", quotaLimit);
+    if (quotaRemaining) res.setHeader("X-ToolDev-Quota-Remaining", quotaRemaining);
+    if (setCookie) res.setHeader("Set-Cookie", setCookie);
+
+    return res.send(responseBody);
+  } catch (error) {
+    if (req.aborted || res.destroyed) return;
+    const timedOut = controller.signal.aborted;
+    return res.status(timedOut ? 504 : 502).json({
+      error: timedOut
+        ? "O processamento rembg demorou demais para responder."
+        : "Não foi possível conectar ao serviço rembg do ToolDev.",
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 app.get("/api/health", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json({ status: "ok", service: "tooldev-api-bridge" });
@@ -127,6 +205,17 @@ app.post(
   express.json({ limit: "64kb", strict: true }),
   (req, res) => {
     void relayToCloudflare(req, res, "/api/ai", "POST");
+  }
+);
+
+app.post(
+  "/api/remove-background",
+  express.raw({
+    type: ["image/png", "image/jpeg", "image/webp"],
+    limit: "12mb",
+  }),
+  (req, res) => {
+    void relayBinaryToCloudflare(req, res);
   }
 );
 

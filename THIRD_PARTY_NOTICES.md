@@ -29,3 +29,19 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+## rembg (Python background-removal library)
+
+ToolDev integrates the upstream project [danielgatis/rembg](https://github.com/danielgatis/rembg), pinned to tag v2.0.87.
+
+- Project license: MIT.
+- Copyright: Copyright (c) 2020-present Daniel Gatis.
+- Upstream license: https://github.com/danielgatis/rembg/blob/v2.0.87/LICENSE.txt
+
+The rembg package and the model weights it can load are separately licensed. ToolDev selects birefnet-general rather than rembg's default bria-rmbg. The BiRefNet maintainers have confirmed MIT licensing for the BiRefNet code and weights; review the upstream model repository and notices when updating model weights.
+
+Upstream model source: https://github.com/ZhengPeng7/BiRefNet  
+Upstream rembg model catalogue: https://github.com/danielgatis/rembg#models
+
+The optional ViTMatte refinement checkpoint is downloaded by rembg on demand. Its model weights retain their own upstream licensing terms; verify those terms independently before redistributing model files.

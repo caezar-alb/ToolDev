@@ -52,7 +52,11 @@ export async function onRequestGet(context: {
   const url = new URL(request.url);
   const tool = url.searchParams.get("tool");
 
-  if (tool !== "ui-builder" && tool !== "error-explainer") {
+  if (
+    tool !== "ui-builder" &&
+    tool !== "error-explainer" &&
+    tool !== "background-removal"
+  ) {
     return jsonResponse({ error: "Ferramenta inválida." }, 400);
   }
 
