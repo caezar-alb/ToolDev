@@ -15,6 +15,7 @@ import { QrGenerator } from './components/tools/QrGenerator.tsx';
 import { ErrorExplainer } from './components/tools/ErrorExplainer.tsx';
 import { ImageToCodeBuilder } from './components/tools/ImageToCodeBuilder.tsx';
 import { ForgeDashboard } from './components/dashboard/ForgeDashboard.tsx';
+import { AdBlockGuard } from './components/adblock/AdBlockGuard.tsx';
 import { PrivacyAcceptanceGate } from './components/auth/PrivacyAcceptanceGate.tsx';
 import { PrivacyPolicy } from './components/legal/PrivacyPolicy.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
@@ -115,6 +116,7 @@ export default function App() {
 
   return (
     <AuthProvider>
+      <AdBlockGuard>
         <div className="min-h-screen relative flex flex-col bg-[#111111] text-neutral-100 selection:bg-[#00e676]/20 selection:text-[#00e676] transition-colors duration-300">
           {/* Atmospheric Depth Gradients in #111111 and Charcoal Gray */}
           <div className="absolute inset-0 pointer-events-none -z-10 overflow-hidden">
@@ -204,6 +206,7 @@ export default function App() {
           <AuthModal />
           <PrivacyAcceptanceGate />
         </div>
+      </AdBlockGuard>
     </AuthProvider>
   );
 }
