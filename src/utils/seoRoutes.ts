@@ -19,7 +19,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     canonicalPath: '/',
     aliases: ['/home', '/dashboard', '/inicio'],
     title: 'ForgeDevWorks — Ferramentas Gratuitas para Desenvolvedores e Criadores',
-    description: 'Plataforma completa de ferramentas: removedor de fundo de imagem, gerador de UI com IA, explicador de erros e bugs, organizador de assets e utilitários.',
+    description: 'Ferramentas para desenvolvimento: edição de imagens no navegador, organização de assets, QR Codes, utilitários e recursos de IA sob demanda.',
     keywords: [
       'ferramentas para desenvolvedores',
       'removedor de fundo',
@@ -43,7 +43,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
       '/remover',
     ],
     title: 'Removedor de Fundo de Imagem Grátis Online – ForgeDevWorks',
-    description: 'Remova fundos de imagens instantaneamente no navegador com IA e recorte de alta precisão para folhas, cabelos e detalhes finos. 100% grátis e privado.',
+    description: 'Remova o fundo de imagens no navegador e refine o recorte com ferramentas locais de edição. O resultado depende da imagem e do dispositivo.',
     keywords: [
       'removedor de fundo',
       'remover fundo',
@@ -69,7 +69,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
       '/design-to-code',
     ],
     title: 'Gerador de UI e Frontend a partir de Imagem com IA – ForgeDevWorks',
-    description: 'Transforme capturas de tela e mockups em código funcional HTML, CSS e JavaScript com IA. Geração e refinamento visual rápido no navegador.',
+    description: 'Envie uma imagem de referência para gerar HTML, CSS e JavaScript com IA. Requer conta e possui limite de solicitações.',
     keywords: [
       'gerador de ui',
       'ui to code',
@@ -108,11 +108,10 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     canonicalPath: '/gerador-qr-code',
     aliases: ['/qr-code', '/qr', '/gerador-de-qrcode', '/qrcode'],
     title: 'Gerador de QR Code Customizado Grátis – ForgeDevWorks',
-    description: 'Crie QR Codes personalizados instantaneamente para links, redes Wi-Fi, chaves PIX e contatos em alta resolução SVG e PNG para download.',
+    description: 'Crie QR Codes personalizados para links, redes Wi-Fi e textos, com download em SVG ou PNG.',
     keywords: [
       'gerador qr code',
       'criar qrcode',
-      'qr code pix',
       'qr code wifi',
       'gerador de qrcode gratis',
       'qrcode personalizado',
@@ -124,7 +123,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     canonicalPath: '/organizador-de-assets',
     aliases: ['/organizador', '/assets', '/organizer', '/renomear-assets'],
     title: 'Organizador e Renomeador de Assets em Lote – ForgeDevWorks',
-    description: 'Agrupe, inspecione resoluções e renomeie arquivos e imagens em lote para projetos de software. Processamento 100% local com download em ZIP.',
+    description: 'Organize, classifique e renomeie assets localmente. O reconhecimento visual por IA é opcional e envia apenas as imagens selecionadas para análise.',
     keywords: [
       'organizador de assets',
       'renomear arquivos em lote',
@@ -144,7 +143,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
       '/converter-imagem',
     ],
     title: 'Conversor e Otimizador de Imagens WebP, PNG, JPG – ForgeDevWorks',
-    description: 'Converta e comprima imagens em lote para formatos modernos (WebP, AVIF, PNG, JPG, SVG) com máxima qualidade visual e menor tamanho de arquivo.',
+    description: 'Converta imagens no navegador para WebP, PNG, JPEG, AVIF quando compatível, ICO e BMP. SVG é aceito como entrada rasterizada.',
     keywords: [
       'conversor de imagens',
       'converter png para webp',
@@ -171,6 +170,15 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     ],
     category: 'ProductivityApplication',
   },
+  privacy: {
+    id: 'privacy',
+    canonicalPath: '/privacidade',
+    aliases: ['/politica-de-privacidade', '/termos'],
+    title: 'Privacidade e Termos de Uso – ForgeDevWorks',
+    description: 'Saiba quais informações o ForgeDevWorks trata, como funcionam as ferramentas locais e de IA e como exercer seus direitos.',
+    keywords: ['política de privacidade', 'termos de uso', 'LGPD', 'forgedevworks'],
+    category: 'WebApplication',
+  },
   utilities: {
     id: 'utilities',
     canonicalPath: '/utilitarios-dev',
@@ -179,17 +187,13 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
       '/utilities',
       '/formatador-json',
       '/base64',
-      '/gerador-hash',
     ],
-    title: 'Central de Utilitários Dev: JSON, Base64, Hash, Regex – ForgeDevWorks',
-    description: 'Ferramentas rápidas para o dia a dia dev: formatador e validador JSON, codificador Base64, gerador de hashes SHA/MD5, UUID e testador de Regex.',
+    title: 'Utilitários para Desenvolvedores: JSON, Base64 e QR Code – ForgeDevWorks',
+    description: 'Ferramentas rápidas para o dia a dia: formatador JSON, codificador e decodificador Base64 e gerador de QR Code.',
     keywords: [
       'utilitarios dev',
       'formatador json',
       'base64 encode decode',
-      'gerador hash md5 sha256',
-      'gerador uuid',
-      'testador regex',
     ],
     category: 'DeveloperApplication',
   },
@@ -237,10 +241,7 @@ export function updatePageSeo(route: ToolRouteConfig): void {
   // 1. Update Title
   document.title = route.title;
 
-  const currentOrigin =
-    typeof window !== 'undefined' && window.location.origin
-      ? window.location.origin
-      : 'https://forgedev.app';
+  const currentOrigin = 'https://forgedevworks.com';
   const canonicalUrl = `${currentOrigin}${route.canonicalPath}`;
 
   // Helper to set or create meta tag

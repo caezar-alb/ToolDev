@@ -10,7 +10,7 @@ import {
   signOut as fbSignOut,
   type User,
 } from 'firebase/auth';
-import { initializeFirestore, doc, getDoc, setDoc } from 'firebase/firestore';
+import { initializeFirestore, doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
@@ -26,6 +26,23 @@ export const db = initializeFirestore(
   firebaseConfig.firestoreDatabaseId
 );
 export const auth = getAuth(app);
+
+export const PRIVACY_POLICY_VERSION = '2026-11-08';
+
+export async function hasAcceptedPrivacyPolicy(userId: string): Promise<boolean> {
+  const snapshot = await getDoc(doc(db, 'users', userId));
+  return snapshot.exists()
+    && snapshot.data().privacyPolicyVersion === PRIVACY_POLICY_VERSION
+    && snapshot.data().privacyPolicyAcceptedAt != null;
+}
+
+export async function recordPrivacyPolicyAcceptance(userId: string): Promise<void> {
+  await setDoc(doc(db, 'users', userId), {
+    uid: userId,
+    privacyPolicyVersion: PRIVACY_POLICY_VERSION,
+    privacyPolicyAcceptedAt: serverTimestamp(),
+  }, { merge: true });
+}
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

@@ -23,7 +23,7 @@ const originalFetch = globalThis.fetch;
 async function testAmbiguousTimeoutIsNeverGuessed() {
   globalThis.fetch = async (_input) => {
     if (String(_input).includes("identitytoolkit.googleapis.com")) {
-      return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user" }] }), {
+      return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user", emailVerified: true }] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
@@ -122,7 +122,7 @@ async function testAmbiguousTimeoutIsNeverGuessed() {
 async function testResponseTextIsNormalized() {
   globalThis.fetch = async (_input) => {
     if (String(_input).includes("identitytoolkit.googleapis.com")) {
-      return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user" }] }), {
+      return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user", emailVerified: true }] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
@@ -274,6 +274,44 @@ async function testFirebaseLoginIsRequiredForValidAnalysis() {
       throw new Error("Valid AI analysis without Firebase login must return HTTP 401");
     }
     if (externalCalls !== 0) throw new Error("Unauthenticated analysis must not reach Firebase or Groq");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+async function testUnverifiedEmailCannotUseGroq() {
+  let groqCalls = 0;
+  globalThis.fetch = async (input) => {
+    if (String(input).includes("identitytoolkit.googleapis.com")) {
+      return new Response(JSON.stringify({ users: [{ localId: "unverified-user", emailVerified: false }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    groqCalls += 1;
+    throw new Error("Groq must not be called for an unverified account");
+  };
+
+  try {
+    const origin = "https://tooldev.example";
+    const request = new Request(origin + "/api/ai", {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        Authorization: "Bearer unverified-firebase-token",
+      },
+      body: JSON.stringify({
+        type: "explain",
+        error: "TypeError: Cannot read properties of undefined (reading 'map')",
+      }),
+    });
+    const response = await onRequestPost({
+      request,
+      env: { GROQ_API_KEY: "test-key", FORGE_USAGE_DB: fakeUsageDb },
+    });
+    if (response.status !== 401) throw new Error("Unverified email must return HTTP 401");
+    if (groqCalls !== 0) throw new Error("Unverified account must never reach Groq");
   } finally {
     globalThis.fetch = originalFetch;
   }

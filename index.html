@@ -3,93 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>
-      (function() {
-        try {
-          var realFetch = window.fetch ? window.fetch.bind(window) : null;
-          var customFetch = realFetch;
-
-          Object.defineProperty(window, 'fetch', {
-            get: function() {
-              return customFetch || realFetch;
-            },
-            set: function(fn) {
-              customFetch = fn;
-            },
-            configurable: true,
-            enumerable: true
-          });
-        } catch (e) {}
-
-        try {
-          var proto = window.Window ? window.Window.prototype : null;
-          if (proto && Object.prototype.hasOwnProperty.call(proto, 'fetch')) {
-            var protoDesc = Object.getOwnPropertyDescriptor(proto, 'fetch');
-            if (protoDesc && !protoDesc.set && protoDesc.configurable) {
-              Object.defineProperty(proto, 'fetch', {
-                get: function() { return customFetch || realFetch; },
-                set: function(fn) { customFetch = fn; },
-                configurable: true,
-                enumerable: true
-              });
-            }
-          }
-        } catch (e) {}
-
-        try {
-          var filterMsg = function(msg) {
-            if (!msg) return false;
-            var str = typeof msg === 'string' ? msg : (msg && msg.message) ? String(msg.message) : '';
-            return str.indexOf('onnxruntime') !== -1 || str.indexOf('constant_folding') !== -1;
-          };
-          var origWarn = console.warn;
-          console.warn = function() {
-            if (filterMsg(arguments[0])) return;
-            return origWarn.apply(console, arguments);
-          };
-          var origError = console.error;
-          console.error = function() {
-            if (filterMsg(arguments[0])) return;
-            return origError.apply(console, arguments);
-          };
-        } catch (e) {}
-
-        window.addEventListener('error', function(event) {
-          var source = (event.filename || '') + (event.error && event.error.stack ? event.error.stack : '');
-          var message = event.message || '';
-          if (
-            source.indexOf('chrome-extension://') !== -1 ||
-            source.indexOf('moz-extension://') !== -1 ||
-            message.indexOf('Cannot set property fetch') !== -1 ||
-            message.indexOf('onnxruntime') !== -1 ||
-            message.indexOf('constant_folding') !== -1
-          ) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            return true;
-          }
-        }, true);
-
-        window.addEventListener('unhandledrejection', function(event) {
-          var reason = event.reason;
-          var stack = (reason && reason.stack) || '';
-          var message = (reason && reason.message) || String(reason || '');
-          if (
-            stack.indexOf('chrome-extension://') !== -1 ||
-            stack.indexOf('moz-extension://') !== -1 ||
-            message.indexOf('Cannot set property fetch') !== -1 ||
-            message.indexOf('onnxruntime') !== -1 ||
-            message.indexOf('constant_folding') !== -1
-          ) {
-            event.preventDefault();
-            event.stopImmediatePropagation();
-          }
-        }, true);
-      })();
-    </script>
     <title>ForgeDevWorks — Ferramentas Gratuitas para Desenvolvedores e Criadores</title>
-    <meta name="description" content="Plataforma completa de ferramentas: removedor de fundo de imagem com IA, gerador de UI a partir de imagem, explicador de erros e utilitários dev rápidos." />
-    <meta name="keywords" content="removedor de fundo, gerador de ui, explicador de erros, ferramentas para desenvolvedores, forgedevworks, qrcode, converter imagem webp" />
+    <meta name="description" content="Ferramentas para desenvolvimento: edição de imagens no navegador, organização de assets, QR Codes, utilitários e recursos de IA sob demanda." />
+    <meta name="keywords" content="ferramentas para desenvolvedores, removedor de fundo, gerador de ui a partir de imagem, organizador de assets, qrcode, conversor de imagens, forgedevworks" />
     <meta property="og:title" content="ForgeDevWorks — Ferramentas Gratuitas para Desenvolvedores e Criadores" />
     <meta property="og:description" content="Plataforma completa de ferramentas: removedor de fundo de imagem com IA, gerador de UI a partir de imagem, explicador de erros e utilitários dev rápidos." />
     <meta property="og:type" content="website" />
@@ -101,6 +17,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="canonical" href="https://forgedevworks.com/" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
     <link rel="alternate icon" type="image/svg+xml" href="/favicon.svg" />

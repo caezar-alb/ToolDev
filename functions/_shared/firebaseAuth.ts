@@ -1,7 +1,7 @@
 import firebaseConfig from "../../firebase-applet-config.json";
 
 type FirebaseLookupResponse = {
-  users?: Array<{ localId?: string; disabled?: boolean }>;
+  users?: Array<{ localId?: string; disabled?: boolean; emailVerified?: boolean }>;
 };
 
 /** Validate the Firebase ID token and return the UID confirmed by Firebase Auth. */
@@ -26,6 +26,6 @@ export async function verifyFirebaseIdToken(request: Request): Promise<string | 
 
   const data = await response.json() as FirebaseLookupResponse;
   const account = data.users?.[0];
-  if (!account?.localId || account.disabled === true) return null;
+  if (!account?.localId || account.disabled === true || account.emailVerified !== true) return null;
   return account.localId;
 }

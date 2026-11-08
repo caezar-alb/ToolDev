@@ -12,6 +12,7 @@ import {
 } from 'firebase/auth';
 import {
   auth, googleProvider, appleProvider, syncUserProfile, getUserAiQuota,
+  hasAcceptedPrivacyPolicy, recordPrivacyPolicyAcceptance,
   consumeUserAiQuota, AI_TOOL_LIMIT, type UserQuotaResult,
 } from '../lib/firebase';
 
@@ -22,13 +23,15 @@ interface AuthContextType {
   authModalMode: 'signin' | 'signup';
   authReason: string | null;
   emailVerificationPending: boolean;
+  privacyAcceptanceRequired: boolean;
+  acceptPrivacyPolicy: () => Promise<void>;
   pendingVerificationEmail: string | null;
   openAuthModal: (mode?: 'signin' | 'signup', reason?: string) => void;
   closeAuthModal: () => void;
   signInWithGoogle: () => Promise<User | null>;
   signInWithApple: () => Promise<User | null>;
   signInWithEmail: (email: string, pass: string) => Promise<User | null>;
-  signUpWithEmail: (email: string, pass: string, displayName?: string) => Promise<User | null>;
+  signUpWithEmail: (email: string, pass: string, displayName: string | undefined, acceptedPrivacyPolicy: boolean) => Promise<User | null>;
   resendVerificationEmail: () => Promise<void>;
   refreshEmailVerification: () => Promise<boolean>;
   cancelPendingEmailVerification: () => Promise<void>;
@@ -47,31 +50,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authModalMode, setAuthModalMode] = useState<'signin' | 'signup'>('signin');
   const [authReason, setAuthReason] = useState<string | null>(null);
   const [emailVerificationPending, setEmailVerificationPending] = useState(false);
+  const [privacyAcceptanceRequired, setPrivacyAcceptanceRequired] = useState(false);
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
   const isPasswordAccount = (candidate: User) =>
     candidate.providerData.some((provider) => provider.providerId === 'password');
 
+  const refreshPrivacyAcceptance = async (candidate: User) => {
+    await syncUserProfile(candidate);
+    try {
+      setPrivacyAcceptanceRequired(!(await hasAcceptedPrivacyPolicy(candidate.uid)));
+    } catch (error) {
+      // Fail closed: when acceptance cannot be read, ask the signed-in user to
+      // acknowledge the current policy before using account-backed features.
+      console.warn('Could not verify privacy policy acceptance:', error);
+      setPrivacyAcceptanceRequired(true);
+    }
+  };
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setLoading(true);
       if (currentUser && isPasswordAccount(currentUser)) {
-        try { await reload(currentUser); } catch { /* Auth state remains untrusted until refreshed. */ }
+        try { await reload(currentUser); } catch { /* Server-side token validation remains authoritative. */ }
         if (!currentUser.emailVerified) {
           setUser(null);
+          setPrivacyAcceptanceRequired(false);
           setEmailVerificationPending(true);
           setPendingVerificationEmail(currentUser.email);
           setLoading(false);
           return;
         }
       }
+
       setEmailVerificationPending(false);
       setPendingVerificationEmail(null);
       setUser(currentUser);
-      setLoading(false);
       if (currentUser) {
-        try { await syncUserProfile(currentUser); }
-        catch (err) { console.warn('Failed to sync profile:', err); }
+        await refreshPrivacyAcceptance(currentUser);
+      } else {
+        setPrivacyAcceptanceRequired(false);
       }
+      setLoading(false);
     });
     return () => unsubscribe();
   }, []);
@@ -91,7 +111,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const result = await signInWithPopup(auth, googleProvider);
       if (!result.user) return null;
-      await syncUserProfile(result.user);
+      setPrivacyAcceptanceRequired(true);
+      setUser(result.user);
+      await refreshPrivacyAcceptance(result.user);
       setEmailVerificationPending(false);
       setPendingVerificationEmail(null);
       setIsAuthModalOpen(false);
@@ -112,7 +134,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const result = await signInWithPopup(auth, appleProvider);
       if (!result.user) return null;
-      await syncUserProfile(result.user);
+      setPrivacyAcceptanceRequired(true);
+      setUser(result.user);
+      await refreshPrivacyAcceptance(result.user);
       setEmailVerificationPending(false);
       setPendingVerificationEmail(null);
       setIsAuthModalOpen(false);
@@ -139,7 +163,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setPendingVerificationEmail(result.user.email);
       throw Object.assign(new Error('Confirme seu e-mail pelo link enviado antes de entrar.'), { code: 'auth/email-not-verified' });
     }
-    await syncUserProfile(result.user);
+    setPrivacyAcceptanceRequired(true);
+    setUser(result.user);
+    await refreshPrivacyAcceptance(result.user);
     setEmailVerificationPending(false);
     setPendingVerificationEmail(null);
     setIsAuthModalOpen(false);
@@ -147,12 +173,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return result.user;
   };
 
-  const signUpWithEmail = async (email: string, pass: string, displayName?: string): Promise<User | null> => {
+  const signUpWithEmail = async (email: string, pass: string, displayName: string | undefined, acceptedPrivacyPolicy: boolean): Promise<User | null> => {
+    if (!acceptedPrivacyPolicy) {
+      throw Object.assign(new Error('Você precisa aceitar os Termos de Uso e confirmar que leu a Política de Privacidade.'), { code: 'privacy/not-accepted' });
+    }
     const result = await createUserWithEmailAndPassword(auth, email.trim(), pass);
     if (displayName?.trim()) {
       try { await updateProfile(result.user, { displayName: displayName.trim() }); }
       catch (profileErr) { console.warn('Could not update displayName profile:', profileErr); }
     }
+    // Record the explicit checkbox acceptance even before e-mail verification.
+    // If Firestore is temporarily unavailable, the post-login gate will request
+    // the same acceptance after the account is verified.
+    try { await recordPrivacyPolicyAcceptance(result.user.uid); }
+    catch (error) { console.warn('Privacy acceptance will be requested after verification:', error); }
     await sendEmailVerification(result.user);
     setUser(null);
     setEmailVerificationPending(true);
@@ -167,10 +201,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     await reload(currentUser);
     if (currentUser.emailVerified) {
+      await currentUser.getIdToken(true);
       setEmailVerificationPending(false);
       setPendingVerificationEmail(null);
+      setPrivacyAcceptanceRequired(true);
       setUser(currentUser);
-      await syncUserProfile(currentUser);
+      await refreshPrivacyAcceptance(currentUser);
       return;
     }
     await sendEmailVerification(currentUser);
@@ -184,8 +220,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await currentUser.getIdToken(true);
     setEmailVerificationPending(false);
     setPendingVerificationEmail(null);
+    setPrivacyAcceptanceRequired(true);
     setUser(currentUser);
-    await syncUserProfile(currentUser);
+    await refreshPrivacyAcceptance(currentUser);
     setIsAuthModalOpen(false);
     setAuthReason(null);
     return true;
@@ -207,6 +244,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
     setEmailVerificationPending(false);
     setPendingVerificationEmail(null);
+    setPrivacyAcceptanceRequired(false);
+  };
+
+  const acceptPrivacyPolicy = async () => {
+    if (!user) throw new Error('Entre na sua conta para registrar o aceite.');
+    await recordPrivacyPolicyAcceptance(user.uid);
+    setPrivacyAcceptanceRequired(false);
   };
 
   const requireAuth = (action: () => void, toolName?: string): boolean => {
@@ -236,6 +280,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider value={{
       user, loading, isAuthModalOpen, authModalMode, authReason,
       emailVerificationPending, pendingVerificationEmail,
+      privacyAcceptanceRequired, acceptPrivacyPolicy,
       openAuthModal, closeAuthModal, signInWithGoogle, signInWithApple,
       signInWithEmail, signUpWithEmail, resendVerificationEmail,
       refreshEmailVerification, cancelPendingEmailVerification,

@@ -105,12 +105,47 @@ async function testFirebaseLoginIsRequired() {
   }
 }
 
+async function testUnverifiedEmailCannotGenerate() {
+  let groqCalls = 0;
+  globalThis.fetch = async (input) => {
+    if (String(input).includes("identitytoolkit.googleapis.com")) {
+      return new Response(JSON.stringify({ users: [{ localId: "unverified-user", emailVerified: false }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    groqCalls += 1;
+    throw new Error("Groq must not be called for an unverified account");
+  };
+
+  try {
+    const origin = "https://tooldev.example";
+    const request = new Request(origin + "/api/ui-builder", {
+      method: "POST",
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        Authorization: "Bearer unverified-firebase-token",
+      },
+      body: JSON.stringify({ action: "generate", mode: "faithful", image }),
+    });
+    const response = await onRequestPost({
+      request,
+      env: { GROQ_API_KEY: "test-key", FORGE_USAGE_DB: fakeUsageDb },
+    });
+    assert(response.status === 401, "Unverified email must return HTTP 401");
+    assert(groqCalls === 0, "Unverified account must never reach Groq");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
 async function testGroqVisionGeneration() {
   const captured: { authorization?: string | null; sentBody?: Record<string, unknown> } = {};
 
   globalThis.fetch = async (_input, init) => {
     if (String(_input).includes("identitytoolkit.googleapis.com")) {
-      return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user" }] }), {
+      return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user", emailVerified: true }] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
@@ -223,6 +258,7 @@ testInvalidImageIsRejectedBeforeGroqCall()
   .then(testSecretIsRequired)
   .then(testCrossOriginRequestIsRejected)
   .then(testFirebaseLoginIsRequired)
+  .then(testUnverifiedEmailCannotGenerate)
   .then(testGroqVisionGeneration)
   .then(() => console.log("UI Builder Groq API tests passed"))
   .catch((error) => {

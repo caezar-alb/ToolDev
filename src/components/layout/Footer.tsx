@@ -127,6 +127,17 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
             </a>
           </div>
 
+          <a
+            href="/privacidade"
+            onClick={(e) => {
+              e.preventDefault();
+              onSelectTab('privacy');
+            }}
+            className="text-[11px] text-neutral-500 underline underline-offset-4 hover:text-[#00e676] transition-colors"
+          >
+            Privacidade e Termos
+          </a>
+
           <div className="text-[11px] text-neutral-500">
             © {new Date().getFullYear()} ForgeDevWorks. Feito para desenvolvedores e criadores.
           </div>

@@ -26,6 +26,82 @@ interface ConvertedItem {
   convertedUrl?: string;
   convertedSize?: number;
   isProcessing?: boolean;
+  error?: string;
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error('O navegador não conseguiu exportar esta imagem.'));
+        return;
+      }
+      if (blob.type !== mime) {
+        reject(new Error('Este navegador não oferece suporte à exportação ' + mime + '. Escolha outro formato.'));
+        return;
+      }
+      resolve(blob);
+    }, mime, quality);
+  });
+}
+
+async function canvasToIco(canvas: HTMLCanvasElement): Promise<Blob> {
+  const png = await canvasToBlob(canvas, 'image/png', 1);
+  const pngBytes = new Uint8Array(await png.arrayBuffer());
+  const header = new ArrayBuffer(22);
+  const view = new DataView(header);
+  view.setUint16(0, 0, true);
+  view.setUint16(2, 1, true);
+  view.setUint16(4, 1, true);
+  view.setUint8(6, canvas.width >= 256 ? 0 : canvas.width);
+  view.setUint8(7, canvas.height >= 256 ? 0 : canvas.height);
+  view.setUint8(8, 0);
+  view.setUint8(9, 0);
+  view.setUint16(10, 1, true);
+  view.setUint16(12, 32, true);
+  view.setUint32(14, pngBytes.byteLength, true);
+  view.setUint32(18, 22, true);
+  return new Blob([header, pngBytes], { type: 'image/x-icon' });
+}
+
+function canvasToBmp(canvas: HTMLCanvasElement): Blob {
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) throw new Error('Não foi possível acessar os pixels da imagem.');
+  const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+  const rowBytes = canvas.width * 3;
+  const rowStride = Math.ceil(rowBytes / 4) * 4;
+  const pixelBytes = rowStride * canvas.height;
+  const buffer = new ArrayBuffer(54 + pixelBytes);
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+
+  view.setUint8(0, 0x42);
+  view.setUint8(1, 0x4d);
+  view.setUint32(2, 54 + pixelBytes, true);
+  view.setUint32(10, 54, true);
+  view.setUint32(14, 40, true);
+  view.setInt32(18, canvas.width, true);
+  view.setInt32(22, canvas.height, true);
+  view.setUint16(26, 1, true);
+  view.setUint16(28, 24, true);
+  view.setUint32(34, pixelBytes, true);
+
+  for (let y = 0; y < canvas.height; y += 1) {
+    const sourceY = canvas.height - 1 - y;
+    const rowStart = 54 + y * rowStride;
+    for (let x = 0; x < canvas.width; x += 1) {
+      const source = (sourceY * canvas.width + x) * 4;
+      const target = rowStart + x * 3;
+      const alpha = data[source + 3] / 255;
+      const red = data[source] * alpha + 255 * (1 - alpha);
+      const green = data[source + 1] * alpha + 255 * (1 - alpha);
+      const blue = data[source + 2] * alpha + 255 * (1 - alpha);
+      bytes[target] = Math.round(blue);
+      bytes[target + 1] = Math.round(green);
+      bytes[target + 2] = Math.round(red);
+    }
+  }
+  return new Blob([buffer], { type: 'image/bmp' });
 }
 
 export const ImageConverter: React.FC = () => {
@@ -42,8 +118,8 @@ export const ImageConverter: React.FC = () => {
     { id: 'png', name: 'PNG', desc: 'Sem perdas e com transparência' },
     { id: 'jpeg', name: 'JPEG', desc: 'Universal para fotos e compatibilidade' },
     { id: 'avif', name: 'AVIF', desc: 'Próxima geração de eficiência web' },
-    { id: 'ico', name: 'ICO', desc: 'Ícone favicon multi-resolução' },
-    { id: 'bmp', name: 'BMP', desc: 'Bitmap sem compressão' },
+    { id: 'ico', name: 'ICO', desc: 'Ícone com imagem PNG incorporada' },
+    { id: 'bmp', name: 'BMP', desc: 'Bitmap de 24 bits, sem compressão' },
   ];
 
   const handleFilesSelected = (files: FileList | File[]) => {
@@ -63,88 +139,99 @@ export const ImageConverter: React.FC = () => {
   };
 
   const processSingleItem = async (item: ConvertedItem): Promise<ConvertedItem> => {
-    const img = new Image();
     const url = URL.createObjectURL(item.file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error('Não foi possível abrir este arquivo de imagem.'));
+        image.src = url;
+      });
 
-    return new Promise((resolve) => {
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        let targetW = img.naturalWidth || img.width;
-        let targetH = img.naturalHeight || img.height;
+      const sourceWidth = img.naturalWidth || img.width;
+      const sourceHeight = img.naturalHeight || img.height;
+      if (!sourceWidth || !sourceHeight || sourceWidth > 8192 || sourceHeight > 8192 || sourceWidth * sourceHeight > 40000000) {
+        throw new Error('Imagem inválida ou maior que o limite de 40 megapixels.');
+      }
 
-        // Apply dimension preset
-        if (dimensionPreset === 'favicon') {
-          targetW = 32;
-          targetH = 32;
-        } else if (dimensionPreset === 'avatar') {
-          targetW = 256;
-          targetH = 256;
-        } else if (dimensionPreset === 'appicon') {
-          targetW = 512;
-          targetH = 512;
-        } else if (dimensionPreset === 'og') {
-          targetW = 1200;
-          targetH = 630;
-        } else if (dimensionPreset === 'fhd') {
-          targetW = 1920;
-          targetH = 1080;
-        }
+      const iconMode = item.targetFormat === 'ico';
+      let targetW = sourceWidth;
+      let targetH = sourceHeight;
+      if (iconMode) {
+        const iconSize = dimensionPreset === 'favicon' ? 32 : 256;
+        targetW = iconSize;
+        targetH = iconSize;
+      } else if (dimensionPreset === 'favicon') {
+        targetW = 32; targetH = 32;
+      } else if (dimensionPreset === 'avatar') {
+        targetW = 256; targetH = 256;
+      } else if (dimensionPreset === 'appicon') {
+        targetW = 512; targetH = 512;
+      } else if (dimensionPreset === 'og') {
+        targetW = 1200; targetH = 630;
+      } else if (dimensionPreset === 'fhd') {
+        targetW = 1920; targetH = 1080;
+      }
 
-        const canvas = document.createElement('canvas');
-        canvas.width = targetW;
-        canvas.height = targetH;
-        const ctx = canvas.getContext('2d');
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d', { willReadFrequently: item.targetFormat === 'bmp' });
+      if (!ctx) throw new Error('Não foi possível preparar a imagem para conversão.');
 
-        if (!ctx) {
-          resolve(item);
-          return;
-        }
+      if (item.targetFormat === 'jpeg' || item.targetFormat === 'bmp') {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
+      }
+      if (colorFilter === 'grayscale') ctx.filter = 'grayscale(100%)';
+      else if (colorFilter === 'invert') ctx.filter = 'invert(100%)';
+      else if (colorFilter === 'sepia') ctx.filter = 'sepia(85%)';
 
-        // Apply color filter
-        if (colorFilter === 'grayscale') {
-          ctx.filter = 'grayscale(100%)';
-        } else if (colorFilter === 'invert') {
-          ctx.filter = 'invert(100%)';
-        } else if (colorFilter === 'sepia') {
-          ctx.filter = 'sepia(85%)';
-        }
+      // Contain keeps the original proportions and centers the image in presets.
+      const scale = Math.min(targetW / sourceWidth, targetH / sourceHeight);
+      const drawW = sourceWidth * scale;
+      const drawH = sourceHeight * scale;
+      const drawX = (targetW - drawW) / 2;
+      const drawY = (targetH - drawH) / 2;
+      ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-        ctx.drawImage(img, 0, 0, targetW, targetH);
+      let blob: Blob;
+      if (item.targetFormat === 'ico') {
+        blob = await canvasToIco(canvas);
+      } else if (item.targetFormat === 'bmp') {
+        blob = canvasToBmp(canvas);
+      } else {
+        const mime = item.targetFormat === 'png'
+          ? 'image/png'
+          : item.targetFormat === 'jpeg'
+            ? 'image/jpeg'
+            : item.targetFormat === 'avif'
+              ? 'image/avif'
+              : 'image/webp';
+        blob = await canvasToBlob(canvas, mime, quality);
+      }
 
-        // MIME selection
-        let mime = 'image/webp';
-        if (item.targetFormat === 'png' || item.targetFormat === 'ico') mime = 'image/png';
-        else if (item.targetFormat === 'jpeg') mime = 'image/jpeg';
-        else if (item.targetFormat === 'avif') mime = 'image/avif';
-        else if (item.targetFormat === 'bmp') mime = 'image/bmp';
-
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) {
-              resolve(item);
-              return;
-            }
-            const convertedUrl = URL.createObjectURL(blob);
-            resolve({
-              ...item,
-              convertedBlob: blob,
-              convertedUrl,
-              convertedSize: blob.size,
-              isProcessing: false,
-            });
-          },
-          mime,
-          quality
-        );
+      const convertedUrl = URL.createObjectURL(blob);
+      return {
+        ...item,
+        convertedBlob: blob,
+        convertedUrl,
+        convertedSize: blob.size,
+        isProcessing: false,
+        error: undefined,
       };
-
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        resolve(item);
+    } catch (error) {
+      return {
+        ...item,
+        convertedBlob: undefined,
+        convertedUrl: undefined,
+        convertedSize: undefined,
+        isProcessing: false,
+        error: error instanceof Error ? error.message : 'Falha ao converter esta imagem.',
       };
-
-      img.src = url;
-    });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   };
 
   const handleConvertAll = async () => {
@@ -182,7 +269,7 @@ export const ImageConverter: React.FC = () => {
             Conversor de Imagens
           </h1>
           <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
-            Converta para WebP, PNG, JPEG, AVIF ou gere ícones ICO com preservação de qualidade.
+            Saídas: WebP, PNG, JPEG, AVIF (quando compatível), ICO e BMP. SVG pode ser usado como entrada e é convertido em imagem raster.
           </p>
         </div>
       </div>
@@ -208,7 +295,7 @@ export const ImageConverter: React.FC = () => {
             Arraste suas imagens ou clique para selecionar
           </h3>
           <p className="text-xs text-neutral-400 mt-1 max-w-sm">
-            Suporta PNG, JPG, WebP, AVIF, BMP e SVG.
+            Entrada: PNG, JPG, WebP, AVIF, BMP e SVG.
           </p>
           <div className="mt-4">
             <button
@@ -353,7 +440,7 @@ export const ImageConverter: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <span className="text-xs text-neutral-500">Pendente de conversão</span>
+                    <span className={'text-xs ' + (item.error ? 'text-rose-300' : 'text-neutral-500')}>{item.error || 'Pendente de conversão'}</span>
                   )}
 
                   <div className="flex items-center gap-2">

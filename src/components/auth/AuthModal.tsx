@@ -17,13 +17,14 @@ export const AuthModal: React.FC = () => {
   const [isLoading, setIsLoading] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [acceptedPrivacyPolicy, setAcceptedPrivacyPolicy] = useState(false);
 
   if (!isAuthModalOpen) return null;
   const isSignUp = authModalMode === 'signup';
 
   const resetForm = () => {
     setEmail(''); setPassword(''); setDisplayName('');
-    setErrorMessage(null); setInfoMessage(null); setShowPassword(false);
+    setErrorMessage(null); setInfoMessage(null); setShowPassword(false); setAcceptedPrivacyPolicy(false);
   };
   const handleClose = () => { resetForm(); closeAuthModal(); };
 
@@ -35,6 +36,7 @@ export const AuthModal: React.FC = () => {
       case 'auth/user-not-found':
       case 'auth/wrong-password':
       case 'auth/invalid-credential': return 'E-mail ou senha incorretos. Verifique suas credenciais.';
+      case 'privacy/not-accepted': return 'Leia e aceite os Termos de Uso e a Política de Privacidade para criar sua conta.';
       case 'auth/email-not-verified': return 'Confirme seu endereço pelo link enviado. Depois, clique em “Já confirmei”.';
       case 'auth/too-many-requests': return 'Muitas tentativas. Aguarde alguns instantes antes de tentar novamente.';
       case 'auth/popup-closed-by-user':
@@ -53,10 +55,13 @@ export const AuthModal: React.FC = () => {
     if (!password || password.length < 6) {
       setErrorMessage('A senha deve conter no mínimo 6 caracteres.'); return;
     }
+    if (isSignUp && !acceptedPrivacyPolicy) {
+      setErrorMessage('Leia e aceite os Termos de Uso e a Política de Privacidade para criar sua conta.'); return;
+    }
     setIsLoading('email');
     try {
       if (isSignUp) {
-        await signUpWithEmail(email, password, displayName);
+        await signUpWithEmail(email, password, displayName, acceptedPrivacyPolicy);
         setInfoMessage('Enviamos um link de confirmação para seu e-mail. Abra a mensagem e confirme o endereço antes de entrar no ForgeDevWorks.');
         setPassword('');
       } else {
@@ -168,10 +173,16 @@ export const AuthModal: React.FC = () => {
               {isSignUp && <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Nome (opcional)</label><div className="relative"><User className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Seu nome ou apelido" className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00e676]" disabled={isLoading !== null} /></div></div>}
               <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">E-mail</label><div className="relative"><Mail className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="exemplo@email.com" className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00e676]" disabled={isLoading !== null} /></div></div>
               <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Senha {isSignUp && <span className="text-neutral-500 font-normal">(mín. 6 caracteres)</span>}</label><div className="relative"><KeyRound className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} className="w-full pl-9 pr-10 py-2 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00e676]" disabled={isLoading !== null} /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-2.5 text-neutral-500 hover:text-neutral-300">{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div></div>
-              <button type="submit" disabled={isLoading !== null} className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#00e676] hover:bg-[#00c864] text-black text-xs font-bold uppercase tracking-wider disabled:opacity-50">
+              <>{isSignUp && (
+                <label className="flex items-start gap-2.5 rounded-lg border border-white/10 bg-[#101310] p-3 text-[11px] leading-relaxed text-neutral-300">
+                  <input type="checkbox" checked={acceptedPrivacyPolicy} onChange={(event) => setAcceptedPrivacyPolicy(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#00e676]" />
+                  <span>Li e aceito os <a href="/privacidade" target="_blank" rel="noreferrer" className="font-semibold text-[#00e676] underline">Termos de Uso</a> e declaro que estou ciente da <a href="/privacidade" target="_blank" rel="noreferrer" className="font-semibold text-[#00e676] underline">Política de Privacidade</a>.</span>
+                </label>
+              )}
+              <button type="submit" disabled={isLoading !== null || (isSignUp && !acceptedPrivacyPolicy)} className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#00e676] hover:bg-[#00c864] text-black text-xs font-bold uppercase tracking-wider disabled:opacity-50">
                 {isLoading === 'email' && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>{isSignUp ? 'Criar Minha Conta' : 'Entrar com E-mail'}</span>
-              </button>
+              </button></>
             </form>
             <div className="relative my-4 text-center"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-[#262626]" /></div><span className="relative bg-[#161616] px-3 text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">Ou acesse com</span></div>
             <div className="grid grid-cols-2 gap-2.5">

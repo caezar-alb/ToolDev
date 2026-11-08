@@ -27,7 +27,7 @@ export const QrGenerator: React.FC = () => {
   const [generatorMode, setGeneratorMode] = useState<'normal' | 'creative'>('normal');
 
   // Payload State
-  const [text, setText] = useState<string>('https://tooldev.com.br');
+  const [text, setText] = useState<string>('https://forgedevworks.com');
   const [type, setType] = useState<'url' | 'wifi' | 'text' | 'localhost'>('url');
   const [wifiSsid, setWifiSsid] = useState<string>('MinhaRede');
   const [wifiPass, setWifiPass] = useState<string>('');

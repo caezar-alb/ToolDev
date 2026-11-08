@@ -10,6 +10,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isVerifiedSignedIn() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
     function isValidId(id) {
       return id is string
         && id.size() <= 128
@@ -43,6 +47,8 @@ service cloud.firestore {
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
         && (!('lastLoginAt' in data) || (data.lastLoginAt is string && data.lastLoginAt.size() <= 64))
         && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
+        && (!('privacyPolicyVersion' in data) || data.privacyPolicyVersion == '2026-11-08')
+        && (!('privacyPolicyAcceptedAt' in data) || data.privacyPolicyAcceptedAt is timestamp)
         && (!('aiUsage' in data) || isValidAiUsage(data.aiUsage));
     }
 
@@ -52,21 +58,23 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && isValidId(userId)
         && request.auth.uid == userId
-        && isValidUser(request.resource.data);
+        && isValidUser(request.resource.data)
+        && (!('privacyPolicyAcceptedAt' in request.resource.data) || request.resource.data.privacyPolicyAcceptedAt == request.time);
       allow update: if isSignedIn()
         && isValidId(userId)
         && request.auth.uid == userId
         && isValidUser(request.resource.data)
-        && request.resource.data.uid == resource.data.uid;
+        && request.resource.data.uid == resource.data.uid
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['privacyPolicyVersion', 'privacyPolicyAcceptedAt']) || request.resource.data.privacyPolicyAcceptedAt == request.time);
       allow delete: if false;
     }
 
     function isBoardOwner() {
-      return isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      return isVerifiedSignedIn() && resource.data.ownerUid == request.auth.uid;
     }
 
     function isBoardMember() {
-      return isSignedIn()
+      return isVerifiedSignedIn()
         && resource.data.memberUids is list
         && request.auth.uid in resource.data.memberUids;
     }
@@ -104,7 +112,7 @@ service cloud.firestore {
     function isValidInviteJoin(boardId) {
       let token = request.resource.data.joinToken;
       let invitePath = /databases/$(database)/documents/kanbanInvites/$(token);
-      return isSignedIn()
+      return isVerifiedSignedIn()
         && !(request.auth.uid in resource.data.memberUids)
         && request.auth.uid in request.resource.data.memberUids
         && request.resource.data.memberUids.size() == resource.data.memberUids.size() + 1
@@ -136,12 +144,12 @@ service cloud.firestore {
     }
 
     match /personalTodos/{userId} {
-      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow get: if isVerifiedSignedIn() && request.auth.uid == userId;
       allow list: if false;
-      allow create: if isSignedIn()
+      allow create: if isVerifiedSignedIn()
         && request.auth.uid == userId
         && isValidPersonalTodo(request.resource.data, userId);
-      allow update: if isSignedIn()
+      allow update: if isVerifiedSignedIn()
         && request.auth.uid == userId
         && resource.data.ownerUid == userId
         && isValidPersonalTodo(request.resource.data, userId);
@@ -151,18 +159,18 @@ service cloud.firestore {
     match /kanbanBoards/{boardId} {
       // Board documents contain private tasks and member data. Invitation links
       // must never grant read access to this complete document.
-      allow get: if isSignedIn() && (
+      allow get: if isVerifiedSignedIn() && (
         resource.data.ownerUid == request.auth.uid
         || (resource.data.memberUids is list && request.auth.uid in resource.data.memberUids)
       );
 
       // The array-contains query in the app is scoped to the current user's membership.
-      allow list: if isSignedIn() && (
+      allow list: if isVerifiedSignedIn() && (
         resource.data.ownerUid == request.auth.uid
         || request.auth.uid in resource.data.memberUids
       );
 
-      allow create: if isSignedIn()
+      allow create: if isVerifiedSignedIn()
         && isValidBoard(request.resource.data)
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids.size() == 1
@@ -184,10 +192,10 @@ service cloud.firestore {
 
     match /kanbanInvites/{token} {
       // Invite token is unguessable; only authenticated users can redeem an active invite.
-      allow get: if isSignedIn() && resource.data.active == true;
+      allow get: if isVerifiedSignedIn() && resource.data.active == true;
       allow list: if false;
 
-      allow create: if isSignedIn()
+      allow create: if isVerifiedSignedIn()
         && request.resource.data.keys().hasOnly(['token', 'boardId', 'ownerUid', 'role', 'active', 'createdAt'])
         && request.resource.data.token == token
         && request.resource.data.ownerUid == request.auth.uid
@@ -199,7 +207,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/kanbanBoards/$(request.resource.data.boardId)).data.share.token == token
         && getAfter(/databases/$(database)/documents/kanbanBoards/$(request.resource.data.boardId)).data.share.active == true;
 
-      allow update: if isSignedIn()
+      allow update: if isVerifiedSignedIn()
         && resource.data.ownerUid == request.auth.uid
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.boardId == resource.data.boardId

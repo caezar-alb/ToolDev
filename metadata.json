@@ -1,8 +1,10 @@
 {
-  "name": "ForgeDev — Ferramentas para Desenvolvedores",
-  "description": "Plataforma de ferramentas para desenvolvedores: organize, renomeie em lote, converta, comprima e exporte assets de projetos com processamento 100% local no navegador.",
+  "name": "ForgeDevWorks — Ferramentas para Desenvolvedores",
+  "description": "Ferramentas online para desenvolvimento: edição de imagens no navegador, organização de assets, QR Codes, utilitários e recursos de IA sob demanda.",
   "requestFramePermissions": [],
   "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+    "MAJOR_CAPABILITY_SERVER_SIDE_GROQ_API",
+    "MAJOR_CAPABILITY_FIREBASE_AUTH",
+    "MAJOR_CAPABILITY_LOCAL_IMAGE_PROCESSING"
   ]
 }

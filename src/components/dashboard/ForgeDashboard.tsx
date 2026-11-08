@@ -67,7 +67,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       titleTop: 'GERADOR DE',
       titleBottom: 'INTERFACES (UI)',
       badge: 'NOVO',
-      description: 'Gere código HTML, CSS e JavaScript funcional a partir de imagem ou prompt com IA.',
+      description: 'Envie uma imagem de referência para gerar HTML, CSS e JavaScript com IA.',
       iconType: 'ai',
       tags: ['gerador de ui', 'ui to code', 'interface', 'html', 'css', 'javascript', 'screenshot', 'design', 'codigo'],
     },
@@ -76,7 +76,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       titleTop: 'REMOVEDOR',
       titleBottom: 'DE FUNDO',
       badge: 'BETA',
-      description: 'Remova fundos com precisão profissional, preservando detalhes finos, folhas e fios.',
+      description: 'Remova fundos no navegador e refine o recorte com ferramentas locais de edição.',
       iconType: 'sparkles',
       tags: ['removedor de fundo', 'recorte', 'transparente', 'png', 'remover fundo', 'folhas', 'cabelo', 'matting'],
     },
@@ -85,7 +85,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       titleTop: 'EXPLICADOR',
       titleBottom: 'DE ERROS & CÓDIGO',
       badge: 'NOVO',
-      description: 'Cole erros, bugs ou trechos de código para obter diagnóstico, solução e correção rápida.',
+      description: 'Cole uma mensagem de erro ou stack trace para entender a causa e investigar a solução.',
       iconType: 'bug',
       tags: ['explicador de erros', 'erros', 'debugger', 'stack trace', 'bug', 'terminal', 'diagnostico', 'ia'],
     },
@@ -93,9 +93,9 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       id: 'qr',
       titleTop: 'GERADOR DE',
       titleBottom: 'QR CODE',
-      description: 'Crie QR Codes personalizados e instantâneos para links, Wi-Fi, PIX e contatos.',
+      description: 'Crie QR Codes personalizados para links, redes Wi-Fi e outros textos.',
       iconType: 'qr',
-      tags: ['gerador de qr code', 'qrcode', 'wifi', 'pix', 'vcard', 'link', 'personalizado'],
+      tags: ['gerador de qr code', 'qrcode', 'wifi', 'link', 'texto', 'personalizado'],
     },
     {
       id: 'organizer',
@@ -109,7 +109,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       id: 'converter',
       titleTop: 'CONVERSOR',
       titleBottom: 'DE IMAGENS',
-      description: 'Converta arquivos entre PNG, WebP, JPG, SVG e AVIF com compressão otimizada.',
+      description: 'Converta imagens para WebP, PNG, JPEG, AVIF, ICO e BMP, conforme o formato escolhido.',
       iconType: 'converter',
       tags: ['conversor de imagens', 'converter', 'webp', 'png', 'jpg', 'avif', 'svg', 'compressao'],
     },
@@ -118,7 +118,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       badge: 'TOP',
       titleTop: 'QUADRO DE',
       titleBottom: 'TAREFAS & KANBAN',
-      description: 'Gerencie tarefas, sprints, prioridades e estimativas de desenvolvimento com agilidade.',
+      description: 'Organize tarefas, prioridades e colaboração em quadros compartilhados por convite.',
       iconType: 'kanban',
       tags: ['quadro de tarefas', 'kanban', 'tarefas', 'todo', 'produtividade', 'sprint', 'agil'],
     },
@@ -126,7 +126,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       id: 'utilities',
       titleTop: 'UTILITÁRIOS',
       titleBottom: 'DO DESENVOLVEDOR',
-      description: 'Formatador JSON, Base64, gerador de hashes, UUID, decodificadores e testador de regex.',
+      description: 'Formatador JSON, codificador e decodificador Base64 e gerador de QR Code.',
       iconType: 'utilities',
       tags: ['utilitarios do desenvolvedor', 'dev utilities', 'json', 'base64', 'hash', 'uuid', 'regex'],
     },
@@ -261,7 +261,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
 
         {/* Subtitle */}
         <p className="mt-3.5 text-xs sm:text-sm font-semibold tracking-wider uppercase max-w-2xl text-neutral-400">
-          GERE INTERFACES, REMOVA FUNDOS, CRIE QR CODES E CONVERTA ARQUIVOS 100% GRATUITO
+          FERRAMENTAS GRATUITAS PARA DESENVOLVEDORES E CRIADORES
         </p>
 
         {/* Search Bar Capsule in #111111 and dark gray */}
