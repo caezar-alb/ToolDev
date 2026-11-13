@@ -121,7 +121,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
 
   let payload: unknown;
   try {
-    payload = await readJsonLimited(request, 24 * 1024);
+    payload = await readJsonLimited(request, 64 * 1024);
   } catch (error) {
     if (error instanceof Error && error.message === "BODY_TOO_LARGE") {
       return jsonResponse({ error: "A solicitação excede o limite permitido." }, 413);
