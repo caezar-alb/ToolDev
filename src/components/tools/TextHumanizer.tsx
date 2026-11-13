@@ -1,168 +1,71 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import {
-  AlertCircle,
   Check,
   Copy,
   FilePenLine,
-  Loader2,
   RotateCcw,
   Sparkles,
   Trash2,
+  WandSparkles,
 } from "lucide-react";
 import {
-  formatUsageReset,
-  getToolUsage,
-  type AiUsageSnapshot,
-} from "../../utils/anonymousUsage";
-import { useAuth } from "../../context/AuthContext";
-
-type WritingStyle = "natural" | "academic" | "professional" | "conversational" | "concise";
-
-type ApiResponse = {
-  text?: string;
-  error?: string;
-  usage?: AiUsageSnapshot;
-};
+  rewriteTextLocally,
+  type TextRewriteOptions,
+  type WritingStyle,
+} from "../../utils/textHumanizer";
 
 const MAX_TEXT_LENGTH = 12000;
-const MAX_GUIDANCE_LENGTH = 1000;
+
 const STYLE_OPTIONS: Array<{ value: WritingStyle; label: string; description: string }> = [
-  { value: "natural", label: "Natural e fluido", description: "Mais clareza, ritmo e variedade sem perder sua voz." },
-  { value: "academic", label: "Acadêmico", description: "Linguagem formal, coesa e adequada a trabalhos acadêmicos." },
-  { value: "professional", label: "Profissional", description: "Direto, organizado e apropriado para o ambiente de trabalho." },
-  { value: "conversational", label: "Conversacional", description: "Leve e próximo, sem perder a clareza." },
-  { value: "concise", label: "Mais conciso", description: "Remove excessos e repetições sem eliminar informações importantes." },
+  { value: "natural", label: "Natural e fluido", description: "Simplifica expressões formais e corrige repetições." },
+  { value: "academic", label: "Acadêmico", description: "Preserva um tom formal e evita contrações coloquiais." },
+  { value: "professional", label: "Profissional", description: "Mantém uma comunicação direta e formal." },
+  { value: "conversational", label: "Conversacional", description: "Usa construções mais próximas da fala cotidiana." },
+  { value: "concise", label: "Mais conciso", description: "Prioriza a remoção de repetições e redundâncias." },
 ];
 
+const DEFAULT_OPTIONS: TextRewriteOptions = {
+  correctSpacing: true,
+  removeRepeatedWords: true,
+  simplifyExpressions: true,
+  removeRedundancies: true,
+};
+
 export const TextHumanizer: React.FC = () => {
-  const { user, openAuthModal } = useAuth();
-  const pendingRequestRef = useRef(false);
-
   const [originalText, setOriginalText] = useState("");
-  const [guidance, setGuidance] = useState("");
   const [style, setStyle] = useState<WritingStyle>("natural");
+  const [options, setOptions] = useState<TextRewriteOptions>(DEFAULT_OPTIONS);
   const [rewrittenText, setRewrittenText] = useState("");
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [usage, setUsage] = useState<AiUsageSnapshot | null>(null);
-  const [usageUnavailable, setUsageUnavailable] = useState(false);
+  const [changes, setChanges] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
+  const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-    const loadUsage = async () => {
-      try {
-        const idToken = user ? await user.getIdToken() : undefined;
-        const result = await getToolUsage("text-humanizer", idToken);
-        if (!cancelled) {
-          setUsage(result);
-          setUsageUnavailable(false);
-        }
-      } catch {
-        if (!cancelled) setUsageUnavailable(true);
-      }
-    };
-    void loadUsage();
-    return () => { cancelled = true; };
-  }, [user]);
-
-  const refreshUsage = async () => {
-    try {
-      const idToken = user ? await user.getIdToken() : undefined;
-      const result = await getToolUsage("text-humanizer", idToken);
-      setUsage(result);
-      setUsageUnavailable(false);
-      return result;
-    } catch {
-      setUsageUnavailable(true);
-      return null;
-    }
-  };
-
-  const handleHumanize = async () => {
-    const text = originalText.trim();
-    const extraGuidance = guidance.trim();
-
-    if (isGenerating) return;
-    if (text.length < 30) {
-      setError("Insira pelo menos 30 caracteres para revisar o texto.");
-      return;
-    }
-    if (text.length > MAX_TEXT_LENGTH) {
-      setError("O texto ultrapassa o limite de 12.000 caracteres.");
-      return;
-    }
-
-    if (!user) {
-      pendingRequestRef.current = true;
-      openAuthModal(
-        "signin",
-        "Entre gratuitamente para revisar o texto. Seu conteúdo ficará preenchido enquanto você entra."
-      );
-      return;
-    }
-
-    setIsGenerating(true);
-    setError(null);
+  const updateOption = (key: keyof TextRewriteOptions, checked: boolean) => {
+    setOptions((current) => ({ ...current, [key]: checked }));
     setRewrittenText("");
-    setCopied(false);
-
-    try {
-      const idToken = await user.getIdToken();
-      const response = await fetch("/api/humanizer", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + idToken,
-        },
-        body: JSON.stringify({
-          text,
-          style,
-          guidance: extraGuidance || undefined,
-        }),
-      });
-
-      const responseText = await response.text();
-      let data: ApiResponse = {};
-      if (responseText.trim()) {
-        try {
-          data = JSON.parse(responseText) as ApiResponse;
-        } catch {
-          throw new Error(
-            response.status
-              ? "O servidor respondeu com HTTP " + response.status + ", mas retornou um conteúdo inválido."
-              : "O servidor retornou uma resposta inválida."
-          );
-        }
-      } else if (!response.ok) {
-        throw new Error("O servidor encerrou a solicitação sem resposta (HTTP " + response.status + ").");
-      } else {
-        throw new Error("O servidor retornou uma resposta vazia. Tente novamente.");
-      }
-
-      if (data.usage) setUsage(data.usage);
-      if (!response.ok || !data.text) {
-        throw new Error(data.error || "Não foi possível revisar o texto agora.");
-      }
-      setRewrittenText(data.text);
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Falha ao revisar o texto. Tente novamente."
-      );
-    } finally {
-      setIsGenerating(false);
-      await refreshUsage();
-    }
+    setChanges([]);
   };
 
-  useEffect(() => {
-    if (!user || !pendingRequestRef.current) return;
-    pendingRequestRef.current = false;
-    void handleHumanize();
-  }, [user]);
+  const handleRewrite = () => {
+    if (originalText.trim().length < 10) {
+      setNotice("Insira pelo menos 10 caracteres para revisar o texto.");
+      return;
+    }
+    if (originalText.length > MAX_TEXT_LENGTH) {
+      setNotice("O texto ultrapassa o limite de 12.000 caracteres.");
+      return;
+    }
+
+    const result = rewriteTextLocally(originalText, style, options);
+    setRewrittenText(result.text);
+    setChanges(result.changes);
+    setCopied(false);
+    setNotice(
+      result.changed
+        ? "Revisão local concluída. Confira cada alteração antes de usar."
+        : "Nenhum dos padrões selecionados foi encontrado. O texto foi mantido."
+    );
+  };
 
   const copyResult = async () => {
     if (!rewrittenText) return;
@@ -171,7 +74,7 @@ export const TextHumanizer: React.FC = () => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      setError("Não foi possível copiar automaticamente. Selecione o resultado e copie manualmente.");
+      setNotice("Não foi possível copiar automaticamente. Selecione o resultado e copie manualmente.");
     }
   };
 
@@ -179,16 +82,17 @@ export const TextHumanizer: React.FC = () => {
     if (!rewrittenText) return;
     setOriginalText(rewrittenText);
     setRewrittenText("");
+    setChanges([]);
     setCopied(false);
-    setError(null);
+    setNotice("");
   };
 
   const clearAll = () => {
     setOriginalText("");
-    setGuidance("");
     setRewrittenText("");
-    setError(null);
+    setChanges([]);
     setCopied(false);
+    setNotice("");
   };
 
   const selectedStyle = STYLE_OPTIONS.find((option) => option.value === style) ?? STYLE_OPTIONS[0];
@@ -200,15 +104,15 @@ export const TextHumanizer: React.FC = () => {
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-2xl">
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#00e676]/20 bg-[#00e676]/[0.07] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#00e676]">
-              <Sparkles className="h-3.5 w-3.5" />
-              Escrita assistida
+              <WandSparkles className="h-3.5 w-3.5" />
+              Algoritmo local · sem IA
             </div>
             <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">
               Humanizador de <span className="text-[#00e676]">Textos</span>
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-neutral-400">
-              Reescreva textos com mais naturalidade, clareza e fluidez. Preserve suas ideias,
-              informações e o sentido original enquanto ajusta o tom da escrita.
+              Faça ajustes automáticos de escrita, pontuação e redundâncias diretamente no navegador.
+              Seu texto não é enviado a uma API nem precisa de login.
             </p>
           </div>
           <div className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/20 px-4 py-3 backdrop-blur-sm">
@@ -216,8 +120,8 @@ export const TextHumanizer: React.FC = () => {
               <FilePenLine className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-xs font-bold text-white">Revisão de escrita</div>
-              <div className="mt-1 text-[10px] text-neutral-500">Português e outros idiomas</div>
+              <div className="text-xs font-bold text-white">100% no dispositivo</div>
+              <div className="mt-1 text-[10px] text-neutral-500">Sem servidor · Sem cota</div>
             </div>
           </div>
         </div>
@@ -240,7 +144,8 @@ export const TextHumanizer: React.FC = () => {
             onChange={(event) => {
               setOriginalText(event.target.value);
               setRewrittenText("");
-              setError(null);
+              setChanges([]);
+              setNotice("");
               setCopied(false);
             }}
             maxLength={MAX_TEXT_LENGTH}
@@ -249,68 +154,78 @@ export const TextHumanizer: React.FC = () => {
             className="w-full resize-y rounded-xl border border-[#303632] bg-[#101211] p-4 text-sm leading-7 text-neutral-100 outline-none transition-colors placeholder:text-neutral-600 focus:border-[#00e676]/60 focus:ring-2 focus:ring-[#00e676]/10"
           />
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-2 block text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Estilo de escrita</span>
-              <select
-                value={style}
-                onChange={(event) => setStyle(event.target.value as WritingStyle)}
-                className="w-full rounded-xl border border-[#303632] bg-[#101211] px-3 py-3 text-xs text-white outline-none focus:border-[#00e676]/60"
-              >
-                {STYLE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-              <span className="mt-2 block text-[10px] leading-5 text-neutral-500">{selectedStyle.description}</span>
-            </label>
-
-            <label className="block">
-              <span className="mb-2 block text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Orientações extras <span className="font-normal normal-case tracking-normal">(opcional)</span></span>
-              <textarea
-                value={guidance}
-                onChange={(event) => setGuidance(event.target.value)}
-                maxLength={MAX_GUIDANCE_LENGTH}
-                rows={3}
-                placeholder="Ex.: mantenha a primeira pessoa e não altere os termos técnicos."
-                className="w-full resize-y rounded-xl border border-[#303632] bg-[#101211] px-3 py-3 text-xs leading-5 text-neutral-100 outline-none placeholder:text-neutral-600 focus:border-[#00e676]/60"
-              />
-            </label>
+          <div className="mt-4">
+            <span className="mb-2 block text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Estilo de revisão</span>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {STYLE_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => {
+                    setStyle(option.value);
+                    setRewrittenText("");
+                    setChanges([]);
+                  }}
+                  className={"rounded-xl border px-3 py-2.5 text-left transition-colors " + (
+                    style === option.value
+                      ? "border-[#00e676]/50 bg-[#00e676]/[0.08] text-white"
+                      : "border-[#303632] bg-[#101211] text-neutral-400 hover:border-neutral-500"
+                  )}
+                >
+                  <span className="block text-xs font-semibold">{option.label}</span>
+                  <span className="mt-1 block text-[10px] leading-4 text-neutral-500">{option.description}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
-          {error && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-500/25 bg-red-500/[0.06] p-3 text-xs leading-5 text-red-200">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
+          <div className="mt-4 rounded-xl border border-[#303632] bg-[#101211] p-4">
+            <span className="mb-3 block text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Ajustes automáticos</span>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {([
+                ["correctSpacing", "Corrigir espaços e pontuação"],
+                ["removeRepeatedWords", "Remover palavras duplicadas"],
+                ["simplifyExpressions", "Simplificar expressões formais"],
+                ["removeRedundancies", "Eliminar redundâncias comuns"],
+              ] as Array<[keyof TextRewriteOptions, string]>).map(([key, label]) => (
+                <label key={key} className="flex cursor-pointer items-center gap-2 text-xs text-neutral-300">
+                  <input
+                    type="checkbox"
+                    checked={options[key]}
+                    onChange={(event) => updateOption(key, event.target.checked)}
+                    className="h-4 w-4 accent-[#00e676]"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {notice && (
+            <div className="mt-4 rounded-xl border border-[#00e676]/20 bg-[#00e676]/[0.05] p-3 text-xs leading-5 text-neutral-300">
+              {notice}
             </div>
           )}
 
           <div className="mt-5 flex flex-col gap-3 sm:flex-row">
             <button
               type="button"
-              onClick={() => void handleHumanize()}
-              disabled={isGenerating || originalText.trim().length < 30}
+              onClick={handleRewrite}
+              disabled={originalText.trim().length < 10}
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#00e676] px-4 py-3.5 text-sm font-black text-[#07110b] transition-colors hover:bg-[#18f58a] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {isGenerating ? "Revisando texto..." : "Humanizar texto"}
+              <Sparkles className="h-4 w-4" />
+              Revisar texto localmente
             </button>
             <button
               type="button"
               onClick={clearAll}
-              disabled={isGenerating || (!originalText && !rewrittenText && !guidance)}
+              disabled={!originalText && !rewrittenText}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#303632] bg-[#111413] px-4 py-3.5 text-xs font-semibold text-neutral-300 transition-colors hover:border-neutral-500 disabled:opacity-40"
             >
               <Trash2 className="h-4 w-4" />
               Limpar
             </button>
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#2a302c] pt-4 text-[10px] text-neutral-500">
-            <span>
-              {usage ? usage.remaining + " de " + usage.limit + " solicitações disponíveis" : usageUnavailable ? "Limite indisponível no momento" : "Consultando limite..."}
-            </span>
-            {usage?.resetAt && <span>{formatUsageReset(usage.resetAt)}</span>}
-            {!user && <span className="w-full text-neutral-600">É necessário entrar em uma conta com e-mail confirmado para usar a IA.</span>}
           </div>
         </section>
 
@@ -336,6 +251,21 @@ export const TextHumanizer: React.FC = () => {
                 aria-label="Texto revisado"
                 className="w-full resize-y rounded-xl border border-[#303632] bg-[#101211] p-4 text-sm leading-7 text-neutral-100 outline-none"
               />
+              {changes.length > 0 ? (
+                <div className="mt-3 rounded-xl border border-[#303632] bg-[#101211] p-3">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-400">Alterações realizadas</p>
+                  <ul className="space-y-1.5">
+                    {changes.map((change) => (
+                      <li key={change} className="flex items-center gap-2 text-[11px] text-neutral-300">
+                        <Check className="h-3.5 w-3.5 text-[#00e676]" />
+                        {change}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="mt-3 text-[11px] text-neutral-500">Nenhum padrão selecionado precisou de alteração.</p>
+              )}
               <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                 <button
                   type="button"
@@ -362,13 +292,13 @@ export const TextHumanizer: React.FC = () => {
               </div>
               <p className="text-sm font-semibold text-neutral-300">Seu texto revisado aparecerá aqui</p>
               <p className="mt-2 max-w-xs text-[11px] leading-5 text-neutral-500">
-                Cole o conteúdo, escolha um estilo e inicie a revisão.
+                O processamento é local e aplica apenas regras explícitas de revisão.
               </p>
             </div>
           )}
 
           <div className="mt-5 rounded-xl border border-amber-500/15 bg-amber-500/[0.04] p-3 text-[10px] leading-5 text-neutral-400">
-            O resultado é uma sugestão de edição, não uma comprovação de autoria humana nem uma garantia sobre classificadores automáticos. Confira dados, citações e informações importantes antes de utilizar o texto.
+            Este algoritmo não entende o contexto como um modelo de linguagem: ele altera somente padrões conhecidos. Revise o resultado. Não foi projetado para contornar detectores de IA e não garante classificação por scanners.
           </div>
         </section>
       </div>
