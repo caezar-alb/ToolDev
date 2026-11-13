@@ -12,7 +12,7 @@ export const PrivacyPolicy: React.FC = () => (
     <header className="space-y-2 border-b border-white/10 pb-6">
       <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#00e676]">ForgeDevWorks · Privacidade</p>
       <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">Política de Privacidade e Termos de Uso</h1>
-      <p className="text-xs text-neutral-500">Última atualização: 8 de novembro de 2026 · Versão 2026-11-08</p>
+      <p className="text-xs text-neutral-500">Última atualização: 13 de novembro de 2026 · Versão 2026-11-13</p>
       <p className="text-sm leading-7 text-neutral-300">
         Este documento explica como o ForgeDevWorks trata informações quando você visita o site,
         usa ferramentas locais, cria uma conta ou escolhe recursos de inteligência artificial.
@@ -47,8 +47,9 @@ export const PrivacyPolicy: React.FC = () => (
       <p>
         As funções de IA são diferentes e só enviam dados quando você solicita a operação:
         o Gerador de Interfaces envia a imagem, o prompt e, no refinamento, o código atual;
-        o Explicador de Erros envia a mensagem de erro e o contexto; o reconhecimento visual
-        do Organizador de Assets envia as imagens selecionadas para classificação.
+        o Explicador de Erros envia a mensagem de erro e o contexto; o Humanizador de Textos
+        envia o conteúdo original e as orientações de revisão; o reconhecimento visual do
+        Organizador de Assets envia as imagens selecionadas para classificação.
       </p>
       <p>
         Essas solicitações são encaminhadas à Groq para inferência. Segundo a documentação do
