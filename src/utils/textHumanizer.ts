@@ -82,36 +82,47 @@ function replacePhrases(
   let count = 0;
   let output = text;
   for (const [source, replacement] of phrases) {
-    const pattern = new RegExp(escapeRegExp(source), "giu");
-    output = output.replace(pattern, (match) => {
+    const pattern = new RegExp(
+      "(^|[^\\\\p{L}\\\\p{N}_])(" + escapeRegExp(source) + ")(?=$|[^\\\\p{L}\\\\p{N}_])",
+      "giu"
+    );
+    output = output.replace(pattern, (_match, prefix: string, match: string) => {
       count += 1;
-      return preserveCase(match, replacement);
+      return prefix + preserveCase(match, replacement);
     });
   }
   return { text: output, count };
 }
 
 function normalizeSpacing(text: string): { text: string; changed: boolean } {
-  const output = text
-    .replace(/\r\n?/g, "\n")
-    .replace(/\u00A0/g, " ")
-    .split("\n")
-    .map((line) => line.replace(/[ \t]+/g, " ").trim())
-    .join("\n")
-    .replace(/[ \t]+([,.;:!?])/g, "$1")
-    .replace(/([,;!?])(?=[\p{L}\p{N}])/gu, "$1 ")
+  if (!text.trim()) return { text, changed: false };
+  const leading = text.match(/^\\s*/)?.[0] ?? "";
+  const trailing = text.match(/\\s*$/)?.[0] ?? "";
+  const coreEnd = Math.max(leading.length, text.length - trailing.length);
+  const core = text.slice(leading.length, coreEnd);
+  const normalizedCore = core
+    .replace(/\\r\\n?/g, "\\n")
+    .replace(/\\u00A0/g, " ")
+    .split("\\n")
+    .map((line) => line.replace(/[ \\t]+/g, " ").replace(/^[ \\t]+|[ \\t]+$/g, ""))
+    .join("\\n")
+    .replace(/[ \\t]+([,.;:!?])/g, "$1")
+    .replace(/([,;!?])(?=[\\p{L}\\p{N}])/gu, "$1 ")
     .replace(/([!?]){3,}/g, "$1$1")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+    .replace(/\\n{3,}/g, "\\n\\n");
+  const output = leading + normalizedCore + trailing;
   return { text: output, changed: output !== text };
 }
 
 function removeAdjacentDuplicateWords(text: string): { text: string; count: number } {
   let count = 0;
-  const output = text.replace(/\b([\p{L}]{2,})(\s+\1\b)+/giu, (match, word: string) => {
-    count += 1;
-    return word;
-  });
+  const output = text.replace(
+    /(^|[^\\p{L}\\p{N}_])([\\p{L}]{2,})(\\s+\\2)+(?![\\p{L}\\p{N}_])/giu,
+    (_match, prefix: string, word: string) => {
+      count += 1;
+      return prefix + word;
+    }
+  );
   return { text: output, count };
 }
 
