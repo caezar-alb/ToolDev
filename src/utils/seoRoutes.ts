@@ -25,6 +25,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
       'removedor de fundo',
       'gerador de ui',
       'explicador de erros',
+      'humanizador de textos',
       'forgedevworks',
       'utilitários dev',
       'ferramentas online grátis',
