@@ -177,7 +177,17 @@ async function runAdBlockDetection(): Promise<DetectionResult> {
   }
 }
 
+const ADBLOCK_GUARD_ENABLED = false;
+
 export const AdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
+  if (!ADBLOCK_GUARD_ENABLED) {
+    return <>{children}</>;
+  }
+
+  return <ActiveAdBlockGuard>{children}</ActiveAdBlockGuard>;
+};
+
+const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
   // O estado começa fechado. Nenhuma ferramenta é montada antes da checagem.
   const [gateState, setGateState] = useState<GateState>('checking');
   const [isChecking, setIsChecking] = useState(true);
