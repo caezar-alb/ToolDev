@@ -14,6 +14,7 @@ import { DevUtilitiesHub } from './components/tools/DevUtilitiesHub.tsx';
 import { QrGenerator } from './components/tools/QrGenerator.tsx';
 import { ErrorExplainer } from './components/tools/ErrorExplainer.tsx';
 import { ImageToCodeBuilder } from './components/tools/ImageToCodeBuilder.tsx';
+import { ImageDetector } from './components/tools/ImageDetector.tsx';
 import { ForgeDashboard } from './components/dashboard/ForgeDashboard.tsx';
 import { AdBlockGuard } from './components/adblock/AdBlockGuard.tsx';
 import { PrivacyAcceptanceGate } from './components/auth/PrivacyAcceptanceGate.tsx';
@@ -173,6 +174,8 @@ export default function App() {
                 {currentTab === 'ui-builder' && <ImageToCodeBuilder />}
 
                 {currentTab === 'errors' && <ErrorExplainer />}
+
+                {currentTab === 'image-detector' && <ImageDetector />}
 
                 {/* 100% Local tools (Free and unblocked) */}
                 {currentTab === 'remover' && (
