@@ -27,7 +27,7 @@ export const db = initializeFirestore(
 );
 export const auth = getAuth(app);
 
-export const PRIVACY_POLICY_VERSION = '2026-11-08';
+export const PRIVACY_POLICY_VERSION = '2026-11-13';
 
 export async function hasAcceptedPrivacyPolicy(userId: string): Promise<boolean> {
   const snapshot = await getDoc(doc(db, 'users', userId));

@@ -15,7 +15,7 @@ export async function onRequestGet(context:{request:Request;env:PagesEnv}):Promi
   if(origin&&origin!==new URL(request.url).origin)return jsonResponse({error:"Origem não autorizada."},403);
   if(!env.FORGE_USAGE_DB)return jsonResponse({error:"O armazenamento de limites ainda não está configurado."},503);
   const tool=new URL(request.url).searchParams.get("tool");
-  if(tool!=="ui-builder"&&tool!=="error-explainer"&&tool!=="background-removal"&&tool!=="asset-organizer")return jsonResponse({error:"Ferramenta inválida."},400);
+  if(tool!=="ui-builder"&&tool!=="error-explainer"&&tool!=="background-removal"&&tool!=="asset-organizer"&&tool!=="text-humanizer")return jsonResponse({error:"Ferramenta inválida."},400);
 
   let identityKey:string|null=null;let cookieToSet:string|undefined;
   if(request.headers.get("Authorization")){
