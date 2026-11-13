@@ -295,6 +295,109 @@ function softmaxPair(logitA: number, logitB: number): [number, number] {
   return [a / total, b / total];
 }
 
+export interface ImageDiagnosticVariant {
+  label: string;
+  file: File;
+}
+
+/**
+ * Creates controlled, browser-local variants to measure how sensitive the
+ * classifier is to common image transformations. These variants are diagnostic
+ * probes only; they do not improve or validate the classifier's accuracy.
+ */
+export async function createImageDiagnosticVariants(
+  source: File
+): Promise<ImageDiagnosticVariant[]> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(source);
+  } catch {
+    throw new Error("O navegador não conseguiu preparar as versões de teste.");
+  }
+
+  try {
+    if (!bitmap.width || !bitmap.height || bitmap.width > 16000 || bitmap.height > 16000) {
+      throw new Error("As dimensões da imagem são inválidas ou grandes demais.");
+    }
+
+    // Limit temporary canvas memory. The classifier later scales each variant to 224 × 224.
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+
+    const render = (filter: string): HTMLCanvasElement => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Não foi possível criar as versões de teste.");
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
+      context.filter = filter;
+      context.drawImage(bitmap, 0, 0, width, height);
+      context.filter = "none";
+      return canvas;
+    };
+
+    const toFile = (canvas: HTMLCanvasElement, label: string, quality: number) =>
+      new Promise<File>((resolve, reject) => {
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              reject(new Error("Não foi possível gerar a versão: " + label));
+              return;
+            }
+            resolve(new File([blob], "diagnostico-" + label + ".jpg", {
+              type: "image/jpeg",
+              lastModified: Date.now(),
+            }));
+          },
+          "image/jpeg",
+          quality
+        );
+      });
+
+    const variants: ImageDiagnosticVariant[] = [];
+    const definitions = [
+      { label: "JPEG 90% (compressão leve)", filter: "none", quality: 0.9 },
+      { label: "JPEG 65% (compressão forte)", filter: "none", quality: 0.65 },
+      { label: "Brilho +8%", filter: "brightness(1.08)", quality: 0.92 },
+      { label: "Brilho -8%", filter: "brightness(0.92)", quality: 0.92 },
+      { label: "Contraste +12%", filter: "contrast(1.12)", quality: 0.92 },
+      { label: "Contraste -12%", filter: "contrast(0.88)", quality: 0.92 },
+    ];
+
+    for (const definition of definitions) {
+      variants.push({
+        label: definition.label,
+        file: await toFile(
+          render(definition.filter),
+          definition.label.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+          definition.quality
+        ),
+      });
+    }
+
+    // A lower-resolution copy checks whether downscaling changes the prediction.
+    const reducedCanvas = document.createElement("canvas");
+    reducedCanvas.width = Math.max(1, Math.round(width * 0.5));
+    reducedCanvas.height = Math.max(1, Math.round(height * 0.5));
+    const reducedContext = reducedCanvas.getContext("2d");
+    if (!reducedContext) throw new Error("Não foi possível criar a versão redimensionada.");
+    reducedContext.imageSmoothingEnabled = true;
+    reducedContext.imageSmoothingQuality = "high";
+    reducedContext.drawImage(bitmap, 0, 0, reducedCanvas.width, reducedCanvas.height);
+    variants.push({
+      label: "Redimensionada para 50%",
+      file: await toFile(reducedCanvas, "redimensionada-50", 0.9),
+    });
+
+    return variants;
+  } finally {
+    bitmap.close();
+  }
+}
+
 export async function detectAiImage(
   file: File,
   callback?: (status: ImageDetectorProgress) => void
