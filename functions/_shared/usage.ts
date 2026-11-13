@@ -3,7 +3,7 @@ export const BACKGROUND_REMOVAL_USAGE_LIMIT = 15;
 export const ASSET_ORGANIZER_USAGE_LIMIT = 7;
 export const AI_USAGE_WINDOW_SECONDS = 24 * 60 * 60;
 
-export type AiUsageTool = "ui-builder" | "error-explainer" | "background-removal" | "asset-organizer" | "text-humanizer";
+export type AiUsageTool = "ui-builder" | "error-explainer" | "background-removal" | "asset-organizer";
 
 interface UsageRow { used: number; window_started_at: number; }
 interface D1StatementLike {
