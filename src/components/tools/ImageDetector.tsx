@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ClipboardCopy,
   Cpu,
+  FlaskConical,
   Download,
   FileSearch,
   HelpCircle,
@@ -14,6 +16,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import {
+  createImageDiagnosticVariants,
   detectAiImage,
   type ImageDetectorProgress,
   type ImageDetectorResult,
@@ -21,6 +24,12 @@ import {
 
 const MAX_FILE_BYTES = 12 * 1024 * 1024;
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+interface ImageDiagnosticRow {
+  label: string;
+  result: ImageDetectorResult | null;
+  error?: string;
+}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return bytes + " B";
@@ -66,6 +75,9 @@ export const ImageDetector: React.FC = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [progress, setProgress] = useState<ImageDetectorProgress>({ stage: "", percent: 0 });
   const [result, setResult] = useState<ImageDetectorResult | null>(null);
+  const [diagnosticRows, setDiagnosticRows] = useState<ImageDiagnosticRow[]>([]);
+  const [isDiagnosing, setIsDiagnosing] = useState(false);
+  const [copyMessage, setCopyMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -77,6 +89,8 @@ export const ImageDetector: React.FC = () => {
   const handleFile = (nextFile?: File) => {
     if (!nextFile) return;
     setResult(null);
+    setDiagnosticRows([]);
+    setCopyMessage("");
     setError(null);
     setProgress({ stage: "", percent: 0 });
 
@@ -119,10 +133,94 @@ export const ImageDetector: React.FC = () => {
     }
   };
 
+  const handleRunDiagnostics = async () => {
+    if (!file || !result || isDiagnosing) return;
+    setIsDiagnosing(true);
+    setDiagnosticRows([{ label: "Original", result }]);
+    setCopyMessage("");
+    setError(null);
+
+    try {
+      const variants = await createImageDiagnosticVariants(file);
+      const rows: ImageDiagnosticRow[] = [{ label: "Original", result }];
+
+      for (let index = 0; index < variants.length; index++) {
+        const variant = variants[index];
+        setProgress({
+          stage: `Teste ${index + 1} de ${variants.length}: ${variant.label}`,
+          percent: Math.round((index / variants.length) * 100),
+        });
+
+        try {
+          const variantResult = await detectAiImage(variant.file, (status) => {
+            const combinedPercent = Math.round(
+              ((index + status.percent / 100) / variants.length) * 100
+            );
+            setProgress({
+              stage: `${variant.label}: ${status.stage}`,
+              percent: Math.min(99, combinedPercent),
+            });
+          });
+          rows.push({ label: variant.label, result: variantResult });
+        } catch (variantError) {
+          rows.push({
+            label: variant.label,
+            result: null,
+            error:
+              variantError instanceof Error
+                ? variantError.message
+                : "Falha ao testar esta versão.",
+          });
+        }
+        setDiagnosticRows([...rows]);
+      }
+
+      setProgress({ stage: "Diagnóstico concluído.", percent: 100 });
+    } catch (diagnosticError) {
+      setError(
+        diagnosticError instanceof Error
+          ? diagnosticError.message
+          : "Não foi possível executar o diagnóstico."
+      );
+    } finally {
+      setIsDiagnosing(false);
+    }
+  };
+
+  const handleCopyDiagnostics = async () => {
+    if (!result || !diagnosticRows.length) return;
+    const lines = [
+      "ForgeDev — Diagnóstico de estabilidade do detector",
+      "Arquivo: " + (file?.name ?? "imagem"),
+      "Nota: as variações medem sensibilidade a transformações; não comprovam autenticidade nem precisão.",
+      "",
+      "Versão | IA | Real | Resultado",
+      ...diagnosticRows.map((row) => {
+        if (!row.result) return row.label + " | — | — | Falha: " + (row.error ?? "desconhecida");
+        const classification =
+          row.result.classification === "ai"
+            ? "Indícios de IA"
+            : row.result.classification === "real"
+              ? "Indícios de imagem real"
+              : "Inconclusivo";
+        return `${row.label} | ${row.result.aiScore}/100 | ${row.result.realScore}/100 | ${classification}`;
+      }),
+    ];
+
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopyMessage("Resultados copiados. Cole o texto aqui na conversa.");
+    } catch {
+      setError("Não foi possível copiar automaticamente. Tente usar o relatório baixado.");
+    }
+  };
+
   const handleReset = () => {
     setFile(null);
     setPreviewUrl(null);
     setResult(null);
+    setDiagnosticRows([]);
+    setCopyMessage("");
     setError(null);
     setProgress({ stage: "", percent: 0 });
     if (inputRef.current) inputRef.current.value = "";
@@ -359,6 +457,106 @@ export const ImageDetector: React.FC = () => {
 
               <p className="mt-3 text-[10px] leading-5 text-neutral-500">
                 São pontuações internas do modelo, não probabilidades calibradas nem uma prova de autenticidade.
+              </p>
+            </section>
+          )}
+
+          {result && (
+            <section className="rounded-2xl border border-neutral-800 bg-neutral-900/50 p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="rounded-xl border border-[#00e676]/20 bg-[#00e676]/10 p-2 text-[#00e676]">
+                    <FlaskConical className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-white">Diagnóstico de estabilidade</h2>
+                    <p className="mt-1 max-w-xl text-[11px] leading-5 text-neutral-400">
+                      Testa cópias com compressão, brilho, contraste e redimensionamento. Tudo acontece neste navegador; a imagem não é enviada.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRunDiagnostics}
+                  disabled={isDiagnosing}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#00e676] px-3 py-2 text-xs font-bold text-[#07110b] transition-colors hover:bg-[#18f58a] disabled:cursor-wait disabled:opacity-60"
+                >
+                  {isDiagnosing ? (
+                    <RefreshCw className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FlaskConical className="h-4 w-4" />
+                  )}
+                  {isDiagnosing ? "Testando versões..." : "Executar diagnóstico"}
+                </button>
+              </div>
+
+              {isDiagnosing && (
+                <div className="mt-4 space-y-2">
+                  <div className="flex justify-between gap-3 text-[10px]">
+                    <span className="text-neutral-400">{progress.stage}</span>
+                    <span className="font-mono text-[#00e676]">{progress.percent}%</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-neutral-800">
+                    <div
+                      className="h-full rounded-full bg-[#00e676] transition-all duration-300"
+                      style={{ width: progress.percent + "%" }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {diagnosticRows.length > 0 && (
+                <div className="mt-5">
+                  <div className="overflow-x-auto rounded-xl border border-neutral-800">
+                    <table className="w-full min-w-[490px] text-left text-[11px]">
+                      <thead className="bg-neutral-900 text-neutral-500">
+                        <tr>
+                          <th className="px-3 py-2.5 font-semibold">Versão testada</th>
+                          <th className="px-3 py-2.5 font-semibold">IA</th>
+                          <th className="px-3 py-2.5 font-semibold">Real</th>
+                          <th className="px-3 py-2.5 font-semibold">Indicação</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {diagnosticRows.map((row) => (
+                          <tr key={row.label} className="border-t border-neutral-800">
+                            <td className="px-3 py-2.5 text-neutral-200">{row.label}</td>
+                            <td className="px-3 py-2.5 font-mono text-amber-200">
+                              {row.result ? row.result.aiScore + "/100" : "—"}
+                            </td>
+                            <td className="px-3 py-2.5 font-mono text-emerald-200">
+                              {row.result ? row.result.realScore + "/100" : "—"}
+                            </td>
+                            <td className="px-3 py-2.5 text-neutral-300">
+                              {row.result
+                                ? row.result.classification === "ai"
+                                  ? "Indícios de IA"
+                                  : row.result.classification === "real"
+                                    ? "Indícios de imagem real"
+                                    : "Inconclusivo"
+                                : row.error ?? "Falha"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleCopyDiagnostics}
+                      className="inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:border-neutral-500"
+                    >
+                      <ClipboardCopy className="h-4 w-4" />
+                      Copiar resultados
+                    </button>
+                    {copyMessage && <span className="text-[10px] text-emerald-300">{copyMessage}</span>}
+                  </div>
+                </div>
+              )}
+
+              <p className="mt-4 text-[10px] leading-5 text-neutral-500">
+                Importante: este teste mede quanto a pontuação muda após pequenas alterações. Se ela oscilar bastante, o detector é sensível e instável. Mesmo que permaneça igual, isso não prova que a classificação esteja correta.
               </p>
             </section>
           )}
