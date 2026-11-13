@@ -29,3 +29,18 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+## AI Image Detector — distilled classifier
+
+The AI Image Detector downloads the following ONNX model at runtime. The model is not stored in this repository.
+
+- Original model: https://huggingface.co/jacoballessio/ai-image-detect-distilled
+- ONNX export: https://huggingface.co/onnx-community/ai-image-detect-distilled-ONNX
+- Pinned revision: 7f067e23521eeb6d6525221af82c613fb746aaff
+- File: onnx/model_quantized.onnx (approximately 15.3 MB)
+- License declared by the model card: MIT
+- Model author: jacoballessio
+- ONNX export: ONNX Community
+
+The model card reports 74% validation accuracy and 72% accuracy on a self-described real-world set. These are upstream, self-reported evaluation figures and are not a performance guarantee for ForgeDev.

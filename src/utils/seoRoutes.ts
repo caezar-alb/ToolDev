@@ -103,6 +103,22 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     ],
     category: 'DeveloperApplication',
   },
+  'image-detector': {
+    id: 'image-detector',
+    canonicalPath: '/detector-de-imagens-ia',
+    aliases: ['/detector-ia', '/ai-image-detector', '/verificador-de-imagens-ia'],
+    title: 'Verificador de Imagens Geradas por IA Grátis – ForgeDevWorks',
+    description: 'Analise imagens com um classificador visual open-source executado no navegador e procure sinais de origem nos metadados. Resultado experimental.',
+    keywords: [
+      'detector de imagem ia',
+      'verificador de imagem criada por ia',
+      'imagem gerada por inteligência artificial',
+      'detectar imagem artificial',
+      'ai image detector',
+      'verificar autenticidade de imagem',
+    ],
+    category: 'UtilityApplication',
+  },
   qr: {
     id: 'qr',
     canonicalPath: '/gerador-qr-code',

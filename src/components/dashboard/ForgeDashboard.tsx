@@ -9,6 +9,7 @@ import {
   Wrench,
   Bug,
   WandSparkles,
+  ScanEye,
 } from 'lucide-react';
 import { detectUserLocale } from '../../utils/i18n';
 import { useAuth } from '../../context/AuthContext';
@@ -20,7 +21,7 @@ interface ToolItem {
   titleBottom: string;
   description: string;
   badge?: 'NOVO' | 'BETA' | 'TOP';
-  iconType: 'sparkles' | 'qr' | 'folder' | 'converter' | 'kanban' | 'utilities' | 'bug' | 'ai';
+  iconType: 'sparkles' | 'qr' | 'folder' | 'converter' | 'kanban' | 'utilities' | 'bug' | 'ai' | 'imageScan';
   tags: string[];
 }
 
@@ -70,6 +71,15 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       description: 'Envie uma imagem de referência para gerar HTML, CSS e JavaScript com IA.',
       iconType: 'ai',
       tags: ['gerador de ui', 'ui to code', 'interface', 'html', 'css', 'javascript', 'screenshot', 'design', 'codigo'],
+    },
+    {
+      id: 'image-detector',
+      titleTop: 'VERIFICADOR DE',
+      titleBottom: 'IMAGENS DE IA',
+      badge: 'BETA',
+      description: 'Analise sinais visuais e metadados para investigar se uma imagem pode ter sido criada por IA.',
+      iconType: 'imageScan',
+      tags: ['detector de imagem ia', 'imagem gerada por ia', 'verificador de imagem', 'deepfake', 'autenticidade', 'ai image detector', 'forense'],
     },
     {
       id: 'remover',
@@ -194,6 +204,12 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
         return (
           <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
             <Bug className="w-10 h-10 stroke-[2.3]" />
+          </div>
+        );
+      case 'imageScan':
+        return (
+          <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
+            <ScanEye className="w-10 h-10 stroke-[2.2]" />
           </div>
         );
       case 'folder':
