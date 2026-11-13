@@ -39,17 +39,17 @@ export const PrivacyPolicy: React.FC = () => (
 
     <Section title="3. Processamento local e envio para serviços externos">
       <p>
-        Removedor de fundo, conversor, gerador de QR Code, formatador JSON, Base64 e organização
-        básica de assets são processados no navegador. No removedor de fundo, o navegador baixa
+        Removedor de fundo, conversor, gerador de QR Code, formatador JSON, Base64, organização
+        básica de assets e Humanizador de Textos são processados no navegador. O Humanizador
+        aplica regras determinísticas de revisão local e não envia o texto informado a uma API. No removedor de fundo, o navegador baixa
         os arquivos do modelo de IA necessários para executar o processamento local; a imagem
         original não é enviada ao servidor do ForgeDevWorks por essa operação.
       </p>
       <p>
         As funções de IA são diferentes e só enviam dados quando você solicita a operação:
         o Gerador de Interfaces envia a imagem, o prompt e, no refinamento, o código atual;
-        o Explicador de Erros envia a mensagem de erro e o contexto; o Humanizador de Textos
-        envia o conteúdo original e as orientações de revisão; o reconhecimento visual do
-        Organizador de Assets envia as imagens selecionadas para classificação.
+        o Explicador de Erros envia a mensagem de erro e o contexto; o reconhecimento visual
+        do Organizador de Assets envia as imagens selecionadas para classificação.
       </p>
       <p>
         Essas solicitações são encaminhadas à Groq para inferência. Segundo a documentação do
