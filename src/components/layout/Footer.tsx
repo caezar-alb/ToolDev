@@ -76,6 +76,16 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
               Explicador de Erros
             </a>
             <a
+              href={TOOL_ROUTES['text-humanizer'].canonicalPath}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectTab('text-humanizer');
+              }}
+              className="hover:text-[#00e676] transition-colors"
+            >
+              Humanizador de Textos
+            </a>
+            <a
               href={TOOL_ROUTES.qr.canonicalPath}
               onClick={(e) => {
                 e.preventDefault();
