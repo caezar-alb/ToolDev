@@ -10,7 +10,7 @@
     "preview": "NODE_ENV=production node server/index.js",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx tests/test_project_structurer.ts && tsx tests/test_matting_quality.ts && tsx tests/test_foliage_topology.ts && tsx tests/test_foliage_neural.ts && tsx tests/test_error_explainer_api.ts && tsx tests/test_ui_builder_api.ts && tsx tests/test_text_humanizer.ts",
+    "test": "tsx tests/test_project_structurer.ts && tsx tests/test_matting_quality.ts && tsx tests/test_foliage_topology.ts && tsx tests/test_foliage_neural.ts && tsx tests/test_error_explainer_api.ts && tsx tests/test_ui_builder_api.ts && tsx tests/test_text_humanizer.ts && tsx tests/test_humanizer_api.ts",
     "test:foliage": "tsx tests/test_foliage_topology.ts",
     "deploy:firestore-rules": "npx -y firebase-tools@latest deploy --only firestore:ai-studio-tooldevferrament-9e61d051-49ae-4375-87b8-e8c0459527ce --project forgedevworks-192f8"
   },
