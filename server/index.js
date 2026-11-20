@@ -1,4 +1,5 @@
 import express from "express";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServer as createHttpServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -108,6 +109,77 @@ app.get("/api/health", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json({ status: "ok", service: "tooldev-api-bridge" });
 });
+
+function getPublicRequestOrigin(req) {
+  const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+  const forwardedHost = String(req.headers["x-forwarded-host"] || "").split(",")[0].trim();
+  const protocol = forwardedProto === "https" ? "https" : req.protocol;
+  const host = forwardedHost || req.get("host");
+  return host ? protocol + "://" + host : null;
+}
+
+// GitHub App webhook endpoint. The preview URL is dynamic, so derive the
+// displayed URL from the current hosted request instead of hardcoding it.
+app.get("/api/webhooks/github", (req, res) => {
+  const origin = getPublicRequestOrigin(req);
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    service: "forgedev-github-webhook",
+    status: "ready",
+    configured: Boolean(process.env.GITHUB_WEBHOOK_SECRET),
+    method: "POST",
+    url: origin ? origin + "/api/webhooks/github" : "/api/webhooks/github",
+    signature: "GitHub X-Hub-Signature-256 (HMAC SHA-256)",
+  });
+});
+
+app.post(
+  "/api/webhooks/github",
+  express.raw({ type: ["application/json", "application/*+json"], limit: "1mb" }),
+  (req, res) => {
+    const secret = String(process.env.GITHUB_WEBHOOK_SECRET || "");
+    if (!secret) {
+      return res.status(503).json({ error: "Webhook não configurado: defina GITHUB_WEBHOOK_SECRET no ambiente do servidor." });
+    }
+
+    if (!Buffer.isBuffer(req.body)) {
+      return res.status(415).json({ error: "O GitHub deve enviar o payload como application/json." });
+    }
+
+    const signature = String(req.get("x-hub-signature-256") || "");
+    if (!/^sha256=[a-f0-9]{64}$/i.test(signature)) {
+      return res.status(401).json({ error: "Assinatura do webhook ausente ou inválida." });
+    }
+
+    const expected = Buffer.from(
+      "sha256=" + createHmac("sha256", secret).update(req.body).digest("hex"),
+      "utf8"
+    );
+    const received = Buffer.from(signature, "utf8");
+    if (expected.length !== received.length || !timingSafeEqual(expected, received)) {
+      return res.status(401).json({ error: "Assinatura do webhook inválida." });
+    }
+
+    const event = String(req.get("x-github-event") || "").slice(0, 100);
+    const delivery = String(req.get("x-github-delivery") || "").slice(0, 100);
+    if (!event) return res.status(400).json({ error: "Cabeçalho x-github-event ausente." });
+
+    // Manual ProofLoop runs do not depend on push notifications. This endpoint
+    // securely acknowledges signed deliveries; event-specific automation can
+    // be added later without executing repository code or starting scans.
+    if (event === "ping") {
+      return res.status(200).json({ ok: true, event, message: "Webhook do GitHub conectado." });
+    }
+
+    return res.status(202).json({
+      ok: true,
+      event,
+      delivery: delivery || null,
+      processed: false,
+      message: "Evento recebido e validado; processamento automático não está habilitado.",
+    });
+  }
+);
 
 app.get("/api/usage", (req, res) => {
   void relayToCloudflare(req, res, "/api/usage", "GET");
