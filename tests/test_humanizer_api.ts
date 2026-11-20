@@ -6,7 +6,10 @@ const fakeDb = {
   prepare: () => {
     const statement = {
       bind: () => statement,
-      first: async () => ({ used: 1, window_started_at: Math.floor(Date.now() / 1000) }),
+      first: async <T = Record<string, unknown>>() => ({
+        used: 1,
+        window_started_at: Math.floor(Date.now() / 1000),
+      } as T),
     };
     return statement;
   },
