@@ -2,7 +2,15 @@ import { onRequestPost } from "../functions/api/humanizer";
 
 const originalFetch = globalThis.fetch;
 const origin = "https://tooldev.example";
-const fakeDb = { prepare: () => ({ bind: () => ({ first: async () => ({ used: 1, window_started_at: Math.floor(Date.now()/1000) }) }) }) };
+const fakeDb = {
+  prepare: () => {
+    const statement = {
+      bind: () => statement,
+      first: async () => ({ used: 1, window_started_at: Math.floor(Date.now() / 1000) }),
+    };
+    return statement;
+  },
+};
 const text = "A tecnologia tem transformado a forma como as pessoas estudam, trabalham e se comunicam no dia a dia.";
 function makeRequest(body: unknown, token = true) {
   return new Request(origin + "/api/humanizer", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json", ...(token ? { Authorization: "Bearer test-token" } : {}) }, body: JSON.stringify(body) });
