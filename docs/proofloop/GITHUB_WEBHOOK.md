@@ -33,7 +33,7 @@ Gere um segredo aleatório forte e cadastre exatamente o mesmo valor no campo **
 - Payload URL: URL pública atual do preview + `/api/webhooks/github`
 - Content type: `application/json`
 - Secret: valor de `GITHUB_WEBHOOK_SECRET`
-- Para validar a conexão inicial, selecione o evento **Just the push event?**? Não: selecione **Let me select individual events** e marque somente **Ping** enquanto os demais eventos ainda não forem processados.
+- Para validar a conexão inicial, selecione **Let me select individual events** e marque somente **Ping**. Os demais eventos ainda não são processados.
 
 ## Ao lançar o ForgeDev
 
