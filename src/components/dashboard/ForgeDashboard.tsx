@@ -10,6 +10,7 @@ import {
   Bug,
   WandSparkles,
   FilePenLine,
+  Workflow,
 } from 'lucide-react';
 import { detectUserLocale } from '../../utils/i18n';
 import { useAuth } from '../../context/AuthContext';
@@ -21,7 +22,7 @@ interface ToolItem {
   titleBottom: string;
   description: string;
   badge?: 'NOVO' | 'BETA' | 'TOP';
-  iconType: 'sparkles' | 'qr' | 'folder' | 'converter' | 'kanban' | 'utilities' | 'bug' | 'ai' | 'humanizer';
+  iconType: 'sparkles' | 'qr' | 'folder' | 'converter' | 'kanban' | 'utilities' | 'bug' | 'ai' | 'humanizer' | 'proofloop';
   tags: string[];
 }
 
@@ -98,6 +99,15 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       description: 'Cole uma mensagem de erro ou stack trace para entender a causa e investigar a solução.',
       iconType: 'bug',
       tags: ['explicador de erros', 'erros', 'debugger', 'stack trace', 'bug', 'terminal', 'diagnostico', 'ia'],
+    },
+    {
+      id: 'proofloop',
+      titleTop: 'PROOFLOOP',
+      titleBottom: 'QA AUTÔNOMO',
+      badge: 'BETA',
+      description: 'Explore aplicações web, encontre falhas e gere relatórios de QA a partir de repositórios GitHub.',
+      iconType: 'proofloop',
+      tags: ['proofloop', 'qa', 'testes', 'github', 'playwright', 'bugs', 'qualidade', 'análise de repositório'],
     },
     {
       id: 'qr',
@@ -204,6 +214,12 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
         return (
           <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
             <Bug className="w-10 h-10 stroke-[2.3]" />
+          </div>
+        );
+      case 'proofloop':
+        return (
+          <div className="w-12 h-12 flex items-center justify-center text-[#00e676] drop-shadow-[0_0_12px_rgba(0,230,118,0.5)] group-hover:drop-shadow-[0_0_18px_rgba(0,230,118,0.8)] group-hover:scale-105 transition-all duration-300">
+            <Workflow className="w-10 h-10 stroke-[2.2]" />
           </div>
         );
       case 'humanizer':
