@@ -137,6 +137,14 @@ app.post(
   }
 );
 
+app.post(
+  "/api/humanizer",
+  express.json({ limit: "64kb", strict: true }),
+  (req, res) => {
+    void relayToCloudflare(req, res, "/api/humanizer", "POST");
+  }
+);
+
 app.all("/api/*", (_req, res) => {
   res.status(404).json({ error: "Rota de API não encontrada." });
 });
