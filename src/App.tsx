@@ -15,6 +15,7 @@ import { QrGenerator } from './components/tools/QrGenerator.tsx';
 import { ErrorExplainer } from './components/tools/ErrorExplainer.tsx';
 import { ImageToCodeBuilder } from './components/tools/ImageToCodeBuilder.tsx';
 import { TextHumanizer } from './components/tools/TextHumanizer.tsx';
+import { ProofLoop } from './components/tools/ProofLoop.tsx';
 import { ForgeDashboard } from './components/dashboard/ForgeDashboard.tsx';
 import { AdBlockGuard } from './components/adblock/AdBlockGuard.tsx';
 import { PrivacyAcceptanceGate } from './components/auth/PrivacyAcceptanceGate.tsx';
@@ -196,6 +197,8 @@ export default function App() {
                 {currentTab === 'kanban' && <DevTaskList />}
 
                 {currentTab === 'utilities' && <DevUtilitiesHub />}
+
+                {currentTab === 'proofloop' && <ProofLoop />}
 
                 {currentTab === 'privacy' && <PrivacyPolicy />}
               </div>
