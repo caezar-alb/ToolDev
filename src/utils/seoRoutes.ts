@@ -188,6 +188,15 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     ],
     category: 'ProductivityApplication',
   },
+  proofloop: {
+    id: 'proofloop',
+    canonicalPath: '/proofloop',
+    aliases: ['/laboratorio-qa', '/qa-autonomo'],
+    title: 'ProofLoop — Laboratório de QA para Aplicações Web | ForgeDevWorks',
+    description: 'Analise manualmente repositórios GitHub, explore aplicações web e encontre problemas funcionais, visuais e técnicos.',
+    keywords: ['proofloop', 'qa automatizado', 'testes de aplicação web', 'testes playwright', 'análise github', 'detecção de bugs'],
+    category: 'DeveloperApplication',
+  },
   privacy: {
     id: 'privacy',
     canonicalPath: '/privacidade',
