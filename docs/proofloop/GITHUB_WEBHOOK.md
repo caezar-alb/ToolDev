@@ -1,5 +1,10 @@
 # GitHub webhook do ForgeDev
 
+## Onde alterar no código
+
+- Preview do Google AI Studio: `server/index.js`, rota `/api/webhooks/github`.
+- Produção no Cloudflare Pages: será necessário portar a validação para uma Pages Function em `functions/api/webhooks/github.ts` (o Pages não executa este servidor Express). Depois, cadastrar no GitHub a URL do domínio de produção com o mesmo caminho.
+
 ## Endpoint
 
 A rota implementada no servidor é:
@@ -37,7 +42,7 @@ Gere um segredo aleatório forte e cadastre exatamente o mesmo valor no campo **
 
 ## Ao lançar o ForgeDev
 
-Substitua somente a origem (domínio/host) do preview pela origem de produção, mantendo o caminho:
+Antes do lançamento, porte a rota Express para uma Cloudflare Pages Function, pois o deploy estático do Pages não executa `server/index.js`. Depois substitua a origem (domínio/host) do preview pela origem de produção, mantendo o caminho:
 
 `https://SEU-DOMINIO-DE-PRODUCAO/api/webhooks/github`
 
