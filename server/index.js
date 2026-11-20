@@ -111,6 +111,16 @@ app.get("/api/health", (_req, res) => {
 });
 
 function getPublicRequestOrigin(req) {
+  const appUrl = String(process.env.APP_URL || "").trim();
+  if (appUrl) {
+    try {
+      const parsed = new URL(appUrl);
+      if (parsed.protocol === "https:") return parsed.origin;
+    } catch {
+      // Fall back to the current proxied request URL when APP_URL is not absolute.
+    }
+  }
+
   const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
   const forwardedHost = String(req.headers["x-forwarded-host"] || "").split(",")[0].trim();
   const protocol = forwardedProto === "https" ? "https" : req.protocol;
