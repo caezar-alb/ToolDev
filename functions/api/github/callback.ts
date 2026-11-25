@@ -5,15 +5,16 @@ type Context = { request: Request; env: Env };
 
 export async function onRequestGet({ request, env }: Context): Promise<Response> {
   const url = new URL(request.url);
-  const installationId = url.searchParams.get("installation_id") || "";
+  const requestedInstallationId = url.searchParams.get("installation_id") || "";
   const code = url.searchParams.get("code") || "";
   const state = url.searchParams.get("state") || "";
   const oauthError = url.searchParams.get("error");
   const secret = String(env.GITHUB_CLIENT_SECRET || "").trim();
   const clientId = String(env.GITHUB_CLIENT_ID || "").trim();
+  const appId = String(env.GITHUB_APP_ID || "").trim();
 
   if (oauthError) return apiJson(request, { error: "A autorização do GitHub foi cancelada ou negada. Volte ao ProofLoop e tente novamente." }, 400);
-  if (!secret || !clientId || !code || !/^\d{1,20}$/.test(installationId)) {
+  if (!secret || !clientId || !appId || !code) {
     return apiJson(request, { error: "Retorno OAuth incompleto. Confira Client ID, Client Secret e a opção de autorização OAuth durante a instalação no GitHub App." }, 400);
   }
 
@@ -29,14 +30,12 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
       returnUrl.hostname.endsWith(".googleusercontent.com")
     )) return apiJson(request, { error: "Origem de retorno não autorizada." }, 400);
 
-    // Exchange the one-time OAuth code, then verify the installation belongs
-    // to the GitHub account that actually authorized this app.
     const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": "ForgeDev-ProofLoop" },
       body: new URLSearchParams({ client_id: clientId, client_secret: secret, code }),
     });
-    const tokenData = await tokenResponse.json() as { access_token?: string; error?: string };
+    const tokenData = await tokenResponse.json() as { access_token?: string };
     if (!tokenResponse.ok || !tokenData.access_token) {
       return apiJson(request, { error: "O GitHub não autorizou a conexão. Tente novamente pelo ProofLoop." }, 400);
     }
@@ -49,16 +48,25 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
         "User-Agent": "ForgeDev-ProofLoop",
       },
     });
-    if (!installationsResponse.ok) return apiJson(request, { error: "Não foi possível confirmar a instalação na conta GitHub autorizada." }, 403);
-    const installations = await installationsResponse.json() as { installations?: Array<{ id: number }> };
-    const belongsToUser = (installations.installations || []).some((item) => String(item.id) === installationId);
-    if (!belongsToUser) return apiJson(request, { error: "Esta instalação não pertence à conta GitHub que autorizou a conexão." }, 403);
+    if (!installationsResponse.ok) return apiJson(request, { error: "Não foi possível confirmar as instalações na conta GitHub autorizada." }, 403);
+    const installations = await installationsResponse.json() as { installations?: Array<{ id: number; app_id: number }> };
+    const appInstallations = (installations.installations || []).filter((item) => String(item.app_id) === appId);
+    const installation = requestedInstallationId
+      ? appInstallations.find((item) => String(item.id) === requestedInstallationId)
+      : appInstallations.length === 1 ? appInstallations[0] : undefined;
 
-    // Validate the App installation itself and discard the temporary user token.
-    await createInstallationToken(env, installationId);
+    if (!installation) {
+      return apiJson(request, {
+        error: appInstallations.length > 1
+          ? "Sua conta tem mais de uma instalação deste GitHub App. Remova instalações duplicadas ou entre em contato com o suporte."
+          : "Não encontramos uma instalação deste GitHub App vinculada à conta GitHub que autorizou a conexão. Confirme a instalação e tente novamente.",
+      }, 403);
+    }
+
+    await createInstallationToken(env, String(installation.id));
     const connection = await signPayload({
       uid: pending.uid,
-      installationId,
+      installationId: String(installation.id),
       exp: Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60,
     }, secret);
     returnUrl.searchParams.set("proofloop_connection", connection);
