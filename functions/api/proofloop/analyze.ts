@@ -140,6 +140,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
         if (blob.content.trim()) { sourceFiles.push(blob); totalBytes += size; }
       }
     }
+    skippedFiles = Math.max(0, allPaths.length - sourceFiles.length);
     if (!sourceFiles.length) return apiJson(request, { error: "Não encontrei arquivos de código compatíveis para analisar nesta branch." }, 422);
     const staticScan = runStaticScan(allPaths, sourceFiles, totalBytes, skippedFiles);
     const userKey = await createUsageUserKeyFromDeviceId(uid);
@@ -160,7 +161,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
       aiFiles.push({ path: file.path, content: excerpt });
       aiBytes += new TextEncoder().encode(excerpt).byteLength;
     }
-    const sourceBundle = aiFiles.map((file) => `===== FILE: ${file.path} =====\\n${file.content}`).join("\\n\\n");
+    const sourceBundle = aiFiles.map((file) => `===== FILE: ${file.path} =====\n${file.content}`).join("\n\n");
     const inventory = staticScan.inventory;
     const automatedFindings = staticScan.findings;
     const systemPrompt = [
