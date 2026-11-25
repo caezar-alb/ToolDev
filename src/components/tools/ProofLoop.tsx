@@ -136,7 +136,7 @@ export const ProofLoop: React.FC = () => {
     if (!selectedRepo || !selectedBranch || !connectionToken) return;
     setBusy(true);
     setReport(null);
-    setNotice('Lendo os arquivos autorizados do repositório e preparando a análise com Groq...');
+    setNotice('Percorrendo o repositório, verificando referências e preparando um contexto compacto para a Groq...');
     try {
       const headers = await apiHeaders();
       const response = await fetch(`${API_BASE}/api/proofloop/analyze`, {
@@ -243,13 +243,18 @@ export const ProofLoop: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
               <span className="rounded-full border border-[#00e676]/30 bg-[#00e676]/5 px-2.5 py-1 text-[#00e676]">Análise estática · Groq</span>
               <span>{report.repository} · {report.branch}</span>
-              <span>{report.scope?.filesAnalyzed || 0} arquivos examinados</span>
+              <span>{report.scope?.filesAnalyzed || 0} arquivos lidos · {report.scope?.filesFound || 0} encontrados</span>
             </div>
             <p className="text-sm leading-6 text-neutral-200">{report.summary}</p>
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Projeto</p><p className="mt-1 text-sm font-semibold">{report.projectType}</p></div>
               <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Risco geral</p><p className="mt-1 text-sm font-semibold uppercase">{report.overallRisk}</p></div>
               <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Achados</p><p className="mt-1 text-sm font-semibold">{report.findings?.length || 0}</p></div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Lidos pelo scanner</p><p className="mt-1 text-sm font-semibold">{report.scope?.filesAnalyzed || 0}</p></div>
+              <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Trechos enviados à IA</p><p className="mt-1 text-sm font-semibold">{report.scope?.filesSentToAI || 0}</p></div>
+              <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Ignorados / não lidos</p><p className="mt-1 text-sm font-semibold">{report.scope?.filesSkipped || 0}</p></div>
             </div>
             {!!report.stack?.length && <p className="text-xs text-neutral-400">Stack: {report.stack.join(' · ')}</p>}
             {report.findings?.length ? (
@@ -269,7 +274,7 @@ export const ProofLoop: React.FC = () => {
               </div>
             ) : <p className="rounded-xl border border-[#333] p-4 text-sm text-neutral-400">Nenhum problema demonstrável foi identificado nos arquivos examinados.</p>}
             <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100/80">
-              Esta etapa analisou estaticamente o código enviado à Groq. Não executou o projeto nem testes de navegador. Docker/Playwright será a próxima etapa.
+              O scanner percorreu os arquivos compatíveis listados acima; a Groq recebeu apenas uma seleção compacta de trechos e os resultados automáticos. Não executou o projeto nem testes de navegador. Docker/Playwright será a próxima etapa.
             </div>
           </div>
         )}
