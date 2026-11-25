@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
   }
 
   try {
-    const pending = await verifyPayload<{ uid: string; returnUrl: string; exp: number }>(state, secret);
+    const pending = await verifyPayload<{ uid: string; returnUrl: string; installationId?: string; exp: number }>(state, secret);
     if (!pending?.uid || !pending.returnUrl) return apiJson(request, { error: "A sessão de conexão expirou. Volte ao ProofLoop e tente novamente." }, 400);
 
     const returnUrl = new URL(pending.returnUrl);
@@ -52,8 +52,9 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
     if (!installationsResponse.ok) return apiJson(request, { error: "Não foi possível confirmar as instalações na conta GitHub autorizada." }, 403);
     const installations = await installationsResponse.json() as { installations?: Array<{ id: number; app_id: number }> };
     const appInstallations = (installations.installations || []).filter((item) => String(item.app_id) === appId);
-    const installation = requestedInstallationId
-      ? appInstallations.find((item) => String(item.id) === requestedInstallationId)
+    const expectedInstallationId = requestedInstallationId || pending.installationId || "";
+    const installation = expectedInstallationId
+      ? appInstallations.find((item) => String(item.id) === expectedInstallationId)
       : appInstallations.length === 1 ? appInstallations[0] : undefined;
 
     if (!installation) {
