@@ -26,7 +26,7 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
     if (returnUrl.protocol !== "https:" || !(
       returnUrl.hostname === "ai.studio" ||
       returnUrl.hostname === "tooldev-35l.pages.dev" ||
-      /^ais-dev-[a-z0-9-]+\\.us-east1\\.run\\.app$/i.test(returnUrl.hostname) ||
+      /^ais-dev-[a-z0-9-]+\.us-east1\.run\.app$/i.test(returnUrl.hostname) ||
       returnUrl.hostname.endsWith(".aistudio.google.com") ||
       returnUrl.hostname.endsWith(".googleusercontent.com")
     )) return apiJson(request, { error: "Origem de retorno não autorizada." }, 400);
