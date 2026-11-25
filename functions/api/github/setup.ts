@@ -39,6 +39,7 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
     }, secret);
     const authorizeUrl = new URL("https://github.com/login/oauth/authorize");
     authorizeUrl.searchParams.set("client_id", clientId);
+    authorizeUrl.searchParams.set("redirect_uri", "https://tooldev-35l.pages.dev/api/github/callback");
     authorizeUrl.searchParams.set("state", oauthState);
     return Response.redirect(authorizeUrl.toString(), 302);
   } catch (error) {
