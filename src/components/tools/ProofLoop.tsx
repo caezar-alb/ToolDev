@@ -274,7 +274,7 @@ export const ProofLoop: React.FC = () => {
               </div>
             ) : <p className="rounded-xl border border-[#333] p-4 text-sm text-neutral-400">Nenhum problema demonstrável foi identificado nos arquivos examinados.</p>}
             <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100/80">
-              O scanner percorreu os arquivos compatíveis listados acima; a Groq recebeu apenas uma seleção compacta de trechos e os resultados automáticos. Não executou o projeto nem testes de navegador. Docker/Playwright será a próxima etapa.
+              O scanner percorreu os arquivos de código compatíveis dentro dos limites informados; a Groq recebeu uma seleção compacta que prioriza manifesto, configurações, estilos, componentes e lógica. A revisão considera design no código, código possivelmente não utilizado, funções/handlers e segurança. Isso não equivale a revisar semanticamente todos os arquivos nem observar a interface renderizada: sem execução, não confirma aparência visual, funcionamento real dos botões ou explorabilidade de vulnerabilidades. Testes dinâmicos e screenshots exigem um executor isolado (Playwright).
             </div>
           </div>
         )}
