@@ -19,7 +19,7 @@ function allowedOrigin(origin: string): boolean {
   if (origin === "https://tooldev-35l.pages.dev" || origin === "https://ai.studio") return true;
   try {
     const url = new URL(origin);
-    const isGoogleAiStudioPreview = /^ais-dev-[a-z0-9-]+\\.us-east1\\.run\\.app$/i.test(url.hostname);
+    const isGoogleAiStudioPreview = /^ais-dev-[a-z0-9-]+\.us-east1\.run\.app$/i.test(url.hostname);
     return url.protocol === "https:" && (
       isGoogleAiStudioPreview ||
       url.hostname.endsWith(".aistudio.google.com") ||
