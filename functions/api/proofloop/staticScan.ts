@@ -40,7 +40,6 @@ function resolveImport(from: string, specifier: string, paths: Set<string>): boo
 }
 
 export function runStaticScan(allPaths: string[], files: SourceFile[], bytesRead: number, skippedFiles: number): StaticScanResult {
-  const paths = new Set(allPaths.map(normalizePath));
   const codeFiles = files.filter((file) => /\.(tsx?|jsx?|mjs|cjs)$/i.test(file.path));
   const findings: Finding[] = [];
   const add = (finding: Finding) => {
@@ -66,7 +65,6 @@ export function runStaticScan(allPaths: string[], files: SourceFile[], bytesRead
   }
 
   const pathSet = new Set(allPaths.map(normalizePath));
-  const imports = new Map<string, Set<string>>();
   const allText = new Map<string, string>();
   let importCount = 0;
   let unresolvedCount = 0;
@@ -75,12 +73,10 @@ export function runStaticScan(allPaths: string[], files: SourceFile[], bytesRead
   for (const file of files) {
     const code = stripComments(file.content);
     allText.set(file.path, code);
-    const importSet = new Set<string>();
     const importPattern = /(?:import\s+(?:[\s\S]*?\s+from\s+)?|export\s+[\s\S]*?\s+from\s+|require\s*\(|import\s*\()\s*["']([^"']+)["']/g;
     for (const match of code.matchAll(importPattern)) {
       const specifier = match[1];
       importCount++;
-      importSet.add(specifier);
       if (specifier.startsWith(".") && !resolveImport(file.path, specifier, pathSet)) {
         unresolvedCount++;
         add({ title: "Import local não encontrado no repositório", severity: "high", category: "dependency", file: file.path, evidence: `Referência: ${specifier}`, impact: "O bundler ou runtime pode falhar ao resolver este módulo.", recommendation: "Corrija o caminho ou restaure o arquivo ausente; confira também aliases configurados.", confidence: "high" });
@@ -92,7 +88,6 @@ export function runStaticScan(allPaths: string[], files: SourceFile[], bytesRead
         }
       }
     }
-    imports.set(file.path, importSet);
   }
 
   const allCode = codeFiles.map((file) => allText.get(file.path) || "").join("\n");
