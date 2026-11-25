@@ -49,6 +49,13 @@ function isSourceFile(path: string): boolean {
     || /\.(tsx?|jsx?|mjs|cjs|html|css|scss)$/i.test(path);
 }
 
+function redactSecrets(value: string): string {
+  return value
+    .replace(/((?:api[_-]?key|client[_-]?secret|secret|access[_-]?token|auth[_-]?token|password|private[_-]?key|authorization)\\s*[:=]\\s*)(["'`])[^"'`\\r\\n]{8,}\\2/gi, "$1$2[REDACTED]$2")
+    .replace(/\\bgh[pousr]_[A-Za-z0-9]{20,}\\b/g, "[REDACTED_GITHUB_TOKEN]")
+    .replace(/\\bsk-[A-Za-z0-9_-]{20,}\\b/g, "[REDACTED_API_KEY]");
+}
+
 function normalizeFindings(value: unknown): RecordValue[] {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 30).filter(isRecord).map((item) => ({
@@ -103,7 +110,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     if (tree.truncated) return apiJson(request, { error: "Este repositório é grande demais para a primeira versão do ProofLoop. Vamos ampliar o limite de leitura em uma próxima etapa." }, 413);
 
     const candidates = (tree.tree || [])
-      .filter((item: any) => item.type === "blob" && typeof item.path === "string" && /^[a-f0-9]{40}$/i.test(item.sha || "") && isSourceFile(item.path))
+      .filter((item: any) => item.type === "blob" && typeof item.path === "string" && Number(item.size) <= 12000 && /^[a-f0-9]{40}$/i.test(item.sha || "") && isSourceFile(item.path))
       .sort((a: any, b: any) => {
         const priority = (path: string) => path === "package.json" ? 0 : path === "README.md" ? 1 : /(^|\/)(src|app|pages)\//.test(path) ? 2 : 3;
         return priority(a.path) - priority(b.path) || a.path.localeCompare(b.path);
