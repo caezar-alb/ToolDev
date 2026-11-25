@@ -1,4 +1,5 @@
 export const AI_USAGE_LIMIT = 7;
+export const PROOFLOOP_USAGE_LIMIT = 1;
 export const BACKGROUND_REMOVAL_USAGE_LIMIT = 15;
 export const ASSET_ORGANIZER_USAGE_LIMIT = 7;
 export const AI_USAGE_WINDOW_SECONDS = 24 * 60 * 60;
@@ -18,6 +19,7 @@ const USAGE_DEVICE_COOKIE = "forge_device";
 function getToolLimit(tool: AiUsageTool): number {
   if (tool === "background-removal") return BACKGROUND_REMOVAL_USAGE_LIMIT;
   if (tool === "asset-organizer") return ASSET_ORGANIZER_USAGE_LIMIT;
+  if (tool === "proofloop") return PROOFLOOP_USAGE_LIMIT;
   return AI_USAGE_LIMIT;
 }
 export function readUsageDeviceId(request: Request): string | null {
