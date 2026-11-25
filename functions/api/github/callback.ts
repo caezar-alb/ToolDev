@@ -43,10 +43,14 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
       returnUrl.hostname.endsWith(".googleusercontent.com")
     )) return apiJson(request, { error: "Origem de retorno não autorizada." }, 400);
 
-    const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
+    const tokenUrl = new URL("https://github.com/login/oauth/access_token");
+    tokenUrl.searchParams.set("client_id", clientId);
+    tokenUrl.searchParams.set("client_secret", secret);
+    tokenUrl.searchParams.set("code", code);
+    tokenUrl.searchParams.set("redirect_uri", "https://tooldev-35l.pages.dev/api/github/callback");
+    const tokenResponse = await fetch(tokenUrl.toString(), {
       method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": "ForgeDev-ProofLoop" },
-      body: new URLSearchParams({ client_id: clientId, client_secret: secret, code }),
+      headers: { Accept: "application/json", "User-Agent": "ForgeDev-ProofLoop" },
     });
     const tokenData = await readGithubJson<{ access_token?: string }>(tokenResponse, "A troca do código OAuth no GitHub");
     if (!tokenResponse.ok || !tokenData.access_token) {
