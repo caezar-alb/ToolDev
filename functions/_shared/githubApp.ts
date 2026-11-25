@@ -79,7 +79,11 @@ export async function verifyPayload<T extends Record<string, any>>(token: string
   } catch { return null; }
 }
 
-function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {\n  return bytes.slice().buffer as ArrayBuffer;\n}\n\nfunction derLength(length: number): Uint8Array {
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  return bytes.slice().buffer as ArrayBuffer;
+}
+
+function derLength(length: number): Uint8Array {
   if (length < 128) return new Uint8Array([length]);
   const bytes: number[] = [];
   let value = length;
