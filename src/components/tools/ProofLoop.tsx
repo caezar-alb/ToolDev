@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Github, GitBranch, Search, ShieldCheck, Play, Clock3, LockKeyhole, AlertCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Github, GitBranch, Search, ShieldCheck, Play, Clock3, LockKeyhole, AlertCircle, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 type Repository = {
@@ -10,7 +10,11 @@ type Repository = {
   private: boolean;
   default_branch: string;
   updated_at: string;
+  html_url?: string;
 };
+
+const API_BASE = (import.meta.env.VITE_FORGEDEV_API_BASE || 'https://tooldev-35l.pages.dev').replace(/\/$/, '');
+const CONNECTION_KEY = 'forgedev_proofloop_github_connection';
 
 export const ProofLoop: React.FC = () => {
   const { user, loading, openAuthModal } = useAuth();
@@ -20,11 +24,68 @@ export const ProofLoop: React.FC = () => {
   const [selectedBranch, setSelectedBranch] = useState('');
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
+  const [connectionToken, setConnectionToken] = useState('');
   const [notice, setNotice] = useState('Conecte o GitHub para selecionar um repositório. As análises só começam quando você clicar em “Iniciar análise”.');
 
   const filteredRepositories = useMemo(() => repositories.filter((repo) =>
     repo.full_name.toLowerCase().includes(query.toLowerCase())
   ), [repositories, query]);
+
+  const apiHeaders = async () => {
+    if (!user) throw new Error('Entre na ForgeDev para continuar.');
+    const idToken = await user.getIdToken();
+    return {
+      Authorization: `Bearer ${idToken}`,
+      'X-ProofLoop-Connection': connectionToken,
+      'Content-Type': 'application/json',
+    };
+  };
+
+  const loadRepositories = async (token = connectionToken) => {
+    if (!user || !token) return;
+    setBusy(true);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch(`${API_BASE}/api/github/repositories`, {
+        headers: { Authorization: `Bearer ${idToken}`, 'X-ProofLoop-Connection': token },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Não foi possível carregar seus repositórios.');
+      setRepositories(data.repositories || []);
+      setNotice((data.repositories || []).length
+        ? 'GitHub conectado. Selecione um repositório para carregar suas branches.'
+        : 'GitHub conectado, mas esta instalação ainda não tem repositórios autorizados. Edite a instalação do ProofLoop no GitHub e selecione os repositórios.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Falha ao carregar repositórios.');
+      if (error instanceof Error && /Conecte novamente|sessão ForgeDev inválida/i.test(error.message)) {
+        localStorage.removeItem(CONNECTION_KEY);
+        setConnectionToken('');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const returnedConnection = params.get('proofloop_connection');
+    if (returnedConnection) {
+      localStorage.setItem(CONNECTION_KEY, returnedConnection);
+      setConnectionToken(returnedConnection);
+      params.delete('proofloop_connection');
+      const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, document.title, cleanUrl);
+      setNotice('Conexão GitHub concluída. Carregando os repositórios autorizados...');
+    } else {
+      setConnectionToken(localStorage.getItem(CONNECTION_KEY) || '');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user && connectionToken) void loadRepositories(connectionToken);
+  // loadRepositories intentionally follows the signed connection token and current ForgeDev session.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid, connectionToken]);
 
   const connectGitHub = async () => {
     if (!user) {
@@ -32,19 +93,46 @@ export const ProofLoop: React.FC = () => {
       return;
     }
     setBusy(true);
-    setNotice('A integração GitHub App ainda precisa ser configurada no ambiente ForgeDev.');
-    setBusy(false);
+    setNotice('Preparando a conexão segura com o GitHub...');
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch(`${API_BASE}/api/github/connect`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${idToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ returnUrl: window.location.href }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.url) throw new Error(data.error || 'Não foi possível iniciar a conexão com o GitHub.');
+      window.location.assign(data.url);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Falha ao iniciar a conexão com o GitHub.');
+      setBusy(false);
+    }
   };
 
   const loadBranches = async (repo: Repository) => {
     setSelectedRepo(repo);
-    setSelectedBranch(repo.default_branch);
-    setBranches([repo.default_branch]);
-    setNotice('A listagem de branches será habilitada após configurar a GitHub App e o endpoint seguro no backend.');
+    setSelectedBranch('');
+    setBranches([]);
+    setBusy(true);
+    try {
+      const headers = await apiHeaders();
+      const response = await fetch(`${API_BASE}/api/github/branches?repository=${encodeURIComponent(repo.full_name)}`, { headers });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Não foi possível carregar as branches.');
+      const names = (data.branches || []).map((branch: { name: string }) => branch.name);
+      setBranches(names);
+      setSelectedBranch(names.includes(repo.default_branch) ? repo.default_branch : (names[0] || ''));
+      setNotice(names.length ? `Branches de ${repo.full_name} carregadas. A análise continua sendo manual.` : 'Este repositório não possui branches disponíveis.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Falha ao carregar branches.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const startAnalysis = () => {
-    setNotice('A execução ainda não está habilitada. O motor isolado Docker/Playwright será conectado após configurar a infraestrutura de workers.');
+    setNotice('A conexão GitHub e a seleção de repositório estão prontas. A execução isolada Docker/Playwright e a geração do relatório ainda precisam ser implantadas; nenhuma análise será simulada.');
   };
 
   return (
@@ -56,7 +144,7 @@ export const ProofLoop: React.FC = () => {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-3xl font-black tracking-tight sm:text-4xl">ProofLoop</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Laboratório de QA autônomo para explorar aplicações, encontrar falhas e explicar como corrigi-las.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Laboratório de QA para explorar aplicações, encontrar falhas e explicar como corrigi-las.</p>
           </div>
           <div className="flex items-center gap-2 text-xs text-neutral-400"><ShieldCheck className="h-4 w-4 text-[#00e676]" /> Somente leitura · análise manual</div>
         </div>
@@ -79,36 +167,43 @@ export const ProofLoop: React.FC = () => {
         <div className="rounded-2xl border border-[#2a2a2a] bg-[#191919] p-5 sm:p-6">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#252525]"><Github className="h-6 w-6" /></div>
-            <div><h2 className="font-bold">Seus repositórios</h2><p className="text-xs text-neutral-500">Importação diretamente do GitHub</p></div>
+            <div><h2 className="font-bold">Seus repositórios</h2><p className="text-xs text-neutral-500">Importação dos repositórios autorizados na GitHub App</p></div>
           </div>
-          <button onClick={connectGitHub} disabled={busy || loading} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#00e676] px-4 py-3 text-sm font-bold text-black transition hover:bg-[#00c968] disabled:opacity-50">
-            <Github className="h-4 w-4" /> Conectar GitHub
+          <button onClick={connectionToken ? () => void loadRepositories() : connectGitHub} disabled={busy || loading} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#00e676] px-4 py-3 text-sm font-bold text-black transition hover:bg-[#00c968] disabled:opacity-50">
+            {busy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Github className="h-4 w-4" />}
+            {connectionToken ? 'Atualizar repositórios' : 'Conectar GitHub'}
           </button>
           <div className="relative mt-5">
             <Search className="absolute left-3 top-3 h-4 w-4 text-neutral-500" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar repositório..." className="w-full rounded-xl border border-[#333] bg-[#111] py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#00e676]" />
           </div>
-          <div className="mt-4 rounded-xl border border-dashed border-[#383838] p-6 text-center">
-            <Github className="mx-auto h-8 w-8 text-neutral-600" />
-            <p className="mt-3 text-sm font-semibold text-neutral-300">Nenhum repositório carregado</p>
-            <p className="mt-1 text-xs leading-5 text-neutral-500">Após configurar a GitHub App, seus repositórios autorizados aparecerão aqui.</p>
-          </div>
-          {repositories.length > 0 && <div className="mt-4 space-y-2">{filteredRepositories.map((repo) => (
-            <button key={repo.id} onClick={() => void loadBranches(repo)} className="flex w-full items-center justify-between rounded-xl border border-[#333] bg-[#141414] p-3 text-left hover:border-[#00e676]/50">
-              <span><span className="block text-sm font-semibold">{repo.full_name}</span><span className="text-xs text-neutral-500">{repo.description || 'Sem descrição'}</span></span>
-              {repo.private ? <LockKeyhole className="h-4 w-4 text-neutral-500" /> : <Github className="h-4 w-4 text-neutral-500" />}
-            </button>
-          ))}</div>}
+          {repositories.length === 0 ? (
+            <div className="mt-4 rounded-xl border border-dashed border-[#383838] p-6 text-center">
+              <Github className="mx-auto h-8 w-8 text-neutral-600" />
+              <p className="mt-3 text-sm font-semibold text-neutral-300">Nenhum repositório carregado</p>
+              <p className="mt-1 text-xs leading-5 text-neutral-500">Conecte o GitHub e autorize os repositórios que deseja analisar.</p>
+            </div>
+          ) : (
+            <div className="mt-4 max-h-[420px] space-y-2 overflow-y-auto">
+              {filteredRepositories.map((repo) => (
+                <button key={repo.id} onClick={() => void loadBranches(repo)} disabled={busy} className={`flex w-full items-center justify-between rounded-xl border p-3 text-left transition hover:border-[#00e676]/50 ${selectedRepo?.id === repo.id ? 'border-[#00e676]/60 bg-[#00e676]/5' : 'border-[#333] bg-[#141414]'}`}>
+                  <span className="min-w-0"><span className="block truncate text-sm font-semibold">{repo.full_name}</span><span className="block truncate text-xs text-neutral-500">{repo.description || 'Sem descrição'}</span></span>
+                  {repo.private ? <LockKeyhole className="ml-3 h-4 w-4 shrink-0 text-neutral-500" /> : <Github className="ml-3 h-4 w-4 shrink-0 text-neutral-500" />}
+                </button>
+              ))}
+              {filteredRepositories.length === 0 && <p className="p-4 text-center text-sm text-neutral-500">Nenhum repositório corresponde à busca.</p>}
+            </div>
+          )}
         </div>
 
         <div className="rounded-2xl border border-[#2a2a2a] bg-[#191919] p-5 sm:p-6">
           <div className="flex items-center gap-3"><GitBranch className="h-5 w-5 text-[#00e676]" /><h2 className="font-bold">Configurar análise</h2></div>
           <p className="mt-2 text-sm text-neutral-400">Escolha o repositório e a branch. Nenhum teste será executado automaticamente.</p>
           <label className="mt-5 block text-xs font-semibold text-neutral-400">REPOSITÓRIO</label>
-          <div className="mt-2 rounded-lg border border-[#333] bg-[#111] px-3 py-3 text-sm text-neutral-500">{selectedRepo?.full_name || 'Selecione um repositório'}</div>
+          <div className="mt-2 rounded-lg border border-[#333] bg-[#111] px-3 py-3 text-sm text-neutral-300">{selectedRepo?.full_name || 'Selecione um repositório'}</div>
           <label className="mt-4 block text-xs font-semibold text-neutral-400">BRANCH</label>
-          <select value={selectedBranch} onChange={(event) => setSelectedBranch(event.target.value)} disabled={!branches.length} className="mt-2 w-full rounded-lg border border-[#333] bg-[#111] px-3 py-3 text-sm text-neutral-200 disabled:opacity-50">
-            {branches.length ? branches.map((branch) => <option key={branch} value={branch}>{branch}</option>) : <option value="">Aguardando conexão</option>}
+          <select value={selectedBranch} onChange={(event) => setSelectedBranch(event.target.value)} disabled={!branches.length || busy} className="mt-2 w-full rounded-lg border border-[#333] bg-[#111] px-3 py-3 text-sm text-neutral-200 disabled:opacity-50">
+            {branches.length ? branches.map((branch) => <option key={branch} value={branch}>{branch}</option>) : <option value="">Aguardando seleção do repositório</option>}
           </select>
           <button onClick={startAnalysis} disabled={!selectedRepo || !selectedBranch || busy} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#00e676]/40 bg-[#00e676]/10 px-4 py-3 text-sm font-bold text-[#00e676] hover:bg-[#00e676]/15 disabled:cursor-not-allowed disabled:opacity-40">
             <Play className="h-4 w-4" /> Iniciar análise
@@ -121,7 +216,7 @@ export const ProofLoop: React.FC = () => {
 
       <div className="rounded-2xl border border-[#2a2a2a] bg-[#191919] p-5">
         <div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-neutral-500" /><h2 className="font-bold">Histórico de análises</h2></div>
-        <p className="mt-2 text-sm text-neutral-500">Suas execuções manuais e respectivos relatórios aparecerão aqui.</p>
+        <p className="mt-2 text-sm text-neutral-500">As execuções manuais e seus relatórios aparecerão aqui quando o worker de análise estiver implantado.</p>
       </div>
     </section>
   );
