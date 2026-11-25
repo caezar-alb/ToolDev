@@ -51,7 +51,7 @@ function isSourceFile(path: string): boolean {
 
 function redactSecrets(value: string): string {
   return value
-    .replace(/((?:api[_-]?key|client[_-]?secret|secret|access[_-]?token|auth[_-]?token|password|private[_-]?key|authorization)\s*[:=]\s*)(["'`])[^"'`\r\n]{8,}\\2/gi, "$1$2[REDACTED]$2")
+    .replace(/((?:api[_-]?key|client[_-]?secret|secret|access[_-]?token|auth[_-]?token|password|private[_-]?key|authorization)\s*[:=]\s*)(["'`])[^"'`\r\n]{8,}\2/gi, "$1$2[REDACTED]$2")
     .replace(/\bgh[pousr]_[A-Za-z0-9]{20,}\b/g, "[REDACTED_GITHUB_TOKEN]")
     .replace(/\bsk-[A-Za-z0-9_-]{20,}\b/g, "[REDACTED_API_KEY]");
 }
