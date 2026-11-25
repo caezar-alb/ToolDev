@@ -3,6 +3,7 @@ const encoder = new TextEncoder();
 export type GithubEnv = {
   GITHUB_APP_ID?: string;
   GITHUB_APP_SLUG?: string;
+  GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
   GITHUB_PRIVATE_KEY?: string;
 };
