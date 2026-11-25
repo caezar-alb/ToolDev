@@ -1,11 +1,12 @@
 type SourceFile = { path: string; content: string };
 type Finding = { title: string; severity: string; category: string; file: string; evidence: string; impact: string; recommendation: string; confidence: string };
 
-const SOURCE_EXTENSIONS = /\.(tsx?|jsx?|mjs|cjs|js|json|html|css|scss|md|ya?ml)$/i;
+const SOURCE_EXTENSIONS = /\.(tsx?|jsx?|mjs|cjs|js|json|html|css|scss|md|mdx|ya?ml|vue|svelte|astro|py|go|rs|java|php|rb|sql|sh|toml|ini|xml|properties)$/i;
 const IGNORE = /(^|\/)(node_modules|\.git|dist|build|coverage|\.next|\.vercel|vendor|\.turbo)(\/|$)/i;
 const MAX_FILES = 500;
 const MAX_FILE_BYTES = 120_000;
 const MAX_TOTAL_BYTES = 3_000_000;
+const NODE_BUILTINS = new Set(["assert", "buffer", "child_process", "crypto", "events", "fs", "http", "https", "os", "path", "process", "stream", "timers", "url", "util", "zlib"]);
 
 export type StaticScanResult = {
   filesFound: number;
@@ -87,7 +88,7 @@ export function runStaticScan(allPaths: string[], files: SourceFile[], bytesRead
         add({ title: "Import local não encontrado no repositório", severity: "high", category: "dependency", file: file.path, evidence: `Referência: ${specifier}`, impact: "O bundler ou runtime pode falhar ao resolver este módulo.", recommendation: "Corrija o caminho ou restaure o arquivo ausente; confira também aliases configurados.", confidence: "high" });
       } else if (!specifier.startsWith(".") && !specifier.startsWith("@/") && !specifier.startsWith("~/") && !specifier.startsWith("#")) {
         const root = specifier.startsWith("@") ? specifier.split("/").slice(0, 2).join("/") : specifier.split("/")[0];
-        if (packageFile && !declared.has(root) && !["react", "react-dom"].includes(root) && !root.startsWith("node:")) {
+        if (packageFile && !declared.has(root) && !["react", "react-dom"].includes(root) && !root.startsWith("node:") && !NODE_BUILTINS.has(root)) {
           externalMissingCount++;
           add({ title: "Import externo não declarado diretamente", severity: "low", category: "dependency", file: file.path, evidence: `Pacote importado: ${root}`, impact: "A instalação pode depender de dependência transitiva ou hoisting acidental.", recommendation: "Verifique se o pacote deve constar em dependencies/devDependencies; considere workspaces e aliases antes de alterar.", confidence: "medium" });
         }
