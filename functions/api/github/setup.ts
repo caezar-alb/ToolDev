@@ -16,14 +16,14 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
 
   try {
     const pending = await verifyPayload<{ uid: string; returnUrl: string; exp: number }>(state, secret);
-    if (!pending?.uid || !pending.returnUrl || !/^\\d{1,20}$/.test(installationId)) {
+    if (!pending?.uid || !pending.returnUrl || !/^\d{1,20}$/.test(installationId)) {
       return apiJson(request, { error: "Não foi possível validar a instalação do GitHub. Volte ao ProofLoop e tente novamente." }, 400);
     }
 
     const returnUrl = new URL(pending.returnUrl);
     const allowedReturnHost = returnUrl.hostname === "ai.studio" ||
       returnUrl.hostname === "tooldev-35l.pages.dev" ||
-      /^ais-dev-[a-z0-9-]+\\.us-east1\\.run\\.app$/i.test(returnUrl.hostname) ||
+      /^ais-dev-[a-z0-9-]+\.us-east1\.run\.app$/i.test(returnUrl.hostname) ||
       returnUrl.hostname.endsWith(".aistudio.google.com") ||
       returnUrl.hostname.endsWith(".googleusercontent.com");
     if (returnUrl.protocol !== "https:" || !allowedReturnHost) {
