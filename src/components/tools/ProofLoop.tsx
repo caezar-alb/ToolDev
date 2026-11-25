@@ -26,6 +26,7 @@ export const ProofLoop: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [connectionToken, setConnectionToken] = useState('');
   const [notice, setNotice] = useState('Conecte o GitHub para selecionar um repositório. As análises só começam quando você clicar em “Iniciar análise”.');
+  const [report, setReport] = useState<any>(null);
 
   const filteredRepositories = useMemo(() => repositories.filter((repo) =>
     repo.full_name.toLowerCase().includes(query.toLowerCase())
@@ -131,8 +132,27 @@ export const ProofLoop: React.FC = () => {
     }
   };
 
-  const startAnalysis = () => {
-    setNotice('A conexão GitHub e a seleção de repositório estão prontas. A execução isolada Docker/Playwright e a geração do relatório ainda precisam ser implantadas; nenhuma análise será simulada.');
+  const startAnalysis = async () => {
+    if (!selectedRepo || !selectedBranch || !connectionToken) return;
+    setBusy(true);
+    setReport(null);
+    setNotice('Lendo os arquivos autorizados do repositório e preparando a análise com Groq...');
+    try {
+      const headers = await apiHeaders();
+      const response = await fetch(`${API_BASE}/api/proofloop/analyze`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ repository: selectedRepo.full_name, branch: selectedBranch }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a análise.');
+      setReport(data.report);
+      setNotice('Análise estática concluída pela Groq. Os testes de navegador com Playwright ainda serão adicionados.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Falha ao analisar o repositório.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -198,7 +218,7 @@ export const ProofLoop: React.FC = () => {
 
         <div className="rounded-2xl border border-[#2a2a2a] bg-[#191919] p-5 sm:p-6">
           <div className="flex items-center gap-3"><GitBranch className="h-5 w-5 text-[#00e676]" /><h2 className="font-bold">Configurar análise</h2></div>
-          <p className="mt-2 text-sm text-neutral-400">Escolha o repositório e a branch. Nenhum teste será executado automaticamente.</p>
+          <p className="mt-2 text-sm text-neutral-400">Escolha o repositório e a branch. A análise estática com Groq começa somente após seu clique.</p>
           <label className="mt-5 block text-xs font-semibold text-neutral-400">REPOSITÓRIO</label>
           <div className="mt-2 rounded-lg border border-[#333] bg-[#111] px-3 py-3 text-sm text-neutral-300">{selectedRepo?.full_name || 'Selecione um repositório'}</div>
           <label className="mt-4 block text-xs font-semibold text-neutral-400">BRANCH</label>
@@ -215,8 +235,44 @@ export const ProofLoop: React.FC = () => {
       </div>
 
       <div className="rounded-2xl border border-[#2a2a2a] bg-[#191919] p-5">
-        <div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-neutral-500" /><h2 className="font-bold">Histórico de análises</h2></div>
-        <p className="mt-2 text-sm text-neutral-500">As execuções manuais e seus relatórios aparecerão aqui quando o worker de análise estiver implantado.</p>
+        <div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-neutral-500" /><h2 className="font-bold">Relatório da análise</h2></div>
+        {!report ? (
+          <p className="mt-2 text-sm text-neutral-500">O relatório da análise atual aparecerá aqui após a execução.</p>
+        ) : (
+          <div className="mt-4 space-y-4">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
+              <span className="rounded-full border border-[#00e676]/30 bg-[#00e676]/5 px-2.5 py-1 text-[#00e676]">Análise estática · Groq</span>
+              <span>{report.repository} · {report.branch}</span>
+              <span>{report.scope?.filesAnalyzed || 0} arquivos examinados</span>
+            </div>
+            <p className="text-sm leading-6 text-neutral-200">{report.summary}</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Projeto</p><p className="mt-1 text-sm font-semibold">{report.projectType}</p></div>
+              <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Risco geral</p><p className="mt-1 text-sm font-semibold uppercase">{report.overallRisk}</p></div>
+              <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Achados</p><p className="mt-1 text-sm font-semibold">{report.findings?.length || 0}</p></div>
+            </div>
+            {!!report.stack?.length && <p className="text-xs text-neutral-400">Stack: {report.stack.join(' · ')}</p>}
+            {report.findings?.length ? (
+              <div className="space-y-3">
+                {report.findings.map((finding: any, index: number) => (
+                  <article key={index} className="rounded-xl border border-[#333] bg-[#141414] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold">{finding.title}</h3>
+                      <span className="rounded-full border border-[#444] px-2 py-1 text-[10px] uppercase text-neutral-300">{finding.severity}</span>
+                    </div>
+                    <p className="mt-2 text-xs text-neutral-500">{finding.category}{finding.file ? ` · ${finding.file}` : ''} · confiança {finding.confidence}</p>
+                    {finding.evidence && <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-neutral-300">{finding.evidence}</p>}
+                    {finding.impact && <p className="mt-2 text-sm leading-6 text-neutral-400">Impacto: {finding.impact}</p>}
+                    {finding.recommendation && <p className="mt-2 text-sm leading-6 text-[#b8f5d2]">Como corrigir: {finding.recommendation}</p>}
+                  </article>
+                ))}
+              </div>
+            ) : <p className="rounded-xl border border-[#333] p-4 text-sm text-neutral-400">Nenhum problema demonstrável foi identificado nos arquivos examinados.</p>}
+            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100/80">
+              Esta etapa analisou estaticamente o código enviado à Groq. Não executou o projeto nem testes de navegador. Docker/Playwright será a próxima etapa.
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
