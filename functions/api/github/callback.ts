@@ -1,4 +1,4 @@
-import { apiJson, safeError, signPayload, verifyPayload, type GithubEnv } from "../../_shared/githubApp";
+import { apiJson, createInstallationToken, safeError, signPayload, verifyPayload, type GithubEnv } from "../../_shared/githubApp";
 
 type Env = GithubEnv;
 type Context = { request: Request; env: Env };
@@ -22,6 +22,9 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
       returnUrl.hostname.endsWith(".googleusercontent.com")
     )) return apiJson(request, { error: "Origem de retorno não autorizada." }, 400);
 
+    // Confirma que o installation_id realmente pertence a esta GitHub App antes de
+    // emitir a credencial de conexão vinculada ao usuário autenticado no ForgeDev.
+    await createInstallationToken(env, installationId);
     const connection = await signPayload({
       uid: pending.uid,
       installationId,
