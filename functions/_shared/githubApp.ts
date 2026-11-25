@@ -71,7 +71,7 @@ export async function verifyPayload<T extends Record<string, any>>(token: string
   const [body, signature, extra] = token.split(".");
   if (!body || !signature || extra) return null;
   try {
-    const valid = await crypto.subtle.verify("HMAC", await hmacKey(secret), decodeBase64Url(signature), encoder.encode(body));
+    const valid = await crypto.subtle.verify("HMAC", await hmacKey(secret), toArrayBuffer(decodeBase64Url(signature)), encoder.encode(body));
     if (!valid) return null;
     const payload = JSON.parse(new TextDecoder().decode(decodeBase64Url(body))) as T;
     if (typeof payload.exp !== "number" || payload.exp < Math.floor(Date.now() / 1000)) return null;
@@ -79,7 +79,7 @@ export async function verifyPayload<T extends Record<string, any>>(token: string
   } catch { return null; }
 }
 
-function derLength(length: number): Uint8Array {
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {\n  return bytes.slice().buffer as ArrayBuffer;\n}\n\nfunction derLength(length: number): Uint8Array {
   if (length < 128) return new Uint8Array([length]);
   const bytes: number[] = [];
   let value = length;
@@ -121,7 +121,7 @@ export async function createAppJwt(env: GithubEnv): Promise<string> {
   const header = base64Url(encoder.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
   const payload = base64Url(encoder.encode(JSON.stringify({ iat: now - 30, exp: now + 8 * 60, iss: appId })));
   const unsigned = header + "." + payload;
-  const key = await crypto.subtle.importKey("pkcs8", pemToPkcs8(privateKey), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("pkcs8", toArrayBuffer(pemToPkcs8(privateKey)), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
   const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, encoder.encode(unsigned)));
   return unsigned + "." + base64Url(signature);
 }
