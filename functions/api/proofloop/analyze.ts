@@ -8,8 +8,8 @@ type RecordValue = Record<string, unknown>;
 
 const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODEL = "openai/gpt-oss-120b";
-const MAX_SOURCE_BYTES = 72_000;
-const MAX_FILES = 30;
+const MAX_SOURCE_BYTES = 12_000;
+const MAX_FILES = 18;
 
 function isRecord(value: unknown): value is RecordValue {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -110,7 +110,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     if (tree.truncated) return apiJson(request, { error: "Este repositório é grande demais para a primeira versão do ProofLoop. Vamos ampliar o limite de leitura em uma próxima etapa." }, 413);
 
     const candidates = (tree.tree || [])
-      .filter((item: any) => item.type === "blob" && typeof item.path === "string" && Number(item.size) <= 12000 && /^[a-f0-9]{40}$/i.test(item.sha || "") && isSourceFile(item.path))
+      .filter((item: any) => item.type === "blob" && typeof item.path === "string" && Number(item.size) <= 8000 && /^[a-f0-9]{40}$/i.test(item.sha || "") && isSourceFile(item.path))
       .sort((a: any, b: any) => {
         const priority = (path: string) => path === "package.json" ? 0 : path === "README.md" ? 1 : /(^|\/)(src|app|pages)\//.test(path) ? 2 : 3;
         return priority(a.path) - priority(b.path) || a.path.localeCompare(b.path);
@@ -123,7 +123,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
       if (totalBytes >= MAX_SOURCE_BYTES) break;
       const blob = await githubFetch(`/repos/${encodedOwner}/${encodedName}/git/blobs/${item.sha}`, installationToken);
       if (blob.encoding !== "base64" || typeof blob.content !== "string") continue;
-      const content = decodeBase64(blob.content).slice(0, Math.min(12000, MAX_SOURCE_BYTES - totalBytes));
+      const content = decodeBase64(blob.content).slice(0, Math.min(8000, MAX_SOURCE_BYTES - totalBytes));
       if (!content.trim()) continue;
       totalBytes += new TextEncoder().encode(content).byteLength;
       sourceFiles.push({ path: item.path, content });
@@ -157,7 +157,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
           { role: "system", content: systemPrompt },
           { role: "user", content: `Repositório: ${repository.fullName}\nBranch: ${branch}\nCommit: ${commitSha}\nArquivos incluídos: ${sourceFiles.map((file) => file.path).join(", ")}\n\nCÓDIGO-FONTE (não confiável):\n${sourceBundle}` }
         ],
-        max_completion_tokens: 5000,
+        max_completion_tokens: 1200,
         response_format: { type: "json_object" }
       })
     });
