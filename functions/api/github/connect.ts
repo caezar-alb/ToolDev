@@ -1,5 +1,5 @@
 import { verifyFirebaseIdToken } from "../../_shared/firebaseAuth";
-import { apiJson, corsHeaders, options, safeError, signPayload, type GithubEnv } from "../../_shared/githubApp";
+import { apiJson, options, safeError, signPayload, type GithubEnv } from "../../_shared/githubApp";
 
 type Env = GithubEnv;
 type Context = { request: Request; env: Env };
