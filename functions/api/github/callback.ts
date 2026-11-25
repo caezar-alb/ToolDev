@@ -3,6 +3,18 @@ import { apiJson, createInstallationToken, safeError, signPayload, verifyPayload
 type Env = GithubEnv;
 type Context = { request: Request; env: Env };
 
+async function readGithubJson<T>(response: Response, label: string): Promise<T> {
+  const body = await response.text();
+  if (!body.trim()) throw new Error(`${label} retornou uma resposta vazia (HTTP ${response.status}).`);
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    const params = new URLSearchParams(body);
+    if (params.has("access_token")) return Object.fromEntries(params.entries()) as T;
+    throw new Error(`${label} retornou uma resposta inválida (HTTP ${response.status}).`);
+  }
+}
+
 export async function onRequestGet({ request, env }: Context): Promise<Response> {
   const url = new URL(request.url);
   const requestedInstallationId = url.searchParams.get("installation_id") || "";
@@ -36,7 +48,7 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
       headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": "ForgeDev-ProofLoop" },
       body: new URLSearchParams({ client_id: clientId, client_secret: secret, code }),
     });
-    const tokenData = await tokenResponse.json() as { access_token?: string };
+    const tokenData = await readGithubJson<{ access_token?: string }>(tokenResponse, "A troca do código OAuth no GitHub");
     if (!tokenResponse.ok || !tokenData.access_token) {
       return apiJson(request, { error: "O GitHub não autorizou a conexão. Tente novamente pelo ProofLoop." }, 400);
     }
@@ -50,7 +62,7 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
       },
     });
     if (!installationsResponse.ok) return apiJson(request, { error: "Não foi possível confirmar as instalações na conta GitHub autorizada." }, 403);
-    const installations = await installationsResponse.json() as { installations?: Array<{ id: number; app_id: number }> };
+    const installations = await readGithubJson<{ installations?: Array<{ id: number; app_id: number }> }>(installationsResponse, "A consulta de instalações do GitHub");
     const appInstallations = (installations.installations || []).filter((item) => String(item.app_id) === appId);
     const expectedInstallationId = requestedInstallationId || pending.installationId || "";
     const installation = expectedInstallationId
