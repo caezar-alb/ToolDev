@@ -18,6 +18,7 @@ export type StaticScanResult = {
   findings: Finding[];
   packageSummary: string;
   graphSummary: string;
+  visualSummary: string;
 };
 
 function normalizePath(path: string): string {
@@ -124,6 +125,27 @@ export function runStaticScan(allPaths: string[], files: SourceFile[], bytesRead
     }
   }
 
+
+  // Sinais de segurança: são triagem estática, não prova automática de explorabilidade.
+  for (const file of files) {
+    const code = allText.get(file.path) || "";
+    const securityChecks: Array<{ pattern: RegExp; title: string; severity: string; evidence: (m: RegExpMatchArray) => string; impact: string; recommendation: string }> = [
+      { pattern: /\beval\s*\(/g, title: "Uso de eval requer revisão de segurança", severity: "medium", evidence: m => m[0], impact: "Executar strings como código pode abrir caminho para injeção se a entrada for controlável por usuário.", recommendation: "Remova eval quando possível; se indispensável, demonstre que a origem é confiável e validada." },
+      { pattern: /dangerouslySetInnerHTML\s*=|\.innerHTML\s*=/g, title: "Inserção de HTML exige validação contra XSS", severity: "medium", evidence: m => m[0], impact: "HTML não confiável inserido diretamente pode permitir execução de scripts no navegador.", recommendation: "Prefira renderização segura; sanitize conteúdo não confiável com biblioteca apropriada e valide a origem." },
+      { pattern: /(?:api[_-]?key|client[_-]?secret|private[_-]?key|access[_-]?token)\s*[:=]\s*["'][A-Za-z0-9_\-\/+]{16,}["']/gi, title: "Possível segredo embutido no código", severity: "high", evidence: m => m[0].slice(0, 100), impact: "Credenciais versionadas podem ser extraídas por quem tem acesso ao repositório.", recommendation: "Revogue credenciais expostas e mova segredos para variáveis de ambiente/secret manager." }
+    ];
+    for (const check of securityChecks) {
+      check.pattern.lastIndex = 0;
+      const match = check.pattern.exec(code);
+      if (match) add({ title: check.title, severity: check.severity, category: "security", file: file.path, evidence: check.evidence(match), impact: check.impact, recommendation: check.recommendation, confidence: "low" });
+    }
+  }
+
+  // Resumo da camada visual disponível para orientar revisão de CSS e componentes.
+  const styleFiles = files.filter(file => /\.(css|scss|html)$/i.test(file.path));
+  const uiFiles = files.filter(file => /\.(tsx|jsx|vue|svelte|astro|html)$/i.test(file.path));
+  const visualSummary = `Arquivos de estilo/HTML lidos: ${styleFiles.length}; componentes/templates de interface lidos: ${uiFiles.length}; caminhos de estilo: ${styleFiles.map(file => file.path).slice(0, 40).join(", ") || "nenhum"}`;
+
   const graphSummary = [
     `Arquivos de código lidos: ${codeFiles.length}`,
     `Imports encontrados: ${importCount}`,
@@ -141,7 +163,8 @@ export function runStaticScan(allPaths: string[], files: SourceFile[], bytesRead
     files,
     findings: findings.slice(0, 80),
     packageSummary,
-    graphSummary
+    graphSummary,
+    visualSummary
   };
 }
 
