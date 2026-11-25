@@ -20,9 +20,14 @@ export type StaticScanResult = {
 };
 
 function normalizePath(path: string): string {
-  return path.replace(/\\/g, "/").replace(/^\.\//, "");
+  const stack: string[] = [];
+  for (const segment of path.split(/[\\/]+/)) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") { stack.pop(); continue; }
+    stack.push(segment);
+  }
+  return stack.join("/");
 }
-
 function stripComments(code: string): string {
   return code
     .replace(/\/\*[\s\S]*?\*\//g, " ")
@@ -34,7 +39,7 @@ function resolveImport(from: string, specifier: string, paths: Set<string>): boo
   if (!specifier.startsWith(".")) return true;
   const base = normalizePath(from.split("/").slice(0, -1).concat(specifier.split("/")).join("/"));
   const clean = normalizePath(base.replace(/\/[^/]+\/\.\.\//g, "/"));
-  const candidates = [clean, clean + ".ts", clean + ".tsx", clean + ".js", clean + ".jsx", clean + ".mjs", clean + ".json",
+  const candidates = [clean, clean + ".ts", clean + ".tsx", clean + ".js", clean + ".jsx", clean + ".mjs", clean + ".json", clean + ".css", clean + ".scss",
     clean + "/index.ts", clean + "/index.tsx", clean + "/index.js", clean + "/index.jsx"];
   return candidates.some((candidate) => paths.has(candidate));
 }
