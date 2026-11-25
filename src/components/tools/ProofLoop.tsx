@@ -183,8 +183,8 @@ export const ProofLoop: React.FC = () => {
         ))}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.1fr_.9fr]">
-        <div className="rounded-2xl border border-[#2a2a2a] bg-[#191919] p-5 sm:p-6">
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)]">
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-[#2a2a2a] bg-[#191919] p-5 sm:p-6">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#252525]"><Github className="h-6 w-6" /></div>
             <div><h2 className="font-bold">Seus repositórios</h2><p className="text-xs text-neutral-500">Importação dos repositórios autorizados na GitHub App</p></div>
@@ -204,10 +204,10 @@ export const ProofLoop: React.FC = () => {
               <p className="mt-1 text-xs leading-5 text-neutral-500">Conecte o GitHub e autorize os repositórios que deseja analisar.</p>
             </div>
           ) : (
-            <div className="mt-4 max-h-[420px] space-y-2 overflow-y-auto">
+            <div className="mt-4 max-h-[420px] min-w-0 space-y-2 overflow-x-hidden overflow-y-auto">
               {filteredRepositories.map((repo) => (
-                <button key={repo.id} onClick={() => void loadBranches(repo)} disabled={busy} className={`flex w-full items-center justify-between rounded-xl border p-3 text-left transition hover:border-[#00e676]/50 ${selectedRepo?.id === repo.id ? 'border-[#00e676]/60 bg-[#00e676]/5' : 'border-[#333] bg-[#141414]'}`}>
-                  <span className="min-w-0"><span className="block truncate text-sm font-semibold">{repo.full_name}</span><span className="block truncate text-xs text-neutral-500">{repo.description || 'Sem descrição'}</span></span>
+                <button key={repo.id} onClick={() => void loadBranches(repo)} disabled={busy} className={`flex min-w-0 w-full items-center gap-3 overflow-hidden rounded-xl border p-3 text-left transition hover:border-[#00e676]/50 ${selectedRepo?.id === repo.id ? 'border-[#00e676]/60 bg-[#00e676]/5' : 'border-[#333] bg-[#141414]'}`}>
+                  <span className="min-w-0 flex-1 overflow-hidden"><span className="block truncate text-sm font-semibold">{repo.full_name}</span><span className="block truncate text-xs text-neutral-500">{repo.description || 'Sem descrição'}</span></span>
                   {repo.private ? <LockKeyhole className="ml-3 h-4 w-4 shrink-0 text-neutral-500" /> : <Github className="ml-3 h-4 w-4 shrink-0 text-neutral-500" />}
                 </button>
               ))}
