@@ -18,6 +18,7 @@ export type StaticScanResult = {
   findings: Finding[];
   packageSummary: string;
   graphSummary: string;
+  visualSummary: string;
 };
 
 function normalizePath(path: string): string {
@@ -134,6 +135,7 @@ export function runStaticScan(allPaths: string[], files: SourceFile[], bytesRead
       { pattern: /(?:api[_-]?key|client[_-]?secret|private[_-]?key|access[_-]?token)\s*[:=]\s*["'][A-Za-z0-9_\-\/+]{16,}["']/gi, title: "Possível segredo embutido no código", severity: "high", evidence: m => m[0].slice(0, 100), impact: "Credenciais versionadas podem ser extraídas por quem tem acesso ao repositório.", recommendation: "Revogue credenciais expostas e mova segredos para variáveis de ambiente/secret manager." }
     ];
     for (const check of securityChecks) {
+      check.pattern.lastIndex = 0;
       const match = check.pattern.exec(code);
       if (match) add({ title: check.title, severity: check.severity, category: "security", file: file.path, evidence: check.evidence(match), impact: check.impact, recommendation: check.recommendation, confidence: "low" });
     }
