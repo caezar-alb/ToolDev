@@ -141,7 +141,14 @@ export async function createInstallationToken(env: GithubEnv, installationId: st
     body: "{}",
   });
   if (!response.ok) throw new Error(response.status === 404 ? "Instalação GitHub não encontrada. Verifique se o aplicativo foi instalado." : "O GitHub recusou a autenticação da instalação.");
-  const data = await response.json() as { token?: string };
+  const responseBody = await response.text();
+  if (!responseBody.trim()) throw new Error(`O GitHub retornou uma resposta vazia ao criar o token de instalação (HTTP ${response.status}).`);
+  let data: { token?: string };
+  try {
+    data = JSON.parse(responseBody) as { token?: string };
+  } catch {
+    throw new Error(`O GitHub retornou uma resposta inválida ao criar o token de instalação (HTTP ${response.status}).`);
+  }
   if (!data.token) throw new Error("O GitHub não retornou um token de instalação.");
   return data.token;
 }
