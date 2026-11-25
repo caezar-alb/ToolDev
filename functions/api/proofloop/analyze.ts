@@ -117,7 +117,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     const candidates = (tree.tree || [])
       .filter((item: any) => item.type === "blob" && typeof item.path === "string" && Number(item.size) <= SCAN_LIMITS.MAX_FILE_BYTES && /^[a-f0-9]{40}$/i.test(item.sha || "") && !SCAN_LIMITS.IGNORE.test(item.path) && SCAN_LIMITS.SOURCE_EXTENSIONS.test(item.path))
       .sort((a: any, b: any) => {
-        const priority = (path: string) => path === "package.json" ? 0 : /(^|\\/)(vite|next|tsconfig|eslint|tailwind|postcss)\\.config|README/i.test(path) ? 1 : /(^|\\/)(src|app|pages|functions)\\//.test(path) ? 2 : 3;
+        const priority = (path: string) => path === "package.json" ? 0 : /(^|\/)(vite|next|tsconfig|eslint|tailwind|postcss)\.config|README/i.test(path) ? 1 : /(^|\/)(src|app|pages|functions)\//.test(path) ? 2 : 3;
         return priority(a.path) - priority(b.path) || a.path.localeCompare(b.path);
       })
       .slice(0, SCAN_LIMITS.MAX_FILES);
@@ -147,7 +147,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     if (!quota.allowed) return apiJson(request, { error: "Você já utilizou sua análise diária do ProofLoop. O limite será renovado após 24 horas.", usage: quota.usage }, 429);
 
     const prioritizedFiles = [...sourceFiles].sort((a, b) => {
-      const score = (path: string) => path === "package.json" ? 0 : /(^|\\/)(src|app|pages|functions)\\//.test(path) ? 1 : 2;
+      const score = (path: string) => path === "package.json" ? 0 : /(^|\/)(src|app|pages|functions)\//.test(path) ? 1 : 2;
       return score(a.path) - score(b.path) || a.path.localeCompare(b.path);
     });
     const aiFiles: Array<{ path: string; content: string }> = [];
