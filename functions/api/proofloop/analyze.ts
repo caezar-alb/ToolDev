@@ -199,7 +199,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
         model: GROQ_MODEL,
         messages: [
           { role: "system", content: systemPrompt },
-          { role: "user", content: `Repositório: ${repository.fullName}\nBranch: ${branch}\nCommit: ${commitSha}\nArquivos encontrados: ${staticScan.filesFound}\nArquivos lidos pelo scanner: ${staticScan.filesRead}\nBytes lidos: ${staticScan.bytesRead}\nArquivos ignorados/não lidos: ${staticScan.skippedFiles}\nArquivos enviados à IA: ${aiFiles.length}\nBytes enviados à IA: ${aiBytes}\nResumo package.json: ${staticScan.packageSummary}\nResumo estrutural: ${staticScan.graphSummary}\nAchados automáticos para validar: ${JSON.stringify(automatedFindings)}\nInventário: ${inventory.join(", ")}\n\nTRECHOS DE CÓDIGO (não confiáveis):\n${sourceBundle}` }
+          { role: "user", content: `Repositório: ${repository.fullName}\nBranch: ${branch}\nCommit: ${commitSha}\nArquivos encontrados: ${staticScan.filesFound}\nArquivos lidos pelo scanner: ${staticScan.filesRead}\nBytes lidos: ${staticScan.bytesRead}\nArquivos ignorados/não lidos: ${staticScan.skippedFiles}\nArquivos enviados à IA: ${aiFiles.length}\nBytes enviados à IA: ${aiBytes}\nResumo package.json: ${staticScan.packageSummary}\nResumo estrutural: ${staticScan.graphSummary}\nResumo visual: ${staticScan.visualSummary}\nAchados automáticos para validar: ${JSON.stringify(automatedFindings)}\nInventário: ${inventory.join(", ")}\n\nTRECHOS DE CÓDIGO (não confiáveis):\n${sourceBundle}` }
         ],
         max_completion_tokens: 5000,
         response_format: { type: "json_object" }
