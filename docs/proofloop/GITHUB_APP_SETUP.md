@@ -1,25 +1,29 @@
 # Configuração da GitHub App — ProofLoop
 
-## Secrets do Cloudflare Pages
+## Secrets e variáveis do Cloudflare Pages
 
 No projeto `tooldev-35l`, em **Settings → Variables and Secrets**, configure para Production (e Preview se for testar em Preview):
 
-| Nome | Valor |
-|---|---|
-| `GITHUB_APP_ID` | ID numérico da GitHub App |
-| `GITHUB_APP_SLUG` | `forgedevsworks` |
-| `GITHUB_CLIENT_SECRET` | Client Secret da seção Credentials |
-| `GITHUB_PRIVATE_KEY` | Arquivo PEM completo, incluindo BEGIN/END |
+| Nome | Tipo | Valor |
+|---|---|---|
+| `GITHUB_APP_ID` | Secret/variable | ID numérico da GitHub App |
+| `GITHUB_APP_SLUG` | Variable | `forgedevsworks` |
+| `GITHUB_CLIENT_ID` | Variable | Client ID da GitHub App |
+| `GITHUB_CLIENT_SECRET` | Secret | Client Secret da seção Credentials |
+| `GITHUB_PRIVATE_KEY` | Secret | Arquivo PEM completo, incluindo BEGIN/END |
 
-A chave privada deve permanecer como Secret. Nunca a coloque em variáveis `VITE_*`, no Firebase client ou no código do navegador.
+A chave privada e o Client Secret devem permanecer como Secrets. Nunca os coloque em variáveis `VITE_*`, no Firebase client ou no código do navegador.
 
-## Configuração na GitHub App
+## Configuração obrigatória na GitHub App
 
 Em **Settings → Developer settings → GitHub Apps → forgedevsworks → General**:
 
-- **Setup URL:** `https://tooldev-35l.pages.dev/api/github/callback`
-- Se existir a opção de redirecionar após atualização, mantenha-a desativada para o MVP.
-- **Where can this GitHub App be installed?** deve permitir instalação em qualquer conta, para que outros usuários ForgeDev também possam conectar suas contas.
+1. Na seção **Identifying and authorizing users**, habilite **Request user authorization (OAuth) during installation**.
+2. No campo **Callback URL**, informe exatamente:
+   `https://tooldev-35l.pages.dev/api/github/callback`
+3. Ao habilitar essa opção, o GitHub desativa o campo **Setup URL**. Isso é esperado; não configure Setup URL neste fluxo.
+4. Deixe **Redirect on update** desativado, se a opção estiver disponível.
+5. **Where can this GitHub App be installed?** deve permitir instalação em qualquer conta, para que outros usuários ForgeDev também possam conectar suas contas.
 
 Em **Permissions & events → Repository permissions**:
 
@@ -32,9 +36,9 @@ Em **Permissions & events → Repository permissions**:
 1. O usuário autenticado clica em Conectar GitHub no ProofLoop.
 2. O backend valida o Firebase ID token e cria um state assinado com validade de 10 minutos.
 3. O usuário instala a GitHub App e escolhe os repositórios na tela do próprio GitHub.
-4. O GitHub retorna para o Setup URL com `installation_id` e `state`.
-5. O backend valida o state e confirma que a instalação pertence à GitHub App.
-6. O backend devolve uma credencial de conexão assinada, vinculada ao UID do usuário ForgeDev. O frontend a guarda localmente; ela não contém a chave privada nem o token de instalação.
+4. Com **Request user authorization (OAuth) during installation** habilitado, o GitHub solicita a autorização do usuário e redireciona para o Callback URL com um código OAuth e o state.
+5. O backend troca o código por um user access token temporário e consulta `GET /user/installations` para confirmar que a instalação pertence à conta GitHub que autorizou o app.
+6. O backend confirma a instalação da própria App, emite uma credencial de conexão assinada e vinculada ao UID do usuário ForgeDev. O token OAuth temporário é descartado.
 7. O backend gera tokens de instalação de curta duração e lista somente os repositórios e branches autorizados.
 
 ## Endpoints
@@ -48,4 +52,4 @@ O frontend do Google AI Studio usa a API hospedada no Cloudflare Pages. O retorn
 
 ## Limites atuais
 
-A conexão, listagem de repositórios e listagem de branches foram implementadas. O botão **Iniciar análise** ainda não executa testes: o worker isolado Docker/Playwright e a persistência de relatórios precisam ser implantados separadamente. Nenhum webhook ou push dispara análise automática.
+A conexão, a verificação de propriedade da instalação, a listagem de repositórios e a listagem de branches estão implementadas. A execução isolada Docker/Playwright e a persistência de relatórios ainda precisam ser implantadas separadamente. Nenhum webhook ou push dispara análise automática.
