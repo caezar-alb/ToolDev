@@ -162,8 +162,16 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
       })
     });
     if (!groqResponse.ok) {
-      if (groqResponse.status === 429) return apiJson(request, { error: "A Groq atingiu o limite temporário de solicitações. Tente novamente mais tarde.", usage: quota.usage }, 429);
-      return apiJson(request, { error: groqResponse.status === 401 || groqResponse.status === 403 ? "A Groq recusou a chave GROQ_API_KEY configurada no Cloudflare." : "A Groq não conseguiu processar a análise agora.", usage: quota.usage }, 502);
+      const providerBody = await groqResponse.text();
+      let providerMessage = "";
+      try {
+        const parsed = JSON.parse(providerBody);
+        providerMessage = typeof parsed?.error?.message === "string" ? parsed.error.message : typeof parsed?.message === "string" ? parsed.message : "";
+      } catch {}
+      const safeProviderMessage = providerMessage.replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]").replace(/sk-[A-Za-z0-9_-]{12,}/g, "[REDACTED]").slice(0, 500);
+      if (groqResponse.status === 429) return apiJson(request, { error: "A Groq atingiu o limite temporário de solicitações. Tente novamente mais tarde.", providerStatus: groqResponse.status, detail: safeProviderMessage || undefined, usage: quota.usage }, 429);
+      if (groqResponse.status === 401 || groqResponse.status === 403) return apiJson(request, { error: "A Groq recusou a chave GROQ_API_KEY configurada no Cloudflare.", providerStatus: groqResponse.status, detail: safeProviderMessage || undefined, usage: quota.usage }, 502);
+      return apiJson(request, { error: "A Groq recusou a solicitação de análise.", providerStatus: groqResponse.status, detail: safeProviderMessage || "A API não forneceu detalhes legíveis.", usage: quota.usage }, 502);
     }
     const groqData = await groqResponse.json() as any;
     const content = groqData.choices?.[0]?.message?.content;
