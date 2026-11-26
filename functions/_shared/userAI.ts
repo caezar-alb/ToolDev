@@ -29,7 +29,7 @@ function encryptionKey(env: AIEnv): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', bytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 }
 async function ensureTable(db: Database): Promise<void> {
-  await db.prepare('CREATE TABLE IF NOT EXISTS user_ai_keys (user_id TEXT PRIMARY KEY, provider TEXT NOT NULL CHECK (provider IN ('openai','grok','gemini','claude')), model TEXT NOT NULL, encrypted_key TEXT NOT NULL, iv TEXT NOT NULL, updated_at TEXT NOT NULL)').run?.();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS user_ai_keys (user_id TEXT PRIMARY KEY, provider TEXT NOT NULL CHECK (provider IN ('openai','grok','gemini','claude')), model TEXT NOT NULL, encrypted_key TEXT NOT NULL, iv TEXT NOT NULL, updated_at TEXT NOT NULL)`).run?.();
 }
 async function readStoredKey(uid: string, env: AIEnv): Promise<{ provider: Provider; model: string; apiKey: string } | null> {
   if (!env.FORGE_USAGE_DB) return null;
