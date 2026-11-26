@@ -36,7 +36,10 @@ export const UserAIConnect: React.FC<{ onOpenHelp: () => void }> = ({ onOpenHelp
         const response = await fetch('/api/user-ai', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
         if (!response.ok) return;
         const data = await response.json();
-        if (!cancelled) setConnection({ connected: data.connected === true, provider: data.provider, updatedAt: data.updatedAt });
+        if (!cancelled) {
+          setConnection({ connected: data.connected === true, provider: data.provider, updatedAt: data.updatedAt });
+          if (data.provider) setProvider(data.provider);
+        }
       } catch { /* A falha de status não impede o uso da IA padrão. */ }
     };
     void load();
