@@ -6,7 +6,6 @@ type Env = { GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string; FORGE_
 type Obj = Record<string, unknown>;
 type GeneratedCode = { summary: string; html: string; css: string; js: string; assetNotes: string[] };
 
-const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const MODEL = "qwen/qwen3.8-27b";
 const MAX_IMAGE = 8.5 * 1024 * 1024;
 const MAX_CODE = 100000;
