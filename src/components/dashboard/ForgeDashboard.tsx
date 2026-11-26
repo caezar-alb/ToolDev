@@ -54,12 +54,12 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({ onSelectTab }) =
       <section className="mx-auto w-full max-w-5xl">
         <div className="flex flex-col items-center text-center">
           <p className="text-sm font-medium text-neutral-500">{greeting}</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#18181B] sm:text-4xl">O que vamos criar hoje?</h1>
-          <p className="mt-3 text-sm text-neutral-600">Ferramentas para o seu fluxo de desenvolvimento.</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">O que vamos criar hoje?</h1>
+          <p className="mt-3 text-sm text-neutral-400">Ferramentas para o seu fluxo de desenvolvimento.</p>
           <div className="mt-7 w-full max-w-xl">
             <label className="relative block">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
-              <input value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Buscar ferramenta..." className="w-full rounded-lg border border-neutral-300 bg-white py-3 pl-11 pr-4 text-sm text-neutral-900 outline-none transition focus:border-[#016338] focus:ring-2 focus:ring-[#016338]/10" />
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#00e676]" />
+              <input value={searchQuery} onChange={event => setSearchQuery(event.target.value)} placeholder="Buscar ferramenta..." className="w-full rounded-lg border border-[#2a2a2a] bg-[#181818] py-3 pl-11 pr-4 text-sm text-white outline-none transition focus:border-[#00e676] focus:ring-2 focus:ring-[#00e676]/30" />
             </label>
           </div>
           <UserAIConnect onOpenHelp={() => onSelectTab('ai-help')} />
@@ -68,13 +68,13 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({ onSelectTab }) =
         <div className="mt-10 flex flex-wrap justify-center">
           {filteredTools.map(tool => (
             <div key={tool.id} className="w-1/2 p-1.5 sm:w-1/3 sm:p-2 lg:w-1/4">
-              <a href={TOOL_ROUTES[tool.id]?.canonicalPath || '/'} onClick={event => { event.preventDefault(); onSelectTab(tool.id); }} className="group flex min-h-[150px] h-full flex-col items-start rounded-xl border border-neutral-200 bg-white p-4 text-left no-underline transition-colors hover:border-[#016338]/50 hover:bg-neutral-50 sm:min-h-[164px] sm:p-5">
+              <a href={TOOL_ROUTES[tool.id]?.canonicalPath || '/'} onClick={event => { event.preventDefault(); onSelectTab(tool.id); }} className="group flex min-h-[150px] h-full flex-col items-start rounded-xl border border-[#2a2a2a] bg-[#1a1a1a] p-4 text-left no-underline transition-colors hover:border-[#00e676]/70 hover:bg-[#222222] sm:min-h-[164px] sm:p-5">
                 <div className="flex w-full items-center justify-between">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-100 text-neutral-700 transition-colors group-hover:bg-[#016338]/10 group-hover:text-[#016338] [&_svg]:h-[18px] [&_svg]:w-[18px]">{tool.icon}</span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#242424] text-[#00e676] transition-colors group-hover:bg-[#00e676]/10 group-hover:text-[#00e676] [&_svg]:h-[18px] [&_svg]:w-[18px]">{tool.icon}</span>
                   {tool.badge && <span className="text-[10px] font-medium tracking-wide text-neutral-500">{tool.badge}</span>}
                 </div>
-                <h2 className="mt-5 text-sm font-semibold leading-snug text-neutral-900">{tool.title}</h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-neutral-500">{tool.description}</p>
+                <h2 className="mt-5 text-sm font-semibold leading-snug text-white">{tool.title}</h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-neutral-400">{tool.description}</p>
               </a>
             </div>
           ))}
@@ -83,7 +83,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({ onSelectTab }) =
         {filteredTools.length === 0 && (
           <div className="py-12 text-center">
             <p className="text-sm text-neutral-500">Nenhuma ferramenta encontrada.</p>
-            <button onClick={() => setSearchQuery('')} className="mt-3 text-sm font-medium text-[#016338] hover:underline">Limpar busca</button>
+            <button onClick={() => setSearchQuery('')} className="mt-3 text-sm font-medium text-[#00e676] hover:underline">Limpar busca</button>
           </div>
         )}
       </section>
