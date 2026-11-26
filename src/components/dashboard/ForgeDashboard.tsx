@@ -50,7 +50,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({ onSelectTab }) =
   }, [searchQuery]);
 
   return (
-    <div className="w-full min-h-[calc(100vh-8rem)] px-4 pb-16 pt-12 sm:px-6 sm:pt-16">
+    <div className="w-full min-h-[calc(100vh-8rem)] px-4 pb-16 pt-12 sm:px-6 sm:pt-16" style={{ backgroundColor: "#111111", color: "#f5f5f5" }}>
       <section className="mx-auto w-full max-w-5xl">
         <div className="flex flex-col items-center text-center">
           <p className="text-sm font-medium text-neutral-500">{greeting}</p>
@@ -68,13 +68,13 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({ onSelectTab }) =
         <div className="mt-10 flex flex-wrap justify-center">
           {filteredTools.map(tool => (
             <div key={tool.id} className="w-1/2 p-1.5 sm:w-1/3 sm:p-2 lg:w-1/4">
-              <a href={TOOL_ROUTES[tool.id]?.canonicalPath || '/'} onClick={event => { event.preventDefault(); onSelectTab(tool.id); }} className="group flex min-h-[150px] h-full flex-col items-start rounded-xl border border-[#2a2a2a] bg-[#1a1a1a] p-4 text-left no-underline transition-colors hover:border-[#00e676]/70 hover:bg-[#222222] sm:min-h-[164px] sm:p-5">
+              <a href={TOOL_ROUTES[tool.id]?.canonicalPath || '/'} onClick={event => { event.preventDefault(); onSelectTab(tool.id); }} className="group flex min-h-[150px] h-full flex-col items-start rounded-xl border border-[#2a2a2a] bg-[#1a1a1a] p-4 text-left no-underline transition-colors hover:border-[#00e676]/70 hover:bg-[#222222] sm:min-h-[164px] sm:p-5" style={{ backgroundColor: "#1a1a1a", borderColor: "#2a2a2a", color: "#f5f5f5" }}>
                 <div className="flex w-full items-center justify-between">
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#242424] text-[#00e676] transition-colors group-hover:bg-[#00e676]/10 group-hover:text-[#00e676] [&_svg]:h-[18px] [&_svg]:w-[18px]">{tool.icon}</span>
                   {tool.badge && <span className="text-[10px] font-medium tracking-wide text-neutral-500">{tool.badge}</span>}
                 </div>
-                <h2 className="mt-5 text-sm font-semibold leading-snug text-white">{tool.title}</h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-neutral-400">{tool.description}</p>
+                <h2 className="mt-5 text-sm font-semibold leading-snug text-white" style={{ color: "#f5f5f5" }}>{tool.title}</h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-neutral-400" style={{ color: "#a3a3a3" }}>{tool.description}</p>
               </a>
             </div>
           ))}
