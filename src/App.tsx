@@ -6,7 +6,6 @@
 import React, { useState, useEffect } from 'react';
 import { Header } from './components/layout/Header.tsx';
 import { Footer } from './components/layout/Footer.tsx';
-import { AssetOrganizer } from './components/tools/AssetOrganizer.tsx';
 import { ImageConverter } from './components/tools/ImageConverter.tsx';
 import { BackgroundRemover } from './components/tools/BackgroundRemover.tsx';
 import { DevTaskList } from './components/workspace/DevTaskList.tsx';
@@ -51,18 +50,7 @@ export default function App() {
     return 'dashboard';
   });
 
-  const [sharedFileForOrganizer, setSharedFileForOrganizer] = useState<File | null>(null);
   const [sharedFileForRemover, setSharedFileForRemover] = useState<File | null>(null);
-
-  // Atmospheric Neon Glow State
-  const [isGlowActive, setIsGlowActive] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem('forgedev_glow');
-      return saved !== 'false';
-    } catch {
-      return true;
-    }
-  });
 
   // Handle browser back and forward button navigation (popstate)
   useEffect(() => {
@@ -107,11 +95,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSendFileToOrganizer = (file: File) => {
-    setSharedFileForOrganizer(file);
-    handleSelectTab('organizer');
-  };
-
   const handleSendFileToRemover = (file: File) => {
     setSharedFileForRemover(file);
     handleSelectTab('remover');
@@ -120,35 +103,12 @@ export default function App() {
   return (
     <AuthProvider>
       <AdBlockGuard>
-        <div className="min-h-screen relative flex flex-col bg-[#111111] text-neutral-100 selection:bg-[#00e676]/20 selection:text-[#00e676] transition-colors duration-300">
-          {/* Atmospheric Depth Gradients in #111111 and Charcoal Gray */}
-          <div className="absolute inset-0 pointer-events-none -z-10 overflow-hidden">
-            {/* Top-center radial illumination providing spatial 3D depth */}
-            <div
-              className={`absolute top-0 left-1/2 -translate-x-1/2 w-[1100px] h-[550px] blur-[60px] transition-all duration-500 ${
-                isGlowActive
-                  ? 'bg-[radial-gradient(ellipse_at_top,rgba(0,230,118,0.08)_0%,rgba(26,26,26,0.6)_50%,transparent_80%)] opacity-100'
-                  : 'bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.03)_0%,rgba(26,26,26,0.4)_50%,transparent_80%)] opacity-70'
-              }`}
-            />
-            {/* Top-right atmospheric aura */}
-            <div
-              className={`absolute -top-8 -right-16 w-[820px] h-[520px] blur-[70px] transition-opacity duration-500 ${
-                isGlowActive
-                  ? 'bg-[radial-gradient(ellipse_at_top_right,rgba(0,230,118,0.09)_0%,rgba(0,230,118,0.03)_34%,transparent_74%)] opacity-100'
-                  : 'opacity-0'
-              }`}
-            />
-            {/* Bottom subtle grounding vignette for dark depth */}
-            <div className="absolute bottom-0 inset-x-0 h-96 bg-gradient-to-t from-[#0a0a0a] via-[#111111]/60 to-transparent" />
-          </div>
-
+        <div className="min-h-screen relative flex flex-col bg-[#F4F4F2] text-[#18181B] selection:bg-[#016338]/15 selection:text-[#016338]">
           {/* Top Header with Sign In / Sign Up in top right */}
           <Header
             currentTab={currentTab}
             onSelectTab={handleSelectTab}
-            isGlowActive={isGlowActive}
-          />
+            />
 
           {/* Main Content Viewport */}
           <main className="flex-1 w-full mx-auto relative z-10">
@@ -182,16 +142,11 @@ export default function App() {
                 {/* 100% Local tools (Free and unblocked) */}
                 {currentTab === 'remover' && (
                   <BackgroundRemover
-                    onSendToOrganizer={handleSendFileToOrganizer}
                     initialFile={sharedFileForRemover}
                   />
                 )}
 
                 {currentTab === 'qr' && <QrGenerator />}
-
-                {currentTab === 'organizer' && (
-                  <AssetOrganizer externalFile={sharedFileForOrganizer} />
-                )}
 
                 {currentTab === 'converter' && <ImageConverter />}
 
