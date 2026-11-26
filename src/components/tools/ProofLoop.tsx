@@ -147,7 +147,7 @@ export const ProofLoop: React.FC = () => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a análise.');
       setReport(data.report);
-      setNotice('Análise estática concluída pela Groq. Os testes de navegador com Playwright ainda serão adicionados.');
+      setNotice('Análise estática concluída pelo provedor de IA selecionado. Os testes de navegador com Playwright ainda serão adicionados.');
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Falha ao analisar o repositório.');
     } finally {
@@ -218,7 +218,7 @@ export const ProofLoop: React.FC = () => {
 
         <div className="rounded-2xl border border-[#2a2a2a] bg-[#191919] p-5 sm:p-6">
           <div className="flex items-center gap-3"><GitBranch className="h-5 w-5 text-[#00e676]" /><h2 className="font-bold">Configurar análise</h2></div>
-          <p className="mt-2 text-sm text-neutral-400">Escolha o repositório e a branch. A análise estática com Groq começa somente após seu clique.</p>
+          <p className="mt-2 text-sm text-neutral-400">Escolha o repositório e a branch. A análise estática começa somente após seu clique.</p>
           <label className="mt-5 block text-xs font-semibold text-neutral-400">REPOSITÓRIO</label>
           <div className="mt-2 rounded-lg border border-[#333] bg-[#111] px-3 py-3 text-sm text-neutral-300">{selectedRepo?.full_name || 'Selecione um repositório'}</div>
           <label className="mt-4 block text-xs font-semibold text-neutral-400">BRANCH</label>
@@ -241,7 +241,7 @@ export const ProofLoop: React.FC = () => {
         ) : (
           <div className="mt-4 space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
-              <span className="rounded-full border border-[#00e676]/30 bg-[#00e676]/5 px-2.5 py-1 text-[#00e676]">Análise estática · Groq</span>
+              <span className="rounded-full border border-[#00e676]/30 bg-[#00e676]/5 px-2.5 py-1 text-[#00e676]">Análise estática · IA configurável</span>
               <span>{report.repository} · {report.branch}</span>
               <span>{report.scope?.filesAnalyzed || 0} arquivos lidos · {report.scope?.filesFound || 0} encontrados</span>
             </div>
@@ -274,7 +274,7 @@ export const ProofLoop: React.FC = () => {
               </div>
             ) : <p className="rounded-xl border border-[#333] p-4 text-sm text-neutral-400">Nenhum problema demonstrável foi identificado nos arquivos examinados.</p>}
             <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100/80">
-              O scanner percorreu os arquivos de código compatíveis dentro dos limites informados; a Groq recebeu uma seleção compacta que prioriza manifesto, configurações, estilos, componentes e lógica. A revisão considera design no código, código possivelmente não utilizado, funções/handlers e segurança. Isso não equivale a revisar semanticamente todos os arquivos nem observar a interface renderizada: sem execução, não confirma aparência visual, funcionamento real dos botões ou explorabilidade de vulnerabilidades. Testes dinâmicos e screenshots exigem um executor isolado (Playwright).
+              O scanner percorreu os arquivos de código compatíveis dentro dos limites informados; o provedor de IA recebeu uma seleção compacta que prioriza manifesto, configurações, estilos, componentes e lógica. A revisão considera design no código, código possivelmente não utilizado, funções/handlers e segurança. Isso não equivale a revisar semanticamente todos os arquivos nem observar a interface renderizada: sem execução, não confirma aparência visual, funcionamento real dos botões ou explorabilidade de vulnerabilidades. Testes dinâmicos e screenshots exigem um executor isolado (Playwright).
             </div>
           </div>
         )}
