@@ -104,8 +104,9 @@ export async function callAI(
   if (provider === 'openai' || provider === 'grok') {
     const endpoint = provider === 'openai' ? 'https://api.openai.com/v1/chat/completions' : 'https://api.x.ai/v1/chat/completions';
     const body: Record<string, any> = { ...requestBody, model, messages };
-    if (body.max_completion_tokens && !body.max_tokens) { body.max_tokens = body.max_completion_tokens; delete body.max_completion_tokens; }
-    if (provider === 'grok') { delete body.reasoning_effort; delete body.reasoning_format; }
+    if (provider === 'grok' && body.max_completion_tokens && !body.max_tokens) { body.max_tokens = body.max_completion_tokens; delete body.max_completion_tokens; }
+    delete body.reasoning_effort;
+    delete body.reasoning_format;
     return fetch(endpoint, { method: 'POST', headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   }
 
