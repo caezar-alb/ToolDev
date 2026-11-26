@@ -362,6 +362,13 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
           502
         );
       }
+      if (groqResponse.status === 503) {
+        const unavailable = await groqResponse.json().catch(() => null) as any;
+        return jsonResponse(
+          { error: unavailable?.error?.message || "Nenhum provedor de IA está configurado para esta conta.", usage: quota.usage },
+          503
+        );
+      }
       return jsonResponse(
         { error: "O serviço de IA não conseguiu processar a solicitação agora. Esta tentativa foi contabilizada.", usage: quota.usage },
         502
