@@ -50,8 +50,14 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({ onSelectTab }) =
   }, [searchQuery]);
 
   return (
-    <div className="w-full min-h-[calc(100vh-8rem)] px-4 pb-16 pt-12 sm:px-6 sm:pt-16" style={{ backgroundColor: "#111111", color: "#f5f5f5", backgroundImage: "radial-gradient(ellipse 58% 48% at 100% 0%, rgba(0, 230, 118, 0.19) 0%, rgba(0, 230, 118, 0.09) 34%, rgba(0, 230, 118, 0) 76%), linear-gradient(138deg, transparent 34%, rgba(0, 230, 118, 0.055) 46%, rgba(0, 230, 118, 0.018) 53%, transparent 67%), repeating-linear-gradient(137deg, transparent 0px, transparent 17px, rgba(120, 255, 190, 0.018) 18px, transparent 21px, transparent 34px), linear-gradient(145deg, transparent 40%, rgba(0, 230, 118, 0.025) 50%, transparent 64%)", backgroundRepeat: "no-repeat", backgroundSize: "100% 620px" }}>
-      <section className="mx-auto w-full max-w-5xl">
+    <div className="relative isolate w-full min-h-[calc(100vh-8rem)] overflow-hidden bg-[#111111] px-4 pb-16 pt-12 text-[#f5f5f5] sm:px-6 sm:pt-16">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <div className="absolute -right-[18%] -top-[38%] h-[112%] w-[92%] rotate-[28deg] blur-2xl" style={{ background: "linear-gradient(180deg, rgba(0,230,118,0.13) 0%, rgba(0,230,118,0.075) 27%, rgba(0,230,118,0.025) 58%, transparent 82%)" }} />
+        <div className="absolute -right-[8%] -top-[12%] h-[115%] w-[76%] rotate-[28deg] opacity-80 blur-[34px]" style={{ background: "linear-gradient(180deg, transparent 5%, rgba(0,230,118,0.10) 31%, rgba(0,230,118,0.045) 48%, transparent 82%)" }} />
+        <div className="absolute -right-[4%] -top-[8%] h-[92%] w-[78%] rotate-[28deg] opacity-60" style={{ backgroundImage: "repeating-linear-gradient(132deg, transparent 0px, transparent 13px, rgba(170,255,205,0.035) 14px, transparent 17px, transparent 31px), repeating-linear-gradient(128deg, transparent 0px, transparent 39px, rgba(0,230,118,0.045) 41px, transparent 45px, transparent 72px), radial-gradient(ellipse at 45% 28%, rgba(0,230,118,0.12), transparent 66%)", filter: "blur(7px)" }} />
+        <div className="absolute -right-[10%] top-0 h-[72%] w-[72%] opacity-40" style={{ backgroundImage: "radial-gradient(ellipse at 70% 8%, rgba(0,230,118,0.20), transparent 58%), radial-gradient(ellipse at 35% 35%, rgba(130,255,190,0.08), transparent 52%), repeating-linear-gradient(151deg, transparent 0px, transparent 24px, rgba(190,255,215,0.025) 25px, transparent 29px)", filter: "blur(18px)" }} />
+      </div>
+      <section className="relative z-10 mx-auto w-full max-w-5xl">
         <div className="flex flex-col items-center text-center">
           <p className="text-sm font-medium text-neutral-500">{greeting}</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">O que vamos criar hoje?</h1>
