@@ -265,6 +265,10 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     const response = await callAI(firebaseUid, env, requestBody.messages as any[], requestBody as Record<string, any>, MODEL);
 
     if (!response.ok) {
+      if (response.status === 503) {
+        const unavailable = await response.json().catch(() => null) as any;
+        return reply({ error: unavailable?.error?.message || "Nenhum provedor de IA está configurado para esta conta.", usage: quota.usage }, 503);
+      }
       const message = response.status === 429
         ? "O provedor de IA atingiu o limite temporário de solicitações. Esta tentativa foi contabilizada."
         : response.status === 401 || response.status === 403
