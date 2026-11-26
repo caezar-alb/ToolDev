@@ -14,7 +14,6 @@ type PagesFunctionContext = {
 
 type JsonRecord = Record<string, unknown>;
 
-const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODEL = "openai/gpt-oss-120b";
 const MAX_ERROR_LENGTH = 12000;
 
