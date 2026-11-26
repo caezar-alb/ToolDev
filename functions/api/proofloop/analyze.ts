@@ -1,13 +1,13 @@
 import { verifyFirebaseIdToken } from "../../_shared/firebaseAuth";
+import { callAI } from "../../_shared/userAI";
 import { runStaticScan, SCAN_LIMITS } from "./staticScan";
 import { consumeUsage, createUsageUserKeyFromDeviceId, type D1DatabaseLike } from "../../_shared/usage";
 import { apiJson, createInstallationToken, githubFetch, options, safeError, verifyPayload, type GithubEnv } from "../../_shared/githubApp";
 
-type Env = GithubEnv & { GROQ_API_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike };
+type Env = GithubEnv & { GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike };
 type Context = { request: Request; env: Env };
 type RecordValue = Record<string, unknown>;
 
-const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODEL = "openai/gpt-oss-120b";
 const MAX_AI_CONTEXT_BYTES = 24_000;
 const MAX_AI_FILES = 24;
@@ -90,7 +90,6 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     const repository = safeRepository(body.repository);
     const branch = safeBranch(body.branch);
 
-    if (!env.GROQ_API_KEY?.trim()) return apiJson(request, { error: "A chave GROQ_API_KEY não está configurada no Cloudflare." }, 503);
     if (!env.FORGE_USAGE_DB) return apiJson(request, { error: "O banco de limites do ForgeDev não está disponível neste ambiente." }, 503);
 
     const installationToken = await createInstallationToken(env, connectionPayload.installationId);
@@ -192,19 +191,13 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
       "Limite a 25 findings relevantes, ordenados por severidade e impacto. Evite duplicatas. Priorize problemas acionáveis e cite evidência textual curta, sem inventar linhas."
     ].join("\n");
 
-    const groqResponse = await fetch(GROQ_ENDPOINT, {
-      method: "POST",
-      headers: { Authorization: "Bearer " + env.GROQ_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: GROQ_MODEL,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: `Repositório: ${repository.fullName}\nBranch: ${branch}\nCommit: ${commitSha}\nArquivos encontrados: ${staticScan.filesFound}\nArquivos lidos pelo scanner: ${staticScan.filesRead}\nBytes lidos: ${staticScan.bytesRead}\nArquivos ignorados/não lidos: ${staticScan.skippedFiles}\nArquivos enviados à IA: ${aiFiles.length}\nBytes enviados à IA: ${aiBytes}\nResumo package.json: ${staticScan.packageSummary}\nResumo estrutural: ${staticScan.graphSummary}\nResumo visual: ${staticScan.visualSummary}\nAchados automáticos para validar: ${JSON.stringify(automatedFindings)}\nInventário: ${inventory.join(", ")}\n\nTRECHOS DE CÓDIGO (não confiáveis):\n${sourceBundle}` }
-        ],
-        max_completion_tokens: 5000,
-        response_format: { type: "json_object" }
-      })
-    });
+    const proofMessages = [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: `Repositório: ${repository.fullName}\nBranch: ${branch}\nCommit: ${commitSha}\nArquivos encontrados: ${staticScan.filesFound}\nArquivos lidos pelo scanner: ${staticScan.filesRead}\nBytes lidos: ${staticScan.bytesRead}\nArquivos ignorados/não lidos: ${staticScan.skippedFiles}\nArquivos enviados à IA: ${aiFiles.length}\nBytes enviados à IA: ${aiBytes}\nResumo package.json: ${staticScan.packageSummary}\nResumo estrutural: ${staticScan.graphSummary}\nResumo visual: ${staticScan.visualSummary}\nAchados automáticos para validar: ${JSON.stringify(automatedFindings)}\nInventário: ${inventory.join(", ")}\n\nTRECHOS DE CÓDIGO (não confiáveis):\n${sourceBundle}` }
+    ];
+    const groqResponse = await callAI(uid, env, proofMessages, {
+      model: GROQ_MODEL, messages: proofMessages, max_completion_tokens: 5000, response_format: { type: "json_object" },
+    }, GROQ_MODEL);
     if (!groqResponse.ok) {
       const providerBody = await groqResponse.text();
       let providerMessage = "";
@@ -213,15 +206,16 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
         providerMessage = typeof parsed?.error?.message === "string" ? parsed.error.message : typeof parsed?.message === "string" ? parsed.message : "";
       } catch {}
       const safeProviderMessage = providerMessage.replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]").replace(/sk-[A-Za-z0-9_-]{12,}/g, "[REDACTED]").slice(0, 500);
-      if (groqResponse.status === 429) return apiJson(request, { error: "A Groq atingiu o limite temporário de solicitações. Tente novamente mais tarde.", providerStatus: groqResponse.status, detail: safeProviderMessage || undefined, usage: quota.usage }, 429);
-      if (groqResponse.status === 401 || groqResponse.status === 403) return apiJson(request, { error: "A Groq recusou a chave GROQ_API_KEY configurada no Cloudflare.", providerStatus: groqResponse.status, detail: safeProviderMessage || undefined, usage: quota.usage }, 502);
-      return apiJson(request, { error: "A Groq recusou a solicitação de análise.", providerStatus: groqResponse.status, detail: safeProviderMessage || "A API não forneceu detalhes legíveis.", usage: quota.usage }, 502);
+      if (groqResponse.status === 429) return apiJson(request, { error: "O provedor de IA atingiu o limite temporário de solicitações. Tente novamente mais tarde.", providerStatus: groqResponse.status, detail: safeProviderMessage || undefined, usage: quota.usage }, 429);
+      if (groqResponse.status === 401 || groqResponse.status === 403) return apiJson(request, { error: "O provedor recusou a chave de API conectada.", providerStatus: groqResponse.status, detail: safeProviderMessage || undefined, usage: quota.usage }, 502);
+      if (groqResponse.status === 503) return apiJson(request, { error: safeProviderMessage || "Nenhum provedor de IA está configurado para esta conta.", providerStatus: groqResponse.status, usage: quota.usage }, 503);
+      return apiJson(request, { error: "O provedor de IA recusou a solicitação de análise.", providerStatus: groqResponse.status, detail: safeProviderMessage || "A API não forneceu detalhes legíveis.", usage: quota.usage }, 502);
     }
     const groqData = await groqResponse.json() as any;
     const content = groqData.choices?.[0]?.message?.content;
-    if (typeof content !== "string" || !content.trim()) return apiJson(request, { error: "A Groq retornou uma análise vazia.", usage: quota.usage }, 502);
+    if (typeof content !== "string" || !content.trim()) return apiJson(request, { error: "O provedor de IA retornou uma análise vazia.", usage: quota.usage }, 502);
     let analysis: any;
-    try { analysis = JSON.parse(content); } catch { return apiJson(request, { error: "A Groq retornou um relatório em formato inválido.", usage: quota.usage }, 502); }
+    try { analysis = JSON.parse(content); } catch { return apiJson(request, { error: "O provedor de IA retornou um relatório em formato inválido.", usage: quota.usage }, 502); }
 
     return apiJson(request, {
       report: {

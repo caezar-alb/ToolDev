@@ -1,11 +1,11 @@
 import { consumeUsage, createUsageUserKeyFromDeviceId, type D1DatabaseLike } from "../_shared/usage";
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
+import { callAI } from "../_shared/userAI";
 
-type Env = { GROQ_API_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike };
+type Env = { GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike };
 type Obj = Record<string, unknown>;
 type GeneratedCode = { summary: string; html: string; css: string; js: string; assetNotes: string[] };
 
-const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const MODEL = "qwen/qwen3.8-27b";
 const MAX_IMAGE = 8.5 * 1024 * 1024;
 const MAX_CODE = 100000;
@@ -193,9 +193,6 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return reply({ error: "Para refinar, envie o código atual e descreva a alteração desejada." }, 400);
   }
 
-  if (!env.GROQ_API_KEY?.trim()) {
-    return reply({ error: "A chave GROQ_API_KEY não está configurada no Cloudflare." }, 503);
-  }
   if (!env.FORGE_USAGE_DB) {
     return reply({ error: "O limite de uso ainda não está configurado no servidor. Nenhuma chamada à IA foi feita." }, 503);
   }
@@ -265,21 +262,18 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   };
 
   try {
-    const response = await fetch(ENDPOINT, {
-      method: "POST",
-      headers: {
-        Authorization: "Bearer " + env.GROQ_API_KEY,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(requestBody),
-    });
+    const response = await callAI(firebaseUid, env, requestBody.messages as any[], requestBody as Record<string, any>, MODEL);
 
     if (!response.ok) {
+      if (response.status === 503) {
+        const unavailable = await response.json().catch(() => null) as any;
+        return reply({ error: unavailable?.error?.message || "Nenhum provedor de IA está configurado para esta conta.", usage: quota.usage }, 503);
+      }
       const message = response.status === 429
-        ? "A Groq atingiu o limite temporário de solicitações. Esta tentativa foi contabilizada."
+        ? "O provedor de IA atingiu o limite temporário de solicitações. Esta tentativa foi contabilizada."
         : response.status === 401 || response.status === 403
-          ? "A Groq recusou a chave configurada. Confira o segredo GROQ_API_KEY."
-          : "A Groq não conseguiu processar a imagem agora. Esta tentativa foi contabilizada.";
+          ? "O provedor recusou a chave conectada. Confira a chave de API."
+          : "O provedor não conseguiu processar a imagem agora. Esta tentativa foi contabilizada.";
       return reply({ error: message, usage: quota.usage }, response.status === 429 ? 429 : 502);
     }
 
@@ -309,6 +303,6 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
 
     return reply({ code, model: MODEL, usage: quota.usage });
   } catch {
-    return reply({ error: "Não foi possível conectar à Groq. Esta tentativa foi contabilizada.", usage: quota.usage }, 502);
+    return reply({ error: "Não foi possível conectar ao provedor de IA. Esta tentativa foi contabilizada.", usage: quota.usage }, 502);
   }
 }

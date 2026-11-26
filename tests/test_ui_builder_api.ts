@@ -51,17 +51,28 @@ async function testInvalidImageIsRejectedBeforeGroqCall() {
 }
 
 async function testSecretIsRequired() {
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls += 1;
-    throw new Error("Groq should not be called without a configured secret");
+  let aiCalls = 0;
+  globalThis.fetch = async (input) => {
+    if (String(input).includes("identitytoolkit.googleapis.com")) {
+      return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user", emailVerified: true }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    aiCalls += 1;
+    throw new Error("No AI provider should be called without a configured secret");
   };
 
   try {
     const origin = "https://tooldev.example";
     const request = new Request(origin + "/api/ui-builder", {
       method: "POST",
-      headers: { Origin: origin, "Content-Type": "application/json" },
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        Authorization: "Bearer test-firebase-token",
+        Cookie: "forge_device=test-device-id-1234567890",
+      },
       body: JSON.stringify({ action: "generate", image }),
     });
 
@@ -70,9 +81,9 @@ async function testSecretIsRequired() {
       env: { FORGE_USAGE_DB: fakeUsageDb },
     });
     const data = await response.json() as { error?: string };
-    assert(response.status === 503, "Missing GROQ_API_KEY should return HTTP 503");
-    assert(data.error?.includes("GROQ_API_KEY"), "Missing secret message should name GROQ_API_KEY");
-    assert(calls === 0, "Groq must not be called without a secret");
+    assert(response.status === 503, "Without a user key or ForgeDev fallback, generation should return HTTP 503");
+    assert(data.error?.includes("IA padrão da ForgeDev"), "Missing provider message should explain that no AI is configured");
+    assert(aiCalls === 0, "No AI provider should be called without a configured key");
   } finally {
     globalThis.fetch = originalFetch;
   }
