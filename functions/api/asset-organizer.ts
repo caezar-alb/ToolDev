@@ -5,7 +5,6 @@ import { callAI } from "../_shared/userAI";
 type Env = { GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike };
 type Obj = Record<string, unknown>;
 
-const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const MODEL = "qwen/qwen3.8-27b";
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
 const MAX_IMAGE_DATA_LENGTH = 3.3 * 1024 * 1024;
