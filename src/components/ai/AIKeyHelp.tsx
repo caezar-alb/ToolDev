@@ -1,27 +1,29 @@
 import React from 'react';
 import { ArrowUpRight, CheckCircle2, CircleHelp, ExternalLink, KeyRound, ShieldCheck } from 'lucide-react';
 
+const PROVIDER_LOGOS: Record<string, string> = { openai: 'https://cdn.simpleicons.org/openai/FFFFFF', grok: 'https://cdn.simpleicons.org/x/FFFFFF', gemini: 'https://cdn.simpleicons.org/googlegemini/8E75B2', claude: 'https://cdn.simpleicons.org/anthropic/CC785C' };
+
 const guides = [
   {
-    id: 'openai', name: 'OpenAI · ChatGPT', mark: '◎', color: 'text-white',
+    id: 'openai', name: 'OpenAI · ChatGPT', color: 'text-white',
     url: 'https://platform.openai.com/api-keys', label: 'Abrir painel de API da OpenAI',
     steps: ['Entre na plataforma da OpenAI com sua conta.', 'Abra a área de API Keys (chaves de API).', 'Se necessário, selecione ou crie um projeto para organizar o uso.', 'Clique em criar uma nova chave secreta e dê um nome que identifique a ForgeDev.', 'Copie a chave imediatamente e cole no campo da ForgeDev. A chave completa pode não ser exibida novamente.'],
     note: 'A API é cobrada separadamente da assinatura ChatGPT Plus. Confira a forma de pagamento, o orçamento e os limites do projeto antes de usar.'
   },
   {
-    id: 'grok', name: 'xAI · Grok', mark: '𝕏', color: 'text-white',
+    id: 'grok', name: 'xAI · Grok', color: 'text-white',
     url: 'https://console.x.ai/', label: 'Abrir console da xAI',
     steps: ['Acesse o console da xAI e entre ou crie sua conta.', 'Configure os créditos ou a forma de pagamento exigida para chamadas à API.', 'Abra a seção API Keys.', 'Crie uma nova chave e copie o valor gerado.', 'Volte à ForgeDev, selecione Grok e cole a chave no campo indicado.'],
     note: 'A conta do Grok no aplicativo/site e o acesso à API são serviços diferentes. O uso da API é tarifado conforme o consumo.'
   },
   {
-    id: 'gemini', name: 'Google · Gemini', mark: '✦', color: 'text-sky-300',
+    id: 'gemini', name: 'Google · Gemini', color: 'text-sky-300',
     url: 'https://aistudio.google.com/app/apikey', label: 'Abrir chaves do Google AI Studio',
     steps: ['Entre no Google AI Studio com sua conta Google.', 'Abra a página de API keys (chaves de API).', 'Se for solicitado, selecione um projeto do Google Cloud ou crie um novo.', 'Clique em criar chave de API e escolha o projeto correspondente.', 'Copie a chave e cole na ForgeDev com o provedor Gemini selecionado.'],
     note: 'O AI Studio pode disponibilizar cotas gratuitas dependendo do modelo, região e condições vigentes. Modelos e limites podem ter cobrança; confira o painel de uso.'
   },
   {
-    id: 'claude', name: 'Anthropic · Claude', mark: '✳', color: 'text-orange-300',
+    id: 'claude', name: 'Anthropic · Claude', color: 'text-orange-300',
     url: 'https://platform.claude.com/settings/keys', label: 'Abrir chaves da Claude API',
     steps: ['Entre no Claude Console da Anthropic.', 'Abra a página API Keys nas configurações.', 'Clique em Create key (criar chave).', 'Dê um nome para identificar a chave, escolha a validade e a conta/workspace vinculado.', 'Copie a chave exibida e cole na ForgeDev com Claude selecionado.'],
     note: 'A API do Claude é separada do plano de assinatura do aplicativo Claude. A chave é exibida integralmente apenas no momento da criação.'
@@ -43,7 +45,7 @@ export const AIKeyHelp: React.FC = () => (
     <div className="grid gap-4 md:grid-cols-2">
       {guides.map((guide, index) => (
         <section key={guide.id} className="rounded-2xl border border-[#2b332e] bg-[#181b19] p-5 sm:p-6">
-          <div className="flex items-center gap-3"><div className={'flex h-11 w-11 items-center justify-center rounded-xl border border-[#343c36] bg-[#111412] text-2xl ' + guide.color}>{guide.mark}</div><div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#00e676]">Provedor 0{index + 1}</p><h2 className="text-base font-black text-white">{guide.name}</h2></div></div>
+          <div className="flex items-center gap-3"><div className={'flex h-11 w-11 items-center justify-center rounded-xl border border-[#343c36] bg-[#111412] text-2xl ' + guide.color}><img src={PROVIDER_LOGOS[guide.id]} alt={guide.name + " logo"} className="h-6 w-6 object-contain" loading="lazy" /></div><div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#00e676]">Provedor 0{index + 1}</p><h2 className="text-base font-black text-white">{guide.name}</h2></div></div>
           <ol className="mt-5 space-y-3">{guide.steps.map((step, i) => <li key={i} className="flex gap-3 text-xs leading-5 text-neutral-300"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#252c27] text-[10px] font-bold text-[#00e676]">{i + 1}</span><span>{step}</span></li>)}</ol>
           <p className="mt-4 rounded-xl border border-[#343a36] bg-[#111412] p-3 text-[11px] leading-5 text-neutral-400">{guide.note}</p>
           <a href={guide.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-[#00e676] transition hover:text-white">{guide.label}<ExternalLink className="h-3.5 w-3.5" /></a>
