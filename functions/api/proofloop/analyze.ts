@@ -8,7 +8,6 @@ type Env = GithubEnv & { GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: st
 type Context = { request: Request; env: Env };
 type RecordValue = Record<string, unknown>;
 
-const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODEL = "openai/gpt-oss-120b";
 const MAX_AI_CONTEXT_BYTES = 24_000;
 const MAX_AI_FILES = 24;
