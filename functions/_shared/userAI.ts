@@ -38,7 +38,7 @@ async function readStoredKey(uid: string, env: AIEnv): Promise<{ provider: Provi
   if (!row) return null;
   if (!['openai', 'grok', 'gemini', 'claude'].includes(row.provider)) throw new Error('O provedor salvo para sua conta é inválido.');
   const key = await encryptionKey(env);
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: decodeBase64(row.iv) }, key, decodeBase64(row.encrypted_key));
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: decodeBase64(row.iv), additionalData: new TextEncoder().encode(uid) }, key, decodeBase64(row.encrypted_key));
   return { provider: row.provider, model: row.model || DEFAULT_MODELS[row.provider], apiKey: new TextDecoder().decode(plain) };
 }
 
@@ -139,10 +139,10 @@ export async function callAI(
   return normalizedResponse(content);
 }
 
-export async function encryptUserApiKey(apiKey: string, env: AIEnv): Promise<{ encrypted: string; iv: string }> {
+export async function encryptUserApiKey(apiKey: string, env: AIEnv, uid: string): Promise<{ encrypted: string; iv: string }> {
   const key = await encryptionKey(env);
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(apiKey));
+  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(uid) }, key, new TextEncoder().encode(apiKey));
   return { encrypted: encodeBase64(new Uint8Array(encrypted)), iv: encodeBase64(iv) };
 }
 export { DEFAULT_MODELS };
