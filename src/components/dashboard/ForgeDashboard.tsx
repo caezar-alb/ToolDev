@@ -50,7 +50,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({ onSelectTab }) =
   }, [searchQuery]);
 
   return (
-    <div className="w-full min-h-[calc(100vh-8rem)] px-4 pb-16 pt-12 sm:px-6 sm:pt-16" style={{ backgroundColor: "#111111", color: "#f5f5f5", backgroundImage: "radial-gradient(ellipse 48% 38% at 100% 0%, rgba(0, 230, 118, 0.16) 0%, rgba(0, 230, 118, 0.07) 38%, rgba(0, 230, 118, 0) 78%)" }}>
+    <div className="w-full min-h-[calc(100vh-8rem)] px-4 pb-16 pt-12 sm:px-6 sm:pt-16" style={{ backgroundColor: "#111111", color: "#f5f5f5", backgroundImage: "radial-gradient(ellipse 58% 48% at 100% 0%, rgba(0, 230, 118, 0.19) 0%, rgba(0, 230, 118, 0.09) 34%, rgba(0, 230, 118, 0) 76%), linear-gradient(138deg, transparent 34%, rgba(0, 230, 118, 0.055) 46%, rgba(0, 230, 118, 0.018) 53%, transparent 67%), repeating-linear-gradient(137deg, transparent 0px, transparent 17px, rgba(120, 255, 190, 0.018) 18px, transparent 21px, transparent 34px), linear-gradient(145deg, transparent 40%, rgba(0, 230, 118, 0.025) 50%, transparent 64%)", backgroundRepeat: "no-repeat", backgroundSize: "100% 620px" }}>
       <section className="mx-auto w-full max-w-5xl">
         <div className="flex flex-col items-center text-center">
           <p className="text-sm font-medium text-neutral-500">{greeting}</p>
