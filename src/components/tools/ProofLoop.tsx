@@ -136,7 +136,7 @@ export const ProofLoop: React.FC = () => {
     if (!selectedRepo || !selectedBranch || !connectionToken) return;
     setBusy(true);
     setReport(null);
-    setNotice('Percorrendo o repositório, verificando referências e preparando um contexto compacto para a Groq...');
+    setNotice('Percorrendo o repositório, verificando referências e preparando um contexto compacto para o provedor de IA selecionado...');
     try {
       const headers = await apiHeaders();
       const response = await fetch(`${API_BASE}/api/proofloop/analyze`, {
