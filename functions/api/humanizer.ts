@@ -1,7 +1,8 @@
 import { consumeUsage, createUsageUserKeyFromDeviceId, type D1DatabaseLike } from "../_shared/usage";
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
+import { callAI } from "../_shared/userAI";
 
-type Env = { GROQ_API_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike };
+type Env = { GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike };
 type Obj = Record<string, unknown>;
 type WritingStyle = "natural" | "academic" | "professional" | "conversational" | "concise";
 const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
@@ -60,7 +61,6 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   if (typeof payload.text === "string" && payload.text.length > MAX_INPUT) return reply({ error: "O texto ultrapassa 12.000 caracteres." }, 413);
   if (typeof payload.guidance === "string" && payload.guidance.length > MAX_GUIDANCE) return reply({ error: "As orientações extras ultrapassam 1.000 caracteres." }, 413);
   if (text.length < 30) return reply({ error: "Insira pelo menos 30 caracteres para revisar o texto." }, 400);
-  if (!env.GROQ_API_KEY?.trim()) return reply({ error: "A chave GROQ_API_KEY não está configurada no Cloudflare." }, 503);
   if (!env.FORGE_USAGE_DB) return reply({ error: "O limite de uso não está configurado no servidor." }, 503);
   let uid: string | null;
   try { uid = await verifyFirebaseIdToken(request); } catch { return reply({ error: "Não foi possível validar sua sessão. Tente novamente." }, 503); }
@@ -81,20 +81,17 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   ].join("\n");
   const userPrompt = ["ESTILO DESEJADO:", styleDescription(style), "", "ORIENTAÇÕES ADICIONAIS:", guidance || "Nenhuma.", "", "TEXTO ORIGINAL:", text].join("\n");
   try {
-    const response = await fetch(ENDPOINT, {
-      method: "POST",
-      headers: { Authorization: "Bearer " + env.GROQ_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: MODEL, messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }], temperature: 0.65, max_completion_tokens: 5000 })
-    });
+    const messages = [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }];
+    const response = await callAI(uid, env, messages, { model: MODEL, messages, temperature: 0.65, max_completion_tokens: 5000 }, MODEL);
     if (!response.ok) {
       const status = response.status;
-      const message = status === 429 ? "A Groq atingiu temporariamente o limite de solicitações. Tente novamente mais tarde." : status === 401 || status === 403 ? "A Groq recusou a chave configurada. Confira GROQ_API_KEY." : "A Groq não conseguiu revisar o texto agora.";
+      const message = status === 429 ? "O provedor de IA atingiu temporariamente o limite de solicitações. Tente novamente mais tarde." : status === 401 || status === 403 ? "O provedor recusou a chave conectada. Confira sua chave de API." : "A Groq não conseguiu revisar o texto agora.";
       return reply({ error: message, usage: quota.usage }, status === 429 ? 429 : 502);
     }
     const rewritten = getContent(await response.json()).slice(0, MAX_OUTPUT);
     if (!rewritten) return reply({ error: "A IA retornou uma resposta vazia. Tente novamente.", usage: quota.usage }, 502);
     return reply({ text: rewritten, model: MODEL, usage: quota.usage });
   } catch {
-    return reply({ error: "Não foi possível conectar à Groq agora.", usage: quota.usage }, 502);
+    return reply({ error: "Não foi possível conectar ao provedor de IA agora.", usage: quota.usage }, 502);
   }
 }
