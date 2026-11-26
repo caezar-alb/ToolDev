@@ -57,11 +57,11 @@ export const TextHumanizer: React.FC = () => {
         <div className="pointer-events-none absolute -right-16 -top-28 h-72 w-72 rounded-full bg-[#00e676]/10 blur-3xl" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-2xl">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#00e676]/20 bg-[#00e676]/[0.07] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#00e676]"><WandSparkles className="h-3.5 w-3.5" /> Reescrita com IA · Groq</div>
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#00e676]/20 bg-[#00e676]/[0.07] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#00e676]"><WandSparkles className="h-3.5 w-3.5" /> Reescrita com IA · ForgeDev</div>
             <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">Humanizador de <span className="text-[#00e676]">Textos</span></h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-neutral-400">Reescreva textos com mais naturalidade, clareza e fluidez usando IA, preservando as ideias e informações originais.</p>
           </div>
-          <div className="rounded-2xl border border-white/[0.07] bg-black/20 px-4 py-3"><div className="text-xs font-bold text-white">Powered by Groq</div><div className="mt-1 text-[10px] text-neutral-500">Até 7 solicitações a cada 24h</div></div>
+          <div className="rounded-2xl border border-white/[0.07] bg-black/20 px-4 py-3"><div className="text-xs font-bold text-white">IA padrão ou sua IA conectada</div><div className="mt-1 text-[10px] text-neutral-500">Até 7 solicitações a cada 24h</div></div>
         </div>
       </section>
       <div className="grid items-start gap-6 xl:grid-cols-2">
