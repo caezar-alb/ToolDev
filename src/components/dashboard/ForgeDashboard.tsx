@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { UserAIConnect } from '../ai/UserAIConnect';
 import {
   Search,
   Sparkles,
@@ -317,6 +318,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
             )}
           </div>
         </div>
+        <UserAIConnect onOpenHelp={() => onSelectTab('ai-help')} />
       </div>
 
       {/* 
