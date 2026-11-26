@@ -113,7 +113,7 @@ export default function App() {
           {/* Main Content Viewport */}
           <main className="flex-1 w-full mx-auto relative z-10">
             {currentTab === 'dashboard' && (
-              <ForgeDashboard onSelectTab={handleSelectTab} isGlowActive={isGlowActive} />
+              <ForgeDashboard onSelectTab={handleSelectTab} />
             )}
 
             {currentTab !== 'dashboard' && (
