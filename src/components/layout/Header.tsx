@@ -34,7 +34,7 @@ export const Header: React.FC<HeaderProps> = ({
               src="/assets/aistudio/ForgeDrv-removebg-preview_7252c80d.png"
               alt="ForgeDevWorks"
               draggable={false}
-              className="h-11 sm:h-12 max-h-[52px] w-auto object-contain select-none"
+              className="h-14 sm:h-16 max-h-[68px] w-auto object-contain select-none"
             />
           </a>
         </div>
