@@ -197,6 +197,15 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     keywords: ['proofloop', 'qa automatizado', 'testes de aplicação web', 'testes playwright', 'análise github', 'detecção de bugs'],
     category: 'DeveloperApplication',
   },
+  'ai-help': {
+    id: 'ai-help',
+    canonicalPath: '/ajuda-chave-api-ia',
+    aliases: ['/como-obter-chave-api', '/ajuda-ia-api'],
+    title: 'Como obter sua chave de API de IA — ForgeDevWorks',
+    description: 'Tutoriais para criar chaves de API da OpenAI, xAI Grok, Google Gemini e Anthropic Claude e conectá-las à ForgeDevWorks.',
+    keywords: ['chave api openai', 'chave api grok', 'chave api gemini', 'chave api claude', 'conectar ia'],
+    category: 'WebApplication',
+  },
   privacy: {
     id: 'privacy',
     canonicalPath: '/privacidade',
