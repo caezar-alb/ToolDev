@@ -1,11 +1,13 @@
 import { validateErrorInput } from "../../src/utils/errorInputValidation";
 import { consumeUsage, createUsageUserKeyFromDeviceId, type D1DatabaseLike } from "../_shared/usage";
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
+import { callAI } from "../_shared/userAI";
 
 type PagesFunctionContext = {
   request: Request;
   env: {
     GROQ_API_KEY?: string;
+    USER_AI_KEYS_ENCRYPTION_KEY?: string;
     FORGE_USAGE_DB?: D1DatabaseLike;
   };
 };
@@ -293,13 +295,6 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     ].join("\n");
   }
 
-  if (!env.GROQ_API_KEY?.trim()) {
-    return jsonResponse(
-      { error: "A chave GROQ_API_KEY não está disponível neste ambiente do Cloudflare." },
-      503
-    );
-  }
-
   if (!env.FORGE_USAGE_DB) {
     return jsonResponse(
       { error: "O limite de uso ainda não está configurado no servidor. Nenhuma chamada à IA foi feita." },
@@ -353,25 +348,18 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
   groqRequest.response_format = { type: "json_object" };
 
   try {
-    const groqResponse = await fetch(GROQ_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Authorization": "Bearer " + env.GROQ_API_KEY,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(groqRequest),
-    });
+    const groqResponse = await callAI(firebaseUid, env, messages, groqRequest, GROQ_MODEL);
 
     if (!groqResponse.ok) {
       if (groqResponse.status === 429) {
         return jsonResponse(
-          { error: "A Groq atingiu temporariamente o limite de solicitações. Esta tentativa foi contabilizada.", usage: quota.usage },
+          { error: "O provedor de IA atingiu temporariamente o limite de solicitações. Esta tentativa foi contabilizada.", usage: quota.usage },
           429
         );
       }
       if (groqResponse.status === 401 || groqResponse.status === 403) {
         return jsonResponse(
-          { error: "A Groq recusou a chave configurada. Confira o segredo GROQ_API_KEY no Cloudflare.", usage: quota.usage },
+          { error: "O provedor recusou a chave conectada. Confira sua chave de API.", usage: quota.usage },
           502
         );
       }
@@ -402,7 +390,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     return jsonResponse({ analysis, usage: quota.usage });
   } catch {
     return jsonResponse(
-      { error: "Não foi possível conectar à Groq agora. Esta tentativa foi contabilizada.", usage: quota.usage },
+      { error: "Não foi possível conectar ao provedor de IA agora. Esta tentativa foi contabilizada.", usage: quota.usage },
       502
     );
   }
