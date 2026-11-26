@@ -156,7 +156,7 @@ export const UserAIConnect: React.FC<{ onOpenHelp: () => void }> = ({ onOpenHelp
                 <input id="user-ai-key" type={showKey ? 'text' : 'password'} autoComplete="off" spellCheck={false} value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="Cole sua chave de API aqui" className="w-full rounded-xl border border-[#343a36] bg-[#101311] px-4 py-3 pr-12 font-mono text-sm text-white outline-none placeholder:font-sans placeholder:text-neutral-600 focus:border-[#00e676]" />
                 <button type="button" onClick={() => setShowKey((value) => !value)} aria-label={showKey ? 'Ocultar chave' : 'Mostrar chave'} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-neutral-500 hover:text-white">{showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
               </div>
-              <p className="mt-2 text-[11px] leading-5 text-neutral-500">A chave é enviada somente ao servidor da ForgeDev para validação e armazenamento protegido. Ela não será exibida novamente.</p>
+              <p className="mt-2 text-[11px] leading-5 text-neutral-500">A chave vai do navegador ao servidor da ForgeDev, é validada com o provedor e armazenada criptografada. Depois de salva, ela nunca é devolvida ao navegador.</p>
               <p className="mt-2 text-[11px] leading-5 text-neutral-500">Você mantém um provedor conectado por vez. Ao conectar outro, a conexão atual será substituída.</p>
             </div>
             {notice && <p role="status" className="mt-4 rounded-xl border border-[#343a36] bg-[#101311] p-3 text-xs leading-5 text-neutral-300">{notice}</p>}
