@@ -23,7 +23,6 @@ import { removeBackgroundWithAI } from "../../utils/aiBackgroundRemoval";
 import { generateHairSample, generateTreeSample } from "../../utils/sampleImages";
 
 interface BackgroundRemoverProps {
-  onSendToOrganizer?: (file: File) => void;
   initialFile?: File | null;
 }
 
@@ -44,7 +43,6 @@ const primaryButton =
   "inline-flex items-center justify-center gap-2 rounded-lg bg-[#00e676] px-4 py-2.5 text-sm font-bold text-black transition-colors hover:bg-[#00c853] disabled:cursor-not-allowed disabled:opacity-50";
 
 export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
-  onSendToOrganizer,
   initialFile,
 }) => {
   const [file, setFile] = useState<File | null>(null);
@@ -61,7 +59,6 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
   const [brushSize, setBrushSize] = useState(32);
   const [undoCount, setUndoCount] = useState(0);
   const [redoCount, setRedoCount] = useState(0);
-  const [sentSuccess, setSentSuccess] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -146,7 +143,6 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
     setHasResult(false);
     setShowOriginal(false);
     setEditMode(null);
-    setSentSuccess(false);
     clearHistory();
 
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
@@ -365,19 +361,6 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
       anchor.click();
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-    }, "image/png");
-  };
-
-  const handleSendToOrganizer = () => {
-    const canvas = canvasRef.current;
-    if (!canvas || !file || !onSendToOrganizer || !hasResult) return;
-
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      const name = file.name.replace(/\.[^.]+$/, "") || "imagem";
-      onSendToOrganizer(new File([blob], name + "-sem-fundo.png", { type: "image/png" }));
-      setSentSuccess(true);
-      window.setTimeout(() => setSentSuccess(false), 2200);
     }, "image/png");
   };
 
@@ -758,12 +741,7 @@ export const BackgroundRemover: React.FC<BackgroundRemoverProps> = ({
                     <Download className="h-4 w-4" />
                     Baixar PNG transparente
                   </button>
-                  {onSendToOrganizer && (
-                    <button type="button" className={neutralButton + " mt-2 w-full"} onClick={handleSendToOrganizer}>
-                      <ImagePlus className="h-3.5 w-3.5" />
-                      {sentSuccess ? "Enviado ao Organizer" : "Enviar ao Organizer"}
-                    </button>
-                  )}
+
                 </section>
               )}
 
