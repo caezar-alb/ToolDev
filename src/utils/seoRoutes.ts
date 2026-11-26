@@ -19,7 +19,7 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     canonicalPath: '/',
     aliases: ['/home', '/dashboard', '/inicio'],
     title: 'ForgeDevWorks — Ferramentas Gratuitas para Desenvolvedores e Criadores',
-    description: 'Ferramentas para desenvolvimento: edição de imagens no navegador, organização de assets, QR Codes, utilitários e recursos de IA sob demanda.',
+    description: 'Ferramentas para desenvolvimento: edição de imagens no navegador, QR Codes, utilitários e recursos de IA sob demanda.',
     keywords: [
       'ferramentas para desenvolvedores',
       'removedor de fundo',
@@ -135,20 +135,6 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
       'qrcode personalizado',
     ],
     category: 'UtilityApplication',
-  },
-  organizer: {
-    id: 'organizer',
-    canonicalPath: '/organizador-de-assets',
-    aliases: ['/organizador', '/assets', '/organizer', '/renomear-assets'],
-    title: 'Organizador e Renomeador de Assets em Lote – ForgeDevWorks',
-    description: 'Organize, classifique e renomeie assets localmente. O reconhecimento visual por IA é opcional e envia apenas as imagens selecionadas para análise.',
-    keywords: [
-      'organizador de assets',
-      'renomear arquivos em lote',
-      'organizar imagens projeto',
-      'otimizador de assets',
-    ],
-    category: 'DeveloperApplication',
   },
   converter: {
     id: 'converter',
