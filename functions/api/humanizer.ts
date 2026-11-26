@@ -5,7 +5,6 @@ import { callAI } from "../_shared/userAI";
 type Env = { GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike };
 type Obj = Record<string, unknown>;
 type WritingStyle = "natural" | "academic" | "professional" | "conversational" | "concise";
-const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 const MODEL = "openai/gpt-oss-120b";
 const MAX_INPUT = 12000;
 const MAX_GUIDANCE = 1000;
