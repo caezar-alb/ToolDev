@@ -1,6 +1,6 @@
 type Provider = 'openai' | 'grok' | 'gemini' | 'claude';
 type Message = { role: string; content: unknown };
-type Statement = { bind(...values: unknown[]): Statement; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<unknown> };
+type Statement = { bind(...values: Array<string | number | null>): Statement; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<unknown> };
 type Database = { prepare(sql: string): Statement };
 type AIEnv = { FORGE_USAGE_DB?: Database; GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string };
 type StoredKey = { provider: Provider; model: string; encrypted_key: string; iv: string };
