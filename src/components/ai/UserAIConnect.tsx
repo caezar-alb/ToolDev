@@ -157,6 +157,7 @@ export const UserAIConnect: React.FC<{ onOpenHelp: () => void }> = ({ onOpenHelp
                 <button type="button" onClick={() => setShowKey((value) => !value)} aria-label={showKey ? 'Ocultar chave' : 'Mostrar chave'} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-neutral-500 hover:text-white">{showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
               </div>
               <p className="mt-2 text-[11px] leading-5 text-neutral-500">A chave é enviada somente ao servidor da ForgeDev para validação e armazenamento protegido. Ela não será exibida novamente.</p>
+              <p className="mt-2 text-[11px] leading-5 text-neutral-500">Você mantém um provedor conectado por vez. Ao conectar outro, a conexão atual será substituída.</p>
             </div>
             {notice && <p role="status" className="mt-4 rounded-xl border border-[#343a36] bg-[#101311] p-3 text-xs leading-5 text-neutral-300">{notice}</p>}
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
