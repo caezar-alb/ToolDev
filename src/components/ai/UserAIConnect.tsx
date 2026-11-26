@@ -93,11 +93,11 @@ export const UserAIConnect: React.FC<{ onOpenHelp: () => void }> = ({ onOpenHelp
 
   return (
     <>
-      <div className="mt-6 flex justify-center">
+      <div className="mt-5 flex justify-center">
         <button
           type="button"
           onClick={startSetup}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#343a36] bg-[#181b19] px-4 py-2.5 text-sm font-semibold text-neutral-200 transition hover:border-[#00e676]/60 hover:text-white focus:outline-none focus:ring-2 focus:ring-[#00e676]/30"
+          className="inline-flex items-center gap-2 rounded-md border border-neutral-300 bg-white px-3.5 py-2 text-xs font-medium text-neutral-700 transition hover:border-[#016338] hover:text-[#016338] focus:outline-none focus:ring-2 focus:ring-[#016338]/15"
         >
           <KeyRound className="h-4 w-4 text-[#00e676]" />
           {connection.connected ? 'Minha IA conectada' : 'Conectar minha IA'}
@@ -107,41 +107,41 @@ export const UserAIConnect: React.FC<{ onOpenHelp: () => void }> = ({ onOpenHelp
 
       {open && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="user-ai-title" className="my-auto w-full max-w-lg rounded-2xl border border-[#39433c] bg-[#171a18] p-5 shadow-2xl shadow-black/60 sm:p-6">
+          <section role="dialog" aria-modal="true" aria-labelledby="user-ai-title" className="my-auto w-full max-w-md rounded-xl border border-neutral-200 bg-[#FAF9F6] p-5 shadow-xl shadow-black/20">
             <div className="flex items-start justify-between gap-4">
-              <div><div className="mb-2 inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#00e676]"><ShieldCheck className="h-4 w-4" /> Conexão privada</div><h3 id="user-ai-title" className="text-xl font-black text-white">Conecte sua IA</h3><p className="mt-1 text-sm leading-5 text-neutral-400">Escolha o provedor e informe sua chave de API.</p></div>
+              <div><div className="mb-1 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-[#016338]"><ShieldCheck className="h-4 w-4" /> Conexão privada</div><h3 id="user-ai-title" className="text-base font-semibold text-neutral-900">Conecte sua IA</h3><p className="mt-1 text-xs leading-5 text-neutral-600">Escolha o provedor e informe sua chave de API.</p></div>
               <button type="button" aria-label="Fechar" onClick={() => setOpen(false)} disabled={busy} className="rounded-lg p-2 text-neutral-400 transition hover:bg-white/5 hover:text-white disabled:opacity-40"><X className="h-5 w-5" /></button>
             </div>
 
             {connection.connected && (
-              <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#00e676]/20 bg-[#00e676]/[0.06] p-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#a7f3c7]"><Check className="h-4 w-4" /> {selected?.name || 'Sua IA'} conectada</div>
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-[#016338]/20 bg-[#016338]/[0.04] p-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#016338]"><Check className="h-4 w-4" /> {selected?.name || 'Sua IA'} conectada</div>
                 <button type="button" onClick={() => void removeKey()} disabled={busy} className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-300 hover:text-red-200 disabled:opacity-40"><Trash2 className="h-3.5 w-3.5" /> Remover</button>
               </div>
             )}
 
             <div className="mt-5">
-              <label className="mb-2 block text-xs font-bold text-neutral-300" htmlFor="user-ai-provider">Provedor de IA</label>
-              <select id="user-ai-provider" value={provider} onChange={(event) => setProvider(event.target.value as Provider)} className="w-full rounded-xl border border-[#343a36] bg-[#101311] px-3 py-3 text-sm text-white outline-none focus:border-[#00e676]">
+              <label className="mb-1.5 block text-xs font-medium text-neutral-700" htmlFor="user-ai-provider">Provedor de IA</label>
+              <select id="user-ai-provider" value={provider} onChange={(event) => setProvider(event.target.value as Provider)} className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-3 text-sm text-white outline-none focus:border-[#016338]">
                 {PROVIDERS.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.hint}</option>)}
               </select>
             </div>
             <div className="mt-4">
               <label className="mb-2 block text-xs font-bold text-neutral-300" htmlFor="user-ai-key">Chave de API</label>
               <div className="relative">
-                <input id="user-ai-key" type={showKey ? 'text' : 'password'} autoComplete="off" spellCheck={false} value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="Cole sua chave de API aqui" className="w-full rounded-xl border border-[#343a36] bg-[#101311] px-4 py-3 pr-12 font-mono text-sm text-white outline-none placeholder:font-sans placeholder:text-neutral-600 focus:border-[#00e676]" />
+                <input id="user-ai-key" type={showKey ? 'text' : 'password'} autoComplete="off" spellCheck={false} value={apiKey} onChange={(event) => setApiKey(event.target.value)} placeholder="Cole sua chave de API aqui" className="w-full rounded-xl border border-[#343a36] bg-[#101311] px-4 py-3 pr-12 font-mono text-sm text-neutral-900 outline-none placeholder:font-sans placeholder:text-neutral-400 focus:border-[#00e676]" />
                 <button type="button" onClick={() => setShowKey((value) => !value)} aria-label={showKey ? 'Ocultar chave' : 'Mostrar chave'} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-neutral-500 hover:text-white">{showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
               </div>
-              <p className="mt-2 text-[11px] leading-5 text-neutral-500">A chave vai do navegador ao servidor da ForgeDev, é validada com o provedor e armazenada criptografada. Depois de salva, ela nunca é devolvida ao navegador.</p>
-              <p className="mt-2 text-[11px] leading-5 text-neutral-500">Você mantém um provedor conectado por vez. Ao conectar outro, a conexão atual será substituída.</p>
+              <p className="mt-2 text-[11px] leading-5 text-neutral-500">A chave é armazenada criptografada e não volta ao navegador.</p>
+              <p className="mt-2 text-[11px] leading-5 text-neutral-500">Uma conexão ativa por vez. Conectar outro provedor substitui a atual.</p>
             </div>
-            {notice && <p role="status" className="mt-4 rounded-xl border border-[#343a36] bg-[#101311] p-3 text-xs leading-5 text-neutral-300">{notice}</p>}
+            {notice && <p role="status" className="mt-4 rounded-lg border border-neutral-200 bg-white p-3 text-xs leading-5 text-neutral-700">{notice}</p>}
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button type="button" onClick={() => setOpen(false)} disabled={busy} className="rounded-xl border border-[#343a36] px-4 py-3 text-sm font-semibold text-neutral-300 hover:bg-white/5 disabled:opacity-40">Fechar</button>
-              <button type="button" onClick={() => void saveKey()} disabled={busy || !apiKey.trim()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#00e676] px-5 py-3 text-sm font-black text-[#07110b] hover:bg-[#19f58b] disabled:cursor-not-allowed disabled:opacity-40">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} Validar e conectar</button>
+              <button type="button" onClick={() => setOpen(false)} disabled={busy} className="rounded-lg border border-neutral-300 px-4 py-2.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100 disabled:opacity-40">Fechar</button>
+              <button type="button" onClick={() => void saveKey()} disabled={busy || !apiKey.trim()} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#016338] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#014d2b] disabled:cursor-not-allowed disabled:opacity-40">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} Validar e conectar</button>
             </div>
-            <p className="mt-4 text-[10px] leading-5 text-neutral-500">O uso da API pode gerar cobranças na conta do próprio provedor. A assinatura ChatGPT Plus, por exemplo, não inclui automaticamente créditos da API.</p>
-            <button type="button" onClick={() => { setOpen(false); onOpenHelp(); }} className="mt-2 text-xs font-semibold text-[#00e676] hover:text-white">Precisa de ajuda para criar sua chave?</button>
+            <p className="mt-3 text-[10px] leading-4 text-neutral-500">O uso da API pode gerar cobranças na conta do próprio provedor. A assinatura ChatGPT Plus, por exemplo, não inclui automaticamente créditos da API.</p>
+            <button type="button" onClick={() => { setOpen(false); onOpenHelp(); }} className="mt-2 text-xs font-semibold text-[#016338] hover:text-[#014d2b]">Precisa de ajuda para criar sua chave?</button>
           </section>
         </div>
       )}
