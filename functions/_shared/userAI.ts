@@ -30,7 +30,12 @@ function encryptionKey(env: AIEnv): Promise<CryptoKey> {
 }
 async function readStoredKey(uid: string, env: AIEnv): Promise<{ provider: Provider; model: string; apiKey: string } | null> {
   if (!env.FORGE_USAGE_DB) return null;
-  const row = await env.FORGE_USAGE_DB.prepare('SELECT provider, model, encrypted_key, iv FROM user_ai_keys WHERE user_id = ?').bind(uid).first<StoredKey>();
+  let row: StoredKey | null;
+  try {
+    row = await env.FORGE_USAGE_DB.prepare('SELECT provider, model, encrypted_key, iv FROM user_ai_keys WHERE user_id = ?').bind(uid).first<StoredKey>();
+  } catch {
+    return null;
+  }
   if (!row) return null;
   if (!['openai', 'grok', 'gemini', 'claude'].includes(row.provider)) throw new Error('O provedor salvo para sua conta é inválido.');
   const key = await encryptionKey(env);
