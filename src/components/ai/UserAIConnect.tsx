@@ -122,7 +122,7 @@ export const UserAIConnect: React.FC<{ onOpenHelp: () => void }> = ({ onOpenHelp
 
             <div className="mt-5">
               <label className="mb-1.5 block text-xs font-medium text-neutral-300" htmlFor="user-ai-provider">Provedor de IA</label>
-              <select id="user-ai-provider" value={provider} onChange={(event) => setProvider(event.target.value as Provider)} className="w-full rounded-xl border border-[#343a36] bg-[#101311] px-3 py-3 text-sm text-white outline-none focus:border-[#016338]">
+              <select id="user-ai-provider" value={provider} onChange={(event) => setProvider(event.target.value as Provider)} className="w-full rounded-xl border border-[#343a36] bg-[#101311] px-3 py-3 text-sm text-white outline-none focus:border-[#00e676]">
                 {PROVIDERS.map((item) => <option key={item.id} value={item.id}>{item.name} — {item.hint}</option>)}
               </select>
             </div>
@@ -141,7 +141,7 @@ export const UserAIConnect: React.FC<{ onOpenHelp: () => void }> = ({ onOpenHelp
               <button type="button" onClick={() => void saveKey()} disabled={busy || !apiKey.trim()} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#00e676] px-4 py-2.5 text-xs font-black text-[#07110b] hover:bg-[#19f58b] disabled:cursor-not-allowed disabled:opacity-40">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} Validar e conectar</button>
             </div>
             <p className="mt-3 text-[10px] leading-4 text-neutral-500">O uso da API pode gerar cobranças na conta do próprio provedor. A assinatura ChatGPT Plus, por exemplo, não inclui automaticamente créditos da API.</p>
-            <button type="button" onClick={() => { setOpen(false); onOpenHelp(); }} className="mt-2 text-xs font-semibold text-[#016338] hover:text-[#014d2b]">Precisa de ajuda para criar sua chave?</button>
+            <button type="button" onClick={() => { setOpen(false); onOpenHelp(); }} className="mt-2 text-xs font-semibold text-[#00e676] hover:text-white">Precisa de ajuda para criar sua chave?</button>
           </section>
         </div>
       )}
