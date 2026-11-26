@@ -84,7 +84,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     const response = await callAI(uid, env, messages, { model: MODEL, messages, temperature: 0.65, max_completion_tokens: 5000 }, MODEL);
     if (!response.ok) {
       const status = response.status;
-      const message = status === 429 ? "O provedor de IA atingiu temporariamente o limite de solicitações. Tente novamente mais tarde." : status === 401 || status === 403 ? "O provedor recusou a chave conectada. Confira sua chave de API." : "A Groq não conseguiu revisar o texto agora.";
+      const message = status === 429 ? "O provedor de IA atingiu temporariamente o limite de solicitações. Tente novamente mais tarde." : status === 401 || status === 403 ? "O provedor recusou a chave conectada. Confira sua chave de API." : "O provedor de IA não conseguiu revisar o texto agora.";
       return reply({ error: message, usage: quota.usage }, status === 429 ? 429 : 502);
     }
     const rewritten = getContent(await response.json()).slice(0, MAX_OUTPUT);
