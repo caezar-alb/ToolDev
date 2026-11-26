@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { LogOut, User as UserIcon, Sparkles } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 
 interface HeaderProps {
   currentTab: string;
@@ -17,8 +17,8 @@ export const Header: React.FC<HeaderProps> = ({
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
 
   return (
-    <header className="relative w-full border-b border-[#222222] bg-[#111111]/95 backdrop-blur-md z-40 transition-colors duration-300">
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-8 h-20 sm:h-24 flex items-center justify-between relative">
+    <header className="relative z-40 w-full border-b border-neutral-200 bg-[#FAF9F6]">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-8 h-16 sm:h-[72px] flex items-center justify-between relative">
         {/* Left: ForgeDevWorks Logo */}
         <div className="flex items-center gap-4">
           <a
@@ -34,7 +34,7 @@ export const Header: React.FC<HeaderProps> = ({
               src="/assets/aistudio/ForgeDrv-removebg-preview_7252c80d.png"
               alt="ForgeDevWorks"
               draggable={false}
-              className="h-12 sm:h-16 md:h-18 lg:h-20 max-h-[76px] w-auto object-contain select-none"
+              className="h-11 sm:h-12 max-h-[52px] w-auto object-contain select-none"
             />
           </a>
         </div>
@@ -69,7 +69,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="relative">
               <button
                 onClick={() => setIsDropdownOpen((prev) => !prev)}
-                className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a] hover:border-[#00e676]/60 transition-all text-left"
+                className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white border border-neutral-200 hover:border-[#016338]/50 transition-all text-left"
               >
                 {user.photoURL ? (
                   <img
@@ -78,7 +78,7 @@ export const Header: React.FC<HeaderProps> = ({
                     className="w-7 h-7 rounded-full object-cover border border-[#00e676]/40"
                   />
                 ) : (
-                  <div className="w-7 h-7 rounded-full bg-[#242424] text-[#00e676] flex items-center justify-center font-bold text-xs">
+                  <div className="w-7 h-7 rounded-full bg-neutral-100 text-[#016338] flex items-center justify-center font-bold text-xs">
                     {(user.displayName || user.email || 'U')[0].toUpperCase()}
                   </div>
                 )}
@@ -86,7 +86,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <div className="text-xs font-bold text-white max-w-[130px] truncate leading-tight">
                     {user.displayName || user.email?.split('@')[0]}
                   </div>
-                  <div className="text-[10px] text-[#00e676] font-mono leading-none">
+                  <div className="text-[10px] text-[#016338] font-mono leading-none">
                     Logado
                   </div>
                 </div>
@@ -99,8 +99,8 @@ export const Header: React.FC<HeaderProps> = ({
                     className="fixed inset-0 z-30"
                     onClick={() => setIsDropdownOpen(false)}
                   />
-                  <div className="absolute right-0 mt-2 w-52 rounded-xl bg-[#161616] border border-[#2a2a2a] p-2 shadow-xl z-40">
-                    <div className="px-3 py-2 border-b border-[#242424] mb-1">
+                  <div className="absolute right-0 mt-2 w-52 rounded-xl bg-white border border-neutral-200 p-2 shadow-xl z-40">
+                    <div className="px-3 py-2 border-b border-neutral-200 mb-1">
                       <div className="text-xs font-bold text-white truncate">
                         {user.displayName || 'Usuário ForgeDevWorks'}
                       </div>
@@ -113,7 +113,7 @@ export const Header: React.FC<HeaderProps> = ({
                         setIsDropdownOpen(false);
                         signOut();
                       }}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors font-semibold"
+                      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors font-semibold"
                     >
                       <LogOut className="w-4 h-4" />
                       <span>Sair da conta</span>
@@ -127,14 +127,14 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => openAuthModal('signin')}
-                className="px-3 sm:px-4 py-2 rounded-xl border border-[#2e2e2e] bg-[#1a1a1a] hover:bg-[#222222] text-xs font-bold uppercase tracking-wider text-neutral-200 transition-all hover:border-neutral-500"
+                className="px-3 sm:px-4 py-2 rounded-xl border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-700 transition-colors"
               >
                 Entrar
               </button>
               <button
                 type="button"
                 onClick={() => openAuthModal('signup')}
-                className="px-3 sm:px-4 py-2 rounded-xl bg-[#00e676] hover:bg-[#00c853] text-[#06130b] text-xs font-black uppercase tracking-wider shadow-[0_0_18px_rgba(0,230,118,0.22)] transition-all"
+                className="px-3 sm:px-4 py-2 rounded-xl bg-[#016338] hover:bg-[#014d2b] text-white text-xs font-semibold transition-colors"
               >
                 Criar Conta
               </button>
