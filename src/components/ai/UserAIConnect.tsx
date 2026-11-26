@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, Check, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Trash2, X } from 'lucide-react';
+import { Check, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 type Provider = 'openai' | 'grok' | 'gemini' | 'claude';
@@ -13,7 +13,6 @@ const PROVIDERS: { id: Provider; name: string; mark: string; color: string; hint
 
 export const UserAIConnect: React.FC<{ onOpenHelp: () => void }> = ({ onOpenHelp }) => {
   const { user, openAuthModal } = useAuth();
-  const [activeLogo, setActiveLogo] = useState(0);
   const [open, setOpen] = useState(false);
   const [provider, setProvider] = useState<Provider>('openai');
   const [apiKey, setApiKey] = useState('');
@@ -21,11 +20,6 @@ export const UserAIConnect: React.FC<{ onOpenHelp: () => void }> = ({ onOpenHelp
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [connection, setConnection] = useState<Connection>({ connected: false });
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setActiveLogo((value) => (value + 1) % PROVIDERS.length), 2200);
-    return () => window.clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,38 +90,20 @@ export const UserAIConnect: React.FC<{ onOpenHelp: () => void }> = ({ onOpenHelp
   };
 
   const selected = PROVIDERS.find((item) => item.id === connection.provider);
-  const rotating = PROVIDERS[activeLogo];
 
   return (
     <>
-      <section className="mt-8 w-full max-w-5xl overflow-hidden rounded-2xl border border-[#303a33] bg-[#181b19] text-left shadow-xl shadow-black/25">
-        <div className="grid gap-5 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-7">
-          <div className="min-w-0">
-            <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#00e676]">
-              <KeyRound className="h-3.5 w-3.5" /> Personalize sua experiência
-            </div>
-            <h2 className="text-xl font-black tracking-tight text-white sm:text-2xl">Use sua própria IA</h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-400">Conecte sua chave de API da sua IA favorita e use seu próprio provedor nas ferramentas da ForgeDev.</p>
-            <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Provedores compatíveis">
-              {PROVIDERS.map((item, index) => (
-                <span key={item.id} className={'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all duration-500 ' + (activeLogo === index ? 'border-[#00e676]/50 bg-[#00e676]/[0.08] text-white shadow-[0_0_16px_rgba(0,230,118,0.09)]' : 'border-[#343a36] bg-[#121513] text-neutral-500')}>
-                  <span className={'text-base leading-none ' + item.color}>{item.mark}</span>{item.name}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="flex min-w-[210px] flex-col gap-2 sm:items-end">
-            <button type="button" onClick={startSetup} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#00e676] px-5 py-3 text-sm font-black text-[#07110b] transition hover:bg-[#19f58b] focus:outline-none focus:ring-2 focus:ring-[#00e676]/40">
-              <KeyRound className="h-4 w-4" /> {connection.connected ? 'Gerenciar minha IA' : 'Conectar chave de API'}
-            </button>
-            <p className="text-center text-[11px] text-neutral-500 sm:text-right"> {connection.connected ? 'Sua IA personalizada está conectada' : 'Você também pode continuar com a IA da ForgeDev'} </p>
-          </div>
-        </div>
-        <div className="flex flex-col gap-2 border-t border-[#2b312d] bg-[#141715] px-5 py-3.5 text-xs sm:flex-row sm:items-center sm:justify-between sm:px-7">
-          <span className="inline-flex items-center gap-2 text-neutral-400"><span className="h-1.5 w-1.5 rounded-full bg-[#00e676]" /> {connection.connected ? 'Provedor conectado: ' + (selected?.name || 'Sua IA') : 'IA padrão da ForgeDev ativa'}</span>
-          <button type="button" onClick={onOpenHelp} className="text-left font-semibold text-[#00e676] underline decoration-[#00e676]/40 underline-offset-4 transition hover:text-white">Como obter a chave de API da minha IA?</button>
-        </div>
-      </section>
+      <div className="mt-6 flex justify-center">
+        <button
+          type="button"
+          onClick={startSetup}
+          className="inline-flex items-center gap-2 rounded-lg border border-[#343a36] bg-[#181b19] px-4 py-2.5 text-sm font-semibold text-neutral-200 transition hover:border-[#00e676]/60 hover:text-white focus:outline-none focus:ring-2 focus:ring-[#00e676]/30"
+        >
+          <KeyRound className="h-4 w-4 text-[#00e676]" />
+          {connection.connected ? 'Minha IA conectada' : 'Conectar minha IA'}
+          {connection.connected && <Check className="h-4 w-4 text-[#00e676]" />}
+        </button>
+      </div>
 
       {open && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setOpen(false); }}>
