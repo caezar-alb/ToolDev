@@ -208,13 +208,13 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
       const safeProviderMessage = providerMessage.replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]").replace(/sk-[A-Za-z0-9_-]{12,}/g, "[REDACTED]").slice(0, 500);
       if (groqResponse.status === 429) return apiJson(request, { error: "O provedor de IA atingiu o limite temporário de solicitações. Tente novamente mais tarde.", providerStatus: groqResponse.status, detail: safeProviderMessage || undefined, usage: quota.usage }, 429);
       if (groqResponse.status === 401 || groqResponse.status === 403) return apiJson(request, { error: "O provedor recusou a chave de API conectada.", providerStatus: groqResponse.status, detail: safeProviderMessage || undefined, usage: quota.usage }, 502);
-      return apiJson(request, { error: "A Groq recusou a solicitação de análise.", providerStatus: groqResponse.status, detail: safeProviderMessage || "A API não forneceu detalhes legíveis.", usage: quota.usage }, 502);
+      return apiJson(request, { error: "O provedor de IA recusou a solicitação de análise.", providerStatus: groqResponse.status, detail: safeProviderMessage || "A API não forneceu detalhes legíveis.", usage: quota.usage }, 502);
     }
     const groqData = await groqResponse.json() as any;
     const content = groqData.choices?.[0]?.message?.content;
-    if (typeof content !== "string" || !content.trim()) return apiJson(request, { error: "A Groq retornou uma análise vazia.", usage: quota.usage }, 502);
+    if (typeof content !== "string" || !content.trim()) return apiJson(request, { error: "O provedor de IA retornou uma análise vazia.", usage: quota.usage }, 502);
     let analysis: any;
-    try { analysis = JSON.parse(content); } catch { return apiJson(request, { error: "A Groq retornou um relatório em formato inválido.", usage: quota.usage }, 502); }
+    try { analysis = JSON.parse(content); } catch { return apiJson(request, { error: "O provedor de IA retornou um relatório em formato inválido.", usage: quota.usage }, 502); }
 
     return apiJson(request, {
       report: {
