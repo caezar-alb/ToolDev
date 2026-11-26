@@ -31,7 +31,8 @@ async function validateProviderKey(provider: Provider, apiKey: string): Promise<
 }
 
 export async function onRequestGet({ request, env }: { request: Request; env: Env }): Promise<Response> {
-  const uid = await verifyFirebaseIdToken(request);
+  let uid: string | null;
+  try { uid = await verifyFirebaseIdToken(request); } catch { return json({ error: 'Não foi possível validar sua sessão. Tente novamente.' }, 503); }
   if (!uid) return json({ error: 'Entre na ForgeDev para consultar sua conexão.' }, 401);
   if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
   try {
@@ -47,11 +48,14 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
   const origin = request.headers.get('Origin');
   if (origin && origin !== new URL(request.url).origin) return json({ error: 'Origem não autorizada.' }, 403);
   if (!request.headers.get('Content-Type')?.toLowerCase().includes('application/json')) return json({ error: 'Envie os dados em JSON.' }, 415);
-  const uid = await verifyFirebaseIdToken(request);
+  let uid: string | null;
+  try { uid = await verifyFirebaseIdToken(request); } catch { return json({ error: 'Não foi possível validar sua sessão. Tente novamente.' }, 503); }
   if (!uid) return json({ error: 'Entre na ForgeDev para conectar sua chave.' }, 401);
   if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
   if (!env.USER_AI_KEYS_ENCRYPTION_KEY) return json({ error: 'A proteção das chaves pessoais ainda não foi configurada no servidor.' }, 503);
 
+  const contentLength = Number(request.headers.get('Content-Length') || '0');
+  if (contentLength > 2048) return json({ error: 'A solicitação excede o limite permitido.' }, 413);
   let body: any;
   try { body = await request.json(); } catch { return json({ error: 'Dados inválidos.' }, 400); }
   const provider = body?.provider as Provider;
@@ -61,7 +65,7 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
 
   try {
     await validateProviderKey(provider, apiKey);
-    const encrypted = await encryptUserApiKey(apiKey, env);
+    const encrypted = await encryptUserApiKey(apiKey, env, uid);
     await ensureTable(env.FORGE_USAGE_DB);
     const updatedAt = new Date().toISOString();
     await env.FORGE_USAGE_DB.prepare('INSERT INTO user_ai_keys (user_id, provider, model, encrypted_key, iv, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET provider = excluded.provider, model = excluded.model, encrypted_key = excluded.encrypted_key, iv = excluded.iv, updated_at = excluded.updated_at')
@@ -73,7 +77,10 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
 }
 
 export async function onRequestDelete({ request, env }: { request: Request; env: Env }): Promise<Response> {
-  const uid = await verifyFirebaseIdToken(request);
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== new URL(request.url).origin) return json({ error: 'Origem não autorizada.' }, 403);
+  let uid: string | null;
+  try { uid = await verifyFirebaseIdToken(request); } catch { return json({ error: 'Não foi possível validar sua sessão. Tente novamente.' }, 503); }
   if (!uid) return json({ error: 'Entre na ForgeDev para remover sua chave.' }, 401);
   if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
   try {
