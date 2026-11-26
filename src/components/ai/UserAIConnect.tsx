@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Trash2, X } from 'lucide-react';
 
-const PROVIDER_LOGOS: Record<string, string> = { openai: 'https://cdn.simpleicons.org/openai/FFFFFF', grok: 'https://cdn.simpleicons.org/x/FFFFFF', gemini: 'https://cdn.simpleicons.org/googlegemini/8E75B2', claude: 'https://cdn.simpleicons.org/anthropic/CC785C' };
 import { useAuth } from '../../context/AuthContext';
 
 type Provider = 'openai' | 'grok' | 'gemini' | 'claude';
