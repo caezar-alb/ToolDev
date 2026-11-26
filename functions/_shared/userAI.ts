@@ -27,7 +27,8 @@ function encodeBase64(value: Uint8Array): string {
 function encryptionKey(env: AIEnv): Promise<CryptoKey> {
   const raw = (env.USER_AI_KEYS_ENCRYPTION_KEY || '').trim();
   if (!/^[a-f0-9]{64}$/i.test(raw)) throw new Error('A proteção de chaves pessoais ainda não foi configurada no servidor.');
-  const bytes = Uint8Array.from(raw.match(/.{2}/g) || [], (part) => Number.parseInt(part, 16));
+  const bytes = new Uint8Array(32);
+  for (let index = 0; index < 32; index += 1) bytes[index] = Number.parseInt(raw.slice(index * 2, index * 2 + 2), 16);
   return crypto.subtle.importKey('raw', bytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 }
 async function readStoredKey(uid: string, env: AIEnv): Promise<{ provider: Provider; model: string; apiKey: string } | null> {
