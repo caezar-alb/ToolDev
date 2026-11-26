@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Trash2, X } from 'lucide-react';
+
+const PROVIDER_LOGOS: Record<string, string> = { openai: 'https://cdn.simpleicons.org/openai/FFFFFF', grok: 'https://cdn.simpleicons.org/x/FFFFFF', gemini: 'https://cdn.simpleicons.org/googlegemini/8E75B2', claude: 'https://cdn.simpleicons.org/anthropic/CC785C' };
 import { useAuth } from '../../context/AuthContext';
 
 type Provider = 'openai' | 'grok' | 'gemini' | 'claude';
 type Connection = { connected: boolean; provider?: Provider; updatedAt?: string };
-const PROVIDERS: { id: Provider; name: string; mark: string; color: string; hint: string }[] = [
-  { id: 'openai', name: 'ChatGPT', mark: '◎', color: 'text-white', hint: 'OpenAI API' },
-  { id: 'grok', name: 'Grok', mark: '𝕏', color: 'text-white', hint: 'xAI API' },
-  { id: 'gemini', name: 'Gemini', mark: '✦', color: 'text-sky-300', hint: 'Google AI' },
-  { id: 'claude', name: 'Claude', mark: '✳', color: 'text-orange-300', hint: 'Anthropic API' },
+const PROVIDERS: { id: Provider; name: string; hint: string }[] = [
+  { id: 'openai', name: 'ChatGPT', hint: 'OpenAI API' },
+  { id: 'grok', name: 'Grok', hint: 'xAI API' },
+  { id: 'gemini', name: 'Gemini', hint: 'Google AI' },
+  { id: 'claude', name: 'Claude', hint: 'Anthropic API' },
 ];
 
 export const UserAIConnect: React.FC<{ onOpenHelp: () => void }> = ({ onOpenHelp }) => {
