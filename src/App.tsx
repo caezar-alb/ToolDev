@@ -103,7 +103,7 @@ export default function App() {
   return (
     <AuthProvider>
       <AdBlockGuard>
-        <div className="min-h-screen relative flex flex-col bg-[#F4F4F2] text-[#18181B] selection:bg-[#016338]/15 selection:text-[#016338]">
+        <div className="min-h-screen relative flex flex-col bg-[#111111] text-neutral-100 selection:bg-[#00e676]/20 selection:text-[#00e676]">
           {/* Top Header with Sign In / Sign Up in top right */}
           <Header
             currentTab={currentTab}
