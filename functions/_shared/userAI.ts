@@ -1,6 +1,6 @@
 type Provider = 'openai' | 'grok' | 'gemini' | 'claude';
 type Message = { role: string; content: unknown };
-type Statement = { bind(...values: Array<string | number | null>): Statement; first<T = Record<string, unknown>>(): Promise<T | null>; run?(): Promise<unknown> };
+type Statement = { bind(...values: Array<string | number | null>): Statement; first<T = Record<string, unknown>>(): Promise<T | null> };
 type Database = { prepare(sql: string): Statement };
 type AIEnv = { FORGE_USAGE_DB?: Database; GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string };
 type StoredKey = { provider: Provider; model: string; encrypted_key: string; iv: string };
@@ -28,12 +28,8 @@ function encryptionKey(env: AIEnv): Promise<CryptoKey> {
   const bytes = Uint8Array.from(raw.match(/.{2}/g) || [], (part) => Number.parseInt(part, 16));
   return crypto.subtle.importKey('raw', bytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 }
-async function ensureTable(db: Database): Promise<void> {
-  await db.prepare(`CREATE TABLE IF NOT EXISTS user_ai_keys (user_id TEXT PRIMARY KEY, provider TEXT NOT NULL CHECK (provider IN ('openai','grok','gemini','claude')), model TEXT NOT NULL, encrypted_key TEXT NOT NULL, iv TEXT NOT NULL, updated_at TEXT NOT NULL)`).run?.();
-}
 async function readStoredKey(uid: string, env: AIEnv): Promise<{ provider: Provider; model: string; apiKey: string } | null> {
   if (!env.FORGE_USAGE_DB) return null;
-  await ensureTable(env.FORGE_USAGE_DB);
   const row = await env.FORGE_USAGE_DB.prepare('SELECT provider, model, encrypted_key, iv FROM user_ai_keys WHERE user_id = ?').bind(uid).first<StoredKey>();
   if (!row) return null;
   if (!['openai', 'grok', 'gemini', 'claude'].includes(row.provider)) throw new Error('O provedor salvo para sua conta é inválido.');
