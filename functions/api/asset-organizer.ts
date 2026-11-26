@@ -109,7 +109,12 @@ export async function onRequestPost(context:{request:Request;env:Env}):Promise<R
       model: MODEL, messages, temperature: 0.1, max_tokens: 1200, response_format: { type: "json_object" },
     }, MODEL);
     if(!upstream.ok){
-      const detail=await upstream.text();console.error("ToolDev asset vision error:",upstream.status,detail.slice(0,700));
+      const detail=await upstream.text();
+      if(upstream.status===503){
+        let unavailable:any=null;try{unavailable=JSON.parse(detail);}catch{}
+        return reply({error:unavailable?.error?.message||"Nenhum provedor de IA está configurado para esta conta.",usage:quota.usage},503);
+      }
+      console.error("ToolDev asset vision provider status:",upstream.status);
       return reply({error:upstream.status===429?"O serviço de reconhecimento está ocupado. Tente novamente mais tarde.":"A IA não conseguiu analisar as imagens. Tente novamente.",usage:quota.usage},upstream.status===429?503:502);
     }
     const responseData:unknown=await upstream.json();const contentText=extractContent(responseData);
