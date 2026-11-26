@@ -36,8 +36,8 @@ async function readStoredKey(uid: string, env: AIEnv): Promise<{ provider: Provi
   } catch {
     return null;
   }
-  if (!row) return null;
-  if (!['openai', 'grok', 'gemini', 'claude'].includes(row.provider)) throw new Error('O provedor salvo para sua conta é inválido.');
+  if (!row || typeof row.provider !== 'string' || typeof row.model !== 'string' || typeof row.encrypted_key !== 'string' || typeof row.iv !== 'string') return null;
+  if (!['openai', 'grok', 'gemini', 'claude'].includes(row.provider)) return null;
   const key = await encryptionKey(env);
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: decodeBase64(row.iv), additionalData: new TextEncoder().encode(uid) }, key, decodeBase64(row.encrypted_key));
   return { provider: row.provider, model: row.model || DEFAULT_MODELS[row.provider], apiKey: new TextDecoder().decode(plain) };
