@@ -96,16 +96,6 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => {
               Gerador QR Code
             </a>
             <a
-              href={TOOL_ROUTES.organizer.canonicalPath}
-              onClick={(e) => {
-                e.preventDefault();
-                onSelectTab('organizer');
-              }}
-              className="hover:text-[#00e676] transition-colors"
-            >
-              Organizador de Assets
-            </a>
-            <a
               href={TOOL_ROUTES.converter.canonicalPath}
               onClick={(e) => {
                 e.preventDefault();
