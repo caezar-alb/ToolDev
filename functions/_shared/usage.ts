@@ -10,7 +10,6 @@ interface UsageRow { used: number; window_started_at: number; }
 interface D1StatementLike {
   bind(...values: Array<string | number | null>): D1StatementLike;
   first<T = Record<string, unknown>>(): Promise<T | null>;
-  run(): Promise<unknown>;
 }
 export interface D1DatabaseLike { prepare(query: string): D1StatementLike; }
 export interface UsageSnapshot { limit: number; used: number; remaining: number; resetAt: string | null; }
