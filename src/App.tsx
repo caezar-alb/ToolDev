@@ -20,6 +20,7 @@ import { ForgeDashboard } from './components/dashboard/ForgeDashboard.tsx';
 import { AdBlockGuard } from './components/adblock/AdBlockGuard.tsx';
 import { PrivacyAcceptanceGate } from './components/auth/PrivacyAcceptanceGate.tsx';
 import { PrivacyPolicy } from './components/legal/PrivacyPolicy.tsx';
+import { AIKeyHelp } from './components/ai/AIKeyHelp.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { AuthModal } from './components/auth/AuthModal.tsx';
 import {
@@ -201,6 +202,8 @@ export default function App() {
                 {currentTab === 'proofloop' && <ProofLoop />}
 
                 {currentTab === 'privacy' && <PrivacyPolicy />}
+
+                {currentTab === 'ai-help' && <AIKeyHelp />}
               </div>
             )}
           </main>
