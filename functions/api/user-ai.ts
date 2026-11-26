@@ -54,10 +54,11 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
   if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
   if (!env.USER_AI_KEYS_ENCRYPTION_KEY) return json({ error: 'A proteção das chaves pessoais ainda não foi configurada no servidor.' }, 503);
 
-  const contentLength = Number(request.headers.get('Content-Length') || '0');
-  if (contentLength > 2048) return json({ error: 'A solicitação excede o limite permitido.' }, 413);
+  let rawBody: string;
+  try { rawBody = await request.text(); } catch { return json({ error: 'Dados inválidos.' }, 400); }
+  if (rawBody.length > 2048) return json({ error: 'A solicitação excede o limite permitido.' }, 413);
   let body: any;
-  try { body = await request.json(); } catch { return json({ error: 'Dados inválidos.' }, 400); }
+  try { body = JSON.parse(rawBody); } catch { return json({ error: 'Dados inválidos.' }, 400); }
   const provider = body?.provider as Provider;
   const apiKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
   if (!['openai', 'grok', 'gemini', 'claude'].includes(provider)) return json({ error: 'Selecione um provedor compatível.' }, 400);
