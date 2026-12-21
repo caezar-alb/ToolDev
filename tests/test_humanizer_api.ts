@@ -10,6 +10,7 @@ const fakeDb = {
         used: 1,
         window_started_at: Math.floor(Date.now() / 1000),
       } as T),
+      run: async () => ({}),
     };
     return statement;
   },
@@ -23,7 +24,7 @@ async function run() {
   globalThis.fetch = async (input) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) return new Response(JSON.stringify({ users: [{ localId: "test-user", emailVerified: true }] }), { status: 200 });
     groqCalls++;
-    return new Response(JSON.stringify({ choices: [{ message: { content: "A tecnologia vem modificando a maneira como estudamos, trabalhamos e nos comunicamos diariamente." } }] }), { status: 200 });
+    return new Response(JSON.stringify({ usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 }, choices: [{ message: { content: "A tecnologia vem modificando a maneira como estudamos, trabalhamos e nos comunicamos diariamente." } }] }), { status: 200 });
   };
   try {
     const response = await onRequestPost({ request: makeRequest({ text, style: "natural" }), env: { GROQ_API_KEY: "test-key", FORGE_USAGE_DB: fakeDb } });
