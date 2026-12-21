@@ -14,5 +14,8 @@ export function formatUsageReset(resetAt:string|null):string{
   if(!resetAt)return "A cota renova à meia-noite, no horário de Brasília.";
   const date=new Date(resetAt);
   if(Number.isNaN(date.getTime()))return "Seu limite será renovado após 24 horas.";
-  return "Renova em "+date.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"});
+  const time = date.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"});
+  const today = new Date().toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"});
+  const resetDay = date.toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"});
+  return resetDay === today ? "Renova hoje às "+time : "Renova em "+resetDay+" às "+time;
 }
