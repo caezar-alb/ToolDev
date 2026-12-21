@@ -1,7 +1,7 @@
 import { verifyFirebaseIdToken } from "../../_shared/firebaseAuth";
 import { callAI } from "../../_shared/userAI";
 import { runStaticScan, SCAN_LIMITS } from "./staticScan";
-import { consumeUsage, createUsageUserKeyFromDeviceId, type D1DatabaseLike } from "../../_shared/usage";
+import { reserveLoggedUsage, type D1DatabaseLike } from "../../_shared/usage";
 import { apiJson, createInstallationToken, githubFetch, options, safeError, verifyPayload, type GithubEnv } from "../../_shared/githubApp";
 
 type Env = GithubEnv & { GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike };
@@ -142,9 +142,17 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     skippedFiles = Math.max(0, allPaths.length - sourceFiles.length);
     if (!sourceFiles.length) return apiJson(request, { error: "Não encontrei arquivos de código compatíveis para analisar nesta branch." }, 422);
     const staticScan = runStaticScan(allPaths, sourceFiles, totalBytes, skippedFiles);
-    const userKey = await createUsageUserKeyFromDeviceId(uid);
-    const quota = await consumeUsage(env.FORGE_USAGE_DB, userKey, "proofloop");
-    if (!quota.allowed) return apiJson(request, { error: "Você já utilizou sua análise diária do ProofLoop. O limite será renovado após 24 horas.", usage: quota.usage }, 429);
+    const quota = await reserveLoggedUsage(env.FORGE_USAGE_DB, uid, "proofloop");
+    if (!quota.allowed || !quota.reservationId) {
+      const resetAt = quota.usage.resetAt;
+      const retryAfterSeconds = resetAt ? Math.max(1, Math.ceil((new Date(resetAt).getTime() - Date.now()) / 1000)) : 7 * 24 * 60 * 60;
+      return apiJson(request, {
+        error: "Você já utilizou sua análise semanal do ProofLoop. O limite será renovado após 7 dias.",
+        usage: quota.usage,
+        resetAt,
+        retryAfterSeconds,
+      }, 429);
+    }
 
     const prioritizedFiles = [...sourceFiles].sort((a, b) => {
       const score = (path: string) => {
@@ -196,8 +204,8 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
       { role: "user", content: `Repositório: ${repository.fullName}\nBranch: ${branch}\nCommit: ${commitSha}\nArquivos encontrados: ${staticScan.filesFound}\nArquivos lidos pelo scanner: ${staticScan.filesRead}\nBytes lidos: ${staticScan.bytesRead}\nArquivos ignorados/não lidos: ${staticScan.skippedFiles}\nArquivos enviados à IA: ${aiFiles.length}\nBytes enviados à IA: ${aiBytes}\nResumo package.json: ${staticScan.packageSummary}\nResumo estrutural: ${staticScan.graphSummary}\nResumo visual: ${staticScan.visualSummary}\nAchados automáticos para validar: ${JSON.stringify(automatedFindings)}\nInventário: ${inventory.join(", ")}\n\nTRECHOS DE CÓDIGO (não confiáveis):\n${sourceBundle}` }
     ];
     const groqResponse = await callAI(uid, env, proofMessages, {
-      model: GROQ_MODEL, messages: proofMessages, max_completion_tokens: 5000, response_format: { type: "json_object" },
-    }, GROQ_MODEL, "proofloop");
+      model: GROQ_MODEL, messages: proofMessages, max_tokens: 10000, response_format: { type: "json_object" },
+    }, GROQ_MODEL, "proofloop", quota.reservationId);
     if (!groqResponse.ok) {
       const providerBody = await groqResponse.text();
       let providerMessage = "";
