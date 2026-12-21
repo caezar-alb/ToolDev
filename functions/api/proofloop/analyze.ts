@@ -197,7 +197,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     ];
     const groqResponse = await callAI(uid, env, proofMessages, {
       model: GROQ_MODEL, messages: proofMessages, max_completion_tokens: 5000, response_format: { type: "json_object" },
-    }, GROQ_MODEL);
+    }, GROQ_MODEL, "proofloop");
     if (!groqResponse.ok) {
       const providerBody = await groqResponse.text();
       let providerMessage = "";
