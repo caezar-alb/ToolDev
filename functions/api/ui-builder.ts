@@ -262,7 +262,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   };
 
   try {
-    const response = await callAI(firebaseUid, env, requestBody.messages as any[], requestBody as Record<string, any>, MODEL);
+    const response = await callAI(firebaseUid, env, requestBody.messages as any[], requestBody as Record<string, any>, MODEL, "ui-builder");
 
     if (!response.ok) {
       if (response.status === 503) {
