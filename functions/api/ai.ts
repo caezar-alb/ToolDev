@@ -1,5 +1,5 @@
 import { validateErrorInput } from "../../src/utils/errorInputValidation";
-import { consumeUsage, createUsageUserKeyFromDeviceId, type D1DatabaseLike } from "../_shared/usage";
+import { reserveLoggedUsage, type D1DatabaseLike } from "../_shared/usage";
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
 import { callAI } from "../_shared/userAI";
 
@@ -311,11 +311,9 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     return jsonResponse({ error: "Entre na sua conta para enviar uma solicitação à IA." }, 401);
   }
 
-  const userKey = await createUsageUserKeyFromDeviceId(firebaseUid);
-
   let quota;
   try {
-    quota = await consumeUsage(env.FORGE_USAGE_DB, userKey, "error-explainer");
+    quota = await reserveLoggedUsage(env.FORGE_USAGE_DB, firebaseUid, "error-explainer");
   } catch {
     return jsonResponse(
       { error: "Não foi possível reservar uma solicitação agora. Nenhuma chamada à IA foi feita." },
@@ -323,11 +321,14 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     );
   }
 
-  if (!quota.allowed) {
+  if (!quota.allowed || !quota.reservationId) {
+    const resetAt = quota.usage.resetAt;
+    const retryAfter = resetAt ? Math.max(1, Math.ceil((new Date(resetAt).getTime() - Date.now()) / 1000)) : 86400;
     return jsonResponse(
       {
-        error: "Você usou suas 7 solicitações do Inspetor de Erros neste período. Seu limite será renovado após 24 horas.",
+        error: "Você atingiu o limite de 10 usos do Explicador hoje. A cota será renovada à meia-noite, no horário de Brasília.",
         usage: quota.usage,
+        resetAt,
       },
       429
     );
@@ -341,13 +342,13 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
   const groqRequest: JsonRecord = {
     model: GROQ_MODEL,
     messages,
-    max_completion_tokens: 4000,
+    max_tokens: 1000,
   };
 
   groqRequest.response_format = { type: "json_object" };
 
   try {
-    const groqResponse = await callAI(firebaseUid, env, messages, groqRequest, GROQ_MODEL, "error-explainer");
+    const groqResponse = await callAI(firebaseUid, env, messages, groqRequest, GROQ_MODEL, "error-explainer", quota.reservationId);
 
     if (!groqResponse.ok) {
       if (groqResponse.status === 429) {
