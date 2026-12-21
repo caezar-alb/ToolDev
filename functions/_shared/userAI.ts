@@ -1,3 +1,5 @@
+import { recordTokenUsage, type AiUsageTool } from './usage';
+
 type Provider = 'openai' | 'grok' | 'gemini' | 'claude';
 type Message = { role: string; content: unknown };
 type Statement = { bind(...values: Array<string | number | null>): Statement; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<unknown> };
@@ -96,7 +98,7 @@ export async function callAI(
   messages: Message[],
   requestBody: Record<string, any>,
   fallbackModel: string,
-  tool?: import('./usage').AiUsageTool,
+  tool?: AiUsageTool,
 ): Promise<Response> {
   const stored = await readStoredKey(uid, env);
   if (!stored) {
@@ -110,7 +112,6 @@ export async function callAI(
     if (!usage || !Number.isSafeInteger(usage.prompt_tokens) || !Number.isSafeInteger(usage.completion_tokens) || !Number.isSafeInteger(usage.total_tokens)) {
       throw new Error('A resposta do Groq não trouxe dados válidos no campo usage; consumo não registrado.');
     }
-    const { recordTokenUsage } = await import('./usage');
     await recordTokenUsage(env.FORGE_USAGE_DB, uid, tool, {
       prompt_tokens: usage.prompt_tokens as number,
       completion_tokens: usage.completion_tokens as number,
