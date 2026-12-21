@@ -54,6 +54,56 @@ async function testWeeklyProofLoopQuota() {
   assert.equal(result.usage.resetAt, "2026-12-25T12:00:00.000Z");
 }
 
+
+async function testTwentyReservationAttemptsRespectEachQuota() {
+  const { reserveLoggedUsage } = await import("../functions/_shared/usage");
+  const now = new Date("2026-12-21T15:00:00.000Z");
+  const rows: Array<{ id: string; userId: string; tool: string; createdAt: string }> = [];
+  const database: D1DatabaseLike = {
+    prepare(sql: string) {
+      let values: Array<string | number | null> = [];
+      return {
+        bind(...args: Array<string | number | null>) { values = args; return this; },
+        async first<T>() {
+          if (sql.includes("INSERT INTO usage_log")) {
+            const [id, userId, tool, createdAt] = values as string[];
+            const limit = Number(values[values.length - 1]);
+            const count = rows.filter((row) => {
+              if (row.userId !== userId || row.tool !== tool) return false;
+              if (tool === "proofloop") return Date.parse(row.createdAt) >= now.getTime() - 7 * 86400000;
+              const rowDay = new Date(Date.parse(row.createdAt) - 3 * 3600000).toISOString().slice(0, 10);
+              const currentDay = new Date(now.getTime() - 3 * 3600000).toISOString().slice(0, 10);
+              return rowDay === currentDay;
+            }).length;
+            if (count >= limit) return null;
+            rows.push({ id, userId, tool, createdAt });
+            return { id } as T;
+          }
+          const userId = String(values[0]);
+          const tool = String(values[1]);
+          const countable = rows.filter((row) => {
+            if (row.userId !== userId || row.tool !== tool) return false;
+            if (tool === "proofloop") return Date.parse(row.createdAt) >= now.getTime() - 7 * 86400000;
+            const rowDay = new Date(Date.parse(row.createdAt) - 3 * 3600000).toISOString().slice(0, 10);
+            const currentDay = new Date(now.getTime() - 3 * 3600000).toISOString().slice(0, 10);
+            return rowDay === currentDay;
+          });
+          return { used: countable.length, oldest_at: countable[0]?.createdAt ?? null } as T;
+        },
+      };
+    },
+  };
+
+  for (const [tool, expectedAllowed] of [["error-explainer", 10], ["ui-builder", 2], ["proofloop", 1]] as const) {
+    let allowed = 0;
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const result = await reserveLoggedUsage(database, "test-user-" + tool, tool, now);
+      if (result.allowed) allowed += 1;
+    }
+    assert.equal(allowed, expectedAllowed, tool + " must enforce its configured quota across 20 attempts");
+  }
+}
+
 async function main() {
   let query = "";
   let values: Array<string | number | null> = [];
@@ -95,6 +145,7 @@ async function main() {
   assert.equal(writes, 1);
   await testAtomicQuotaReservationAndBrasiliaWindow();
   await testWeeklyProofLoopQuota();
+  await testTwentyReservationAttemptsRespectEachQuota();
   console.log("usage_log: OK");
 }
 
