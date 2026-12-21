@@ -101,7 +101,7 @@ function quotaLimit(tool: AiUsageTool): number {
 
 function quotaWindowSql(tool: AiUsageTool): string {
   return isWeeklyTool(tool)
-    ? "julianday(created_at) >= julianday(?) - 7 AND julianday(created_at) <= julianday(?)"
+    ? "created_at >= ? AND created_at <= ?"
     : "date(datetime(created_at), '-3 hours') = date(datetime(?), '-3 hours')";
 }
 
@@ -114,7 +114,7 @@ export async function readLoggedUsage(
   const windowSql = quotaWindowSql(tool);
   const sql = `SELECT COUNT(*) AS used, MIN(created_at) AS oldest_at FROM usage_log WHERE user_id = ? AND tool = ? AND ${windowSql}`;
   const values = isWeeklyTool(tool)
-    ? [userId, tool, now.toISOString(), now.toISOString()]
+    ? [userId, tool, new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString(), now.toISOString()]
     : [userId, tool, now.toISOString()];
   const row = await database.prepare(sql).bind(...values).first<{ used: number; oldest_at: string | null }>();
   const used = Math.max(0, Number(row?.used) || 0);
@@ -142,7 +142,7 @@ export async function reserveLoggedUsage(
   const limit = quotaLimit(tool);
   const windowSql = quotaWindowSql(tool);
   const countValues = isWeeklyTool(tool)
-    ? [userId, tool, createdAt, createdAt]
+    ? [userId, tool, new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString(), createdAt]
     : [userId, tool, createdAt];
   const insertSql = `INSERT INTO usage_log (id, user_id, tool, created_at, prompt_tokens, completion_tokens, total_tokens)
     SELECT ?, ?, ?, ?, 0, 0, 0
