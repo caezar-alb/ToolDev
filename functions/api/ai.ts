@@ -329,6 +329,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
         error: "Você atingiu o limite de 10 usos do Explicador hoje. A cota será renovada à meia-noite, no horário de Brasília.",
         usage: quota.usage,
         resetAt,
+        retryAfterSeconds: retryAfter,
       },
       429
     );
