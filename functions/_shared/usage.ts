@@ -10,7 +10,7 @@ interface UsageRow { used: number; window_started_at: number; }
 interface D1StatementLike {
   bind(...values: Array<string | number | null>): D1StatementLike;
   first<T = Record<string, unknown>>(): Promise<T | null>;
-  run(): Promise<unknown>;
+  run?(): Promise<unknown>;
 }
 export interface D1DatabaseLike { prepare(query: string): D1StatementLike; }
 export interface UsageSnapshot { limit: number; used: number; remaining: number; resetAt: string | null; }
@@ -85,7 +85,9 @@ export async function recordTokenUsage(
   if (!userId || values.some((value) => !Number.isSafeInteger(value) || value < 0)) {
     throw new Error("Dados de consumo de tokens inválidos.");
   }
-  await database.prepare(
+  const statement = database.prepare(
     "INSERT INTO usage_log (id, user_id, tool, created_at, prompt_tokens, completion_tokens, total_tokens) VALUES (?, ?, ?, ?, ?, ?, ?)"
-  ).bind(crypto.randomUUID(), userId, tool, new Date().toISOString(), usage.prompt_tokens, usage.completion_tokens, usage.total_tokens).run();
+  ).bind(crypto.randomUUID(), userId, tool, new Date().toISOString(), usage.prompt_tokens, usage.completion_tokens, usage.total_tokens);
+  if (!statement.run) throw new Error("O binding D1 não permite registrar o consumo de tokens.");
+  await statement.run();
 }
