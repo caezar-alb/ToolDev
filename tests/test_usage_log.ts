@@ -51,8 +51,8 @@ async function testWeeklyProofLoopQuota() {
   assert.equal(result.allowed, false);
   assert.equal(result.usage.limit, 1);
   assert.equal(result.usage.remaining, 0);
-  assert.match(insertSql, /julianday\(created_at\) >= julianday\(\?\) - 7/);
-  assert.match(countSql, /julianday\(created_at\) >= julianday\(\?\) - 7/);
+  assert.match(insertSql, /created_at >= \? AND created_at <= \?/);
+  assert.match(countSql, /created_at >= \? AND created_at <= \?/);
   assert.equal(result.usage.resetAt, "2026-12-25T12:00:00.000Z");
 }
 
