@@ -208,7 +208,7 @@ export const ProofLoop: React.FC = () => {
                 <span className="font-semibold">Cota semanal de análises</span>
                 <span className="font-bold text-[#00e676]">{usage ? usage.remaining + ' de 1 restante' : 'Consultando...'}</span>
               </div>
-              <p className="mt-1 text-[11px] text-neutral-500">{usage ? formatUsageReset(usage.resetAt) : usageUnavailable ? 'Não foi possível consultar a cota.' : '1 análise a cada 7 dias.'}</p>
+              <p className="mt-1 text-[11px] text-neutral-500">{usage ? (usage.resetAt ? formatUsageReset(usage.resetAt) : 'A janela de 7 dias começa após a primeira análise.') : usageUnavailable ? 'Não foi possível consultar a cota.' : '1 análise a cada 7 dias.'}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 text-xs text-neutral-400"><ShieldCheck className="h-4 w-4 text-[#00e676]" /> Somente leitura · análise manual</div>
