@@ -81,7 +81,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   const userPrompt = ["ESTILO DESEJADO:", styleDescription(style), "", "ORIENTAÇÕES ADICIONAIS:", guidance || "Nenhuma.", "", "TEXTO ORIGINAL:", text].join("\n");
   try {
     const messages = [{ role: "system", content: systemPrompt }, { role: "user", content: userPrompt }];
-    const response = await callAI(uid, env, messages, { model: MODEL, messages, temperature: 0.65, max_completion_tokens: 5000 }, MODEL);
+    const response = await callAI(uid, env, messages, { model: MODEL, messages, temperature: 0.65, max_completion_tokens: 5000 }, MODEL, "text-humanizer");
     if (!response.ok) {
       const status = response.status;
       if (status === 503) {
