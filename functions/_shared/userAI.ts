@@ -99,6 +99,7 @@ export async function callAI(
   requestBody: Record<string, any>,
   fallbackModel: string,
   tool?: AiUsageTool,
+  reservationId?: string,
 ): Promise<Response> {
   const stored = await readStoredKey(uid, env);
   if (!stored) {
@@ -116,7 +117,7 @@ export async function callAI(
       prompt_tokens: usage.prompt_tokens as number,
       completion_tokens: usage.completion_tokens as number,
       total_tokens: usage.total_tokens as number,
-    });
+    }, reservationId);
     return response;
   }
 
