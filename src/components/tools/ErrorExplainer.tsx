@@ -539,7 +539,7 @@ export const ErrorExplainer: React.FC = () => {
               <div className="flex items-center justify-between gap-3 text-[10px]">
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-neutral-300">
-                    {usage ? usage.remaining + ' de 7 análises restantes' : '7 análises por período de 24 horas'}
+                    {usage ? usage.remaining + ' de 10 análises restantes' : '10 análises por dia'}
                   </span>
                 </div>
                 <span className="text-neutral-500">
