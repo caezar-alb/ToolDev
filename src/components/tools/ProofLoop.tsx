@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Github, GitBranch, Search, ShieldCheck, Play, Clock3, LockKeyhole, AlertCircle, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { formatUsageReset, getToolUsage, type AiUsageSnapshot } from '../../utils/anonymousUsage';
 
 type Repository = {
   id: number;
@@ -13,7 +14,7 @@ type Repository = {
   html_url?: string;
 };
 
-const API_BASE = (import.meta.env.VITE_FORGEDEV_API_BASE || 'https://tooldev-35l.pages.dev').replace(/\/$/, '');
+const API_BASE = (import.meta.env.VITE_FORGEDEV_API_BASE || '').replace(/\/$/, '');
 const CONNECTION_KEY = 'forgedev_proofloop_github_connection';
 
 export const ProofLoop: React.FC = () => {
@@ -27,10 +28,42 @@ export const ProofLoop: React.FC = () => {
   const [connectionToken, setConnectionToken] = useState('');
   const [notice, setNotice] = useState('Conecte o GitHub para selecionar um repositório. As análises só começam quando você clicar em “Iniciar análise”.');
   const [report, setReport] = useState<any>(null);
+  const [usage, setUsage] = useState<AiUsageSnapshot | null>(null);
+  const [usageUnavailable, setUsageUnavailable] = useState(false);
 
   const filteredRepositories = useMemo(() => repositories.filter((repo) =>
     repo.full_name.toLowerCase().includes(query.toLowerCase())
   ), [repositories, query]);
+
+  const refreshUsage = async () => {
+    if (!user) { setUsage(null); return null; }
+    try {
+      const idToken = await user.getIdToken();
+      const result = await getToolUsage('proofloop', idToken);
+      setUsage(result);
+      setUsageUnavailable(false);
+      return result;
+    } catch {
+      setUsageUnavailable(true);
+      return null;
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      if (!user) { if (!cancelled) setUsage(null); return; }
+      try {
+        const idToken = await user.getIdToken();
+        const result = await getToolUsage('proofloop', idToken);
+        if (!cancelled) { setUsage(result); setUsageUnavailable(false); }
+      } catch {
+        if (!cancelled) setUsageUnavailable(true);
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [user]);
 
   const apiHeaders = async () => {
     if (!user) throw new Error('Entre na ForgeDev para continuar.');
@@ -134,6 +167,10 @@ export const ProofLoop: React.FC = () => {
 
   const startAnalysis = async () => {
     if (!selectedRepo || !selectedBranch || !connectionToken) return;
+    if (usage && usage.remaining <= 0) {
+      setNotice('Você já utilizou sua análise semanal. A cota será renovada em ' + formatUsageReset(usage.resetAt) + '.');
+      return;
+    }
     setBusy(true);
     setReport(null);
     setNotice('Percorrendo o repositório, verificando referências e preparando um contexto compacto para o provedor de IA selecionado...');
@@ -152,6 +189,7 @@ export const ProofLoop: React.FC = () => {
       setNotice(error instanceof Error ? error.message : 'Falha ao analisar o repositório.');
     } finally {
       setBusy(false);
+      await refreshUsage();
     }
   };
 
@@ -165,6 +203,13 @@ export const ProofLoop: React.FC = () => {
           <div>
             <h1 className="text-3xl font-black tracking-tight sm:text-4xl">ProofLoop</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Laboratório de QA para explorar aplicações, encontrar falhas e explicar como corrigi-las.</p>
+            <div className="mt-3 rounded-xl border border-[#2a2a2a] bg-[#191919] px-4 py-3 text-xs text-neutral-300">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-semibold">Cota semanal de análises</span>
+                <span className="font-bold text-[#00e676]">{usage ? usage.remaining + ' de 1 restante' : 'Consultando...'}</span>
+              </div>
+              <p className="mt-1 text-[11px] text-neutral-500">{usage ? formatUsageReset(usage.resetAt) : usageUnavailable ? 'Não foi possível consultar a cota.' : '1 análise a cada 7 dias.'}</p>
+            </div>
           </div>
           <div className="flex items-center gap-2 text-xs text-neutral-400"><ShieldCheck className="h-4 w-4 text-[#00e676]" /> Somente leitura · análise manual</div>
         </div>
