@@ -1,6 +1,6 @@
 type Provider = 'openai' | 'grok' | 'gemini' | 'claude';
 type Message = { role: string; content: unknown };
-type Statement = { bind(...values: Array<string | number | null>): Statement; first<T = Record<string, unknown>>(): Promise<T | null> };
+type Statement = { bind(...values: Array<string | number | null>): Statement; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<unknown> };
 type Database = { prepare(sql: string): Statement };
 type AIEnv = { FORGE_USAGE_DB?: Database; GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string };
 type StoredKey = { provider: Provider; model: string; encrypted_key: string; iv: string };
@@ -96,12 +96,27 @@ export async function callAI(
   messages: Message[],
   requestBody: Record<string, any>,
   fallbackModel: string,
+  tool?: import('./usage').AiUsageTool,
 ): Promise<Response> {
   const stored = await readStoredKey(uid, env);
   if (!stored) {
     if (!env.GROQ_API_KEY?.trim()) return new Response(JSON.stringify({ error: { message: 'A IA padrão da ForgeDev não está configurada e nenhuma chave pessoal foi conectada.' } }), { status: 503, headers: { 'Content-Type': 'application/json' } });
     const body = { ...requestBody, model: fallbackModel, messages };
-    return fetch(FALLBACK_ENDPOINT, { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const response = await fetch(FALLBACK_ENDPOINT, { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!response.ok) return response;
+    if (!tool || !env.FORGE_USAGE_DB) throw new Error('O registro de consumo de tokens não está configurado para esta ferramenta.');
+    const providerData = await response.clone().json() as { usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; total_tokens?: unknown } };
+    const usage = providerData.usage;
+    if (!usage || !Number.isSafeInteger(usage.prompt_tokens) || !Number.isSafeInteger(usage.completion_tokens) || !Number.isSafeInteger(usage.total_tokens)) {
+      throw new Error('A resposta do Groq não trouxe dados válidos no campo usage; consumo não registrado.');
+    }
+    const { recordTokenUsage } = await import('./usage');
+    await recordTokenUsage(env.FORGE_USAGE_DB, uid, tool, {
+      prompt_tokens: usage.prompt_tokens as number,
+      completion_tokens: usage.completion_tokens as number,
+      total_tokens: usage.total_tokens as number,
+    });
+    return response;
   }
 
   const { provider, model, apiKey } = stored;
