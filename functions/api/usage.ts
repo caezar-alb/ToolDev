@@ -1,6 +1,6 @@
 import {
   createUsageDeviceId, createUsageUserKeyFromDeviceId, readUsageDeviceId,
-  usageDeviceCookie, readUsage, type AiUsageTool, type D1DatabaseLike,
+  usageDeviceCookie, readUsage, readLoggedUsage, type AiUsageTool, type D1DatabaseLike,
 } from "../_shared/usage";
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
 
@@ -15,10 +15,11 @@ export async function onRequestGet(context:{request:Request;env:PagesEnv}):Promi
   if(origin&&origin!==new URL(request.url).origin)return jsonResponse({error:"Origem não autorizada."},403);
   if(!env.FORGE_USAGE_DB)return jsonResponse({error:"O armazenamento de limites ainda não está configurado."},503);
   const tool=new URL(request.url).searchParams.get("tool");
-  if(tool!=="ui-builder"&&tool!=="error-explainer"&&tool!=="background-removal"&&tool!=="asset-organizer")return jsonResponse({error:"Ferramenta inválida."},400);
+  if(tool!=="ui-builder"&&tool!=="error-explainer"&&tool!=="proofloop"&&tool!=="background-removal"&&tool!=="asset-organizer")return jsonResponse({error:"Ferramenta inválida."},400);
 
   let identityKey:string|null=null;let cookieToSet:string|undefined;
-  if(request.headers.get("Authorization")){
+  const meteredAiTool = tool==="ui-builder"||tool==="error-explainer"||tool==="proofloop";
+  if(meteredAiTool || request.headers.get("Authorization")){
     try{identityKey=await verifyFirebaseIdToken(request);}catch{return jsonResponse({error:"Não foi possível validar sua sessão Firebase agora."},503);}
     if(!identityKey)return jsonResponse({error:"Sua sessão expirou. Entre novamente."},401);
   }else{
@@ -26,7 +27,11 @@ export async function onRequestGet(context:{request:Request;env:PagesEnv}):Promi
     if(!existing)cookieToSet=deviceId;
   }
   try{
-    const userKey=await createUsageUserKeyFromDeviceId(identityKey);
+    if(meteredAiTool){
+      const usage=await readLoggedUsage(env.FORGE_USAGE_DB,identityKey!,tool as AiUsageTool);
+      return jsonResponse({usage});
+    }
+    const userKey=await createUsageUserKeyFromDeviceId(identityKey!);
     const usage=await readUsage(env.FORGE_USAGE_DB,userKey,tool as AiUsageTool);
     return jsonResponse({usage},200,cookieToSet);
   }catch{return jsonResponse({error:"Não foi possível consultar seu limite de uso agora."},503);}
