@@ -1,4 +1,4 @@
-export type AiToolId = "ui-builder" | "error-explainer" | "asset-organizer";
+export type AiToolId = "ui-builder" | "error-explainer" | "proofloop" | "asset-organizer";
 export interface AiUsageSnapshot { limit:number; used:number; remaining:number; resetAt:string|null; }
 export async function getToolUsage(tool:AiToolId,idToken?:string):Promise<AiUsageSnapshot>{
   const query=new URLSearchParams({tool});
@@ -11,8 +11,8 @@ export async function getToolUsage(tool:AiToolId,idToken?:string):Promise<AiUsag
   return data.usage;
 }
 export function formatUsageReset(resetAt:string|null):string{
-  if(!resetAt)return "O período de 24 horas começa no primeiro uso.";
+  if(!resetAt)return "A cota renova à meia-noite, no horário de Brasília.";
   const date=new Date(resetAt);
   if(Number.isNaN(date.getTime()))return "Seu limite será renovado após 24 horas.";
-  return "Renova em "+date.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  return "Renova em "+date.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"});
 }
