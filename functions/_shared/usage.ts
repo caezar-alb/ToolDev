@@ -99,10 +99,21 @@ function quotaLimit(tool: AiUsageTool): number {
   return DAILY_QUOTAS[tool] ?? getToolLimit(tool);
 }
 
-function quotaWindowSql(tool: AiUsageTool): string {
-  return isWeeklyTool(tool)
-    ? "created_at >= ? AND created_at <= ?"
-    : "date(datetime(created_at), '-3 hours') = date(datetime(?), '-3 hours')";
+function quotaWindowStart(tool: AiUsageTool, now: Date): string {
+  if (isWeeklyTool(tool)) {
+    return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  }
+  const brasilia = new Date(now.getTime() - 3 * 60 * 60 * 1000);
+  return new Date(Date.UTC(
+    brasilia.getUTCFullYear(),
+    brasilia.getUTCMonth(),
+    brasilia.getUTCDate(),
+    3, 0, 0, 0,
+  )).toISOString();
+}
+
+function quotaWindowSql(_tool: AiUsageTool): string {
+  return "created_at >= ? AND created_at <= ?";
 }
 
 export async function readLoggedUsage(
@@ -113,9 +124,7 @@ export async function readLoggedUsage(
 ): Promise<UsageSnapshot> {
   const windowSql = quotaWindowSql(tool);
   const sql = `SELECT COUNT(*) AS used, MIN(created_at) AS oldest_at FROM usage_log WHERE user_id = ? AND tool = ? AND ${windowSql}`;
-  const values = isWeeklyTool(tool)
-    ? [userId, tool, new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString(), now.toISOString()]
-    : [userId, tool, now.toISOString()];
+  const values = [userId, tool, quotaWindowStart(tool, now), now.toISOString()];
   const row = await database.prepare(sql).bind(...values).first<{ used: number; oldest_at: string | null }>();
   const used = Math.max(0, Number(row?.used) || 0);
   const limit = quotaLimit(tool);
@@ -141,9 +150,7 @@ export async function reserveLoggedUsage(
   const createdAt = now.toISOString();
   const limit = quotaLimit(tool);
   const windowSql = quotaWindowSql(tool);
-  const countValues = isWeeklyTool(tool)
-    ? [userId, tool, new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString(), createdAt]
-    : [userId, tool, createdAt];
+  const countValues = [userId, tool, quotaWindowStart(tool, now), createdAt];
   const insertSql = `INSERT INTO usage_log (id, user_id, tool, created_at, prompt_tokens, completion_tokens, total_tokens)
     SELECT ?, ?, ?, ?, 0, 0, 0
     WHERE (SELECT COUNT(*) FROM usage_log WHERE user_id = ? AND tool = ? AND ${windowSql}) < ?
