@@ -26,7 +26,8 @@ async function testAtomicQuotaReservationAndBrasiliaWindow() {
   assert.equal(result.usage.limit, 10);
   assert.equal(result.usage.used, 1);
   assert.equal(result.usage.remaining, 9);
-  assert.match(insertSql, /date\(datetime\(created_at\), '-3 hours'\)/);
+  assert.match(insertSql, /created_at >= \? AND created_at <= \?/);
+  assert.equal(insertValues[6], "2026-12-21T03:00:00.000Z");
   assert.equal(insertValues[insertValues.length - 1], 10);
 }
 
