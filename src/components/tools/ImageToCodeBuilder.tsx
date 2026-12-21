@@ -536,7 +536,7 @@ export const ImageToCodeBuilder: React.FC = () => {
             <div className="mt-5 flex items-center justify-between border-t border-[#2a302c] pt-4">
               <div className="min-w-0">
                 <div className="text-[10px] font-bold text-neutral-300 flex items-center gap-2">
-                  <span>{usage ? usage.remaining + " de 7 gerações restantes" : "7 gerações por período"}</span>
+                  <span>{usage ? usage.remaining + " de 2 gerações restantes" : "2 gerações por dia"}</span>
                 </div>
                 <div className="mt-1 text-[9px] text-neutral-600">
                   {usage ? formatUsageReset(usage.resetAt) : "Renovação após 24 horas"}
