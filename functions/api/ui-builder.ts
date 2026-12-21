@@ -1,4 +1,4 @@
-import { consumeUsage, createUsageUserKeyFromDeviceId, type D1DatabaseLike } from "../_shared/usage";
+import { reserveLoggedUsage, type D1DatabaseLike } from "../_shared/usage";
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
 import { callAI } from "../_shared/userAI";
 
@@ -205,19 +205,21 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   }
   if (!firebaseUid) return reply({ error: "Entre na sua conta para enviar uma solicitação à IA." }, 401);
 
-  const userKey = await createUsageUserKeyFromDeviceId(firebaseUid);
-
   let quota;
   try {
-    quota = await consumeUsage(env.FORGE_USAGE_DB, userKey, "ui-builder");
+    quota = await reserveLoggedUsage(env.FORGE_USAGE_DB, firebaseUid, "ui-builder");
   } catch {
     return reply({ error: "Não foi possível reservar uma solicitação agora. Nenhuma chamada à IA foi feita." }, 503);
   }
 
-  if (!quota.allowed) {
+  if (!quota.allowed || !quota.reservationId) {
+    const resetAt = quota.usage.resetAt;
+    const retryAfterSeconds = resetAt ? Math.max(1, Math.ceil((new Date(resetAt).getTime() - Date.now()) / 1000)) : 86400;
     return reply({
-      error: "Você usou suas 7 solicitações do UI to Code neste período. Seu limite será renovado após 24 horas.",
+      error: "Você atingiu o limite de 2 gerações do Gerador UI hoje. A cota será renovada à meia-noite, no horário de Brasília.",
       usage: quota.usage,
+      resetAt,
+      retryAfterSeconds,
     }, 429);
   }
 
@@ -236,7 +238,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     temperature: 0.35,
     reasoning_effort: "none",
     reasoning_format: "hidden",
-    max_completion_tokens: 12000,
+    max_tokens: 2000,
     response_format: {
       type: "json_schema",
       json_schema: {
@@ -262,7 +264,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   };
 
   try {
-    const response = await callAI(firebaseUid, env, requestBody.messages as any[], requestBody as Record<string, any>, MODEL, "ui-builder");
+    const response = await callAI(firebaseUid, env, requestBody.messages as any[], requestBody as Record<string, any>, MODEL, "ui-builder", quota.reservationId);
 
     if (!response.ok) {
       if (response.status === 503) {
