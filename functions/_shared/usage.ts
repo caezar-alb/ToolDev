@@ -68,6 +68,93 @@ export async function consumeUsage(database:D1DatabaseLike,userKey:string,tool:A
   return {allowed:false,usage};
 }
 
+
+export interface QuotaReservation {
+  allowed: boolean;
+  reservationId: string | null;
+  usage: UsageSnapshot;
+}
+
+const DAILY_QUOTAS: Partial<Record<AiUsageTool, number>> = {
+  "error-explainer": 10,
+  "ui-builder": 2,
+  "proofloop": 1,
+};
+
+function isWeeklyTool(tool: AiUsageTool): boolean {
+  return tool === "proofloop";
+}
+
+function nextBrasiliaMidnight(now: Date): string {
+  const brasilia = new Date(now.getTime() - 3 * 60 * 60 * 1000);
+  return new Date(Date.UTC(
+    brasilia.getUTCFullYear(),
+    brasilia.getUTCMonth(),
+    brasilia.getUTCDate() + 1,
+    3, 0, 0, 0,
+  )).toISOString();
+}
+
+function quotaLimit(tool: AiUsageTool): number {
+  return DAILY_QUOTAS[tool] ?? getToolLimit(tool);
+}
+
+function quotaWindowSql(tool: AiUsageTool): string {
+  return isWeeklyTool(tool)
+    ? "created_at >= datetime(?, '-7 days') AND created_at <= ?"
+    : "date(datetime(created_at), '-3 hours') = date(datetime(?), '-3 hours')";
+}
+
+export async function readLoggedUsage(
+  database: D1DatabaseLike,
+  userId: string,
+  tool: AiUsageTool,
+  now = new Date(),
+): Promise<UsageSnapshot> {
+  const windowSql = quotaWindowSql(tool);
+  const sql = `SELECT COUNT(*) AS used, MIN(created_at) AS oldest_at FROM usage_log WHERE user_id = ? AND tool = ? AND ${windowSql}`;
+  const values = isWeeklyTool(tool)
+    ? [userId, tool, now.toISOString(), now.toISOString()]
+    : [userId, tool, now.toISOString()];
+  const row = await database.prepare(sql).bind(...values).first<{ used: number; oldest_at: string | null }>();
+  const used = Math.max(0, Number(row?.used) || 0);
+  const limit = quotaLimit(tool);
+  const resetAt = isWeeklyTool(tool)
+    ? (row?.oldest_at ? new Date(new Date(row.oldest_at).getTime() + 7 * 24 * 60 * 60 * 1000).toISOString() : null)
+    : nextBrasiliaMidnight(now);
+  return { limit, used, remaining: Math.max(0, limit - used), resetAt };
+}
+
+/**
+ * Atomically reserves one usage_log row before the provider is called.
+ * The row itself is the quota reservation, so concurrent requests cannot
+ * pass the same remaining slot. Token counters are filled after the response.
+ */
+export async function reserveLoggedUsage(
+  database: D1DatabaseLike,
+  userId: string,
+  tool: AiUsageTool,
+  now = new Date(),
+): Promise<QuotaReservation> {
+  if (!userId) throw new Error("Usuário não autenticado para reservar a cota.");
+  const id = crypto.randomUUID();
+  const createdAt = now.toISOString();
+  const limit = quotaLimit(tool);
+  const windowSql = quotaWindowSql(tool);
+  const countValues = isWeeklyTool(tool)
+    ? [userId, tool, createdAt, createdAt]
+    : [userId, tool, createdAt];
+  const insertSql = `INSERT INTO usage_log (id, user_id, tool, created_at, prompt_tokens, completion_tokens, total_tokens)
+    SELECT ?, ?, ?, ?, 0, 0, 0
+    WHERE (SELECT COUNT(*) FROM usage_log WHERE user_id = ? AND tool = ? AND ${windowSql}) < ?
+    RETURNING id`;
+  const row = await database.prepare(insertSql)
+    .bind(id, userId, tool, createdAt, ...countValues, limit)
+    .first<{ id: string }>();
+  const usage = await readLoggedUsage(database, userId, tool, now);
+  return { allowed: Boolean(row?.id), reservationId: row?.id || null, usage };
+}
+
 export interface ProviderTokenUsage {
   prompt_tokens: number;
   completion_tokens: number;
@@ -80,14 +167,18 @@ export async function recordTokenUsage(
   userId: string,
   tool: AiUsageTool,
   usage: ProviderTokenUsage,
+  reservationId?: string,
 ): Promise<void> {
   const values = [usage.prompt_tokens, usage.completion_tokens, usage.total_tokens];
   if (!userId || values.some((value) => !Number.isSafeInteger(value) || value < 0)) {
     throw new Error("Dados de consumo de tokens inválidos.");
   }
-  const statement = database.prepare(
-    "INSERT INTO usage_log (id, user_id, tool, created_at, prompt_tokens, completion_tokens, total_tokens) VALUES (?, ?, ?, ?, ?, ?, ?)"
-  ).bind(crypto.randomUUID(), userId, tool, new Date().toISOString(), usage.prompt_tokens, usage.completion_tokens, usage.total_tokens);
+  const statement = reservationId
+    ? database.prepare("UPDATE usage_log SET prompt_tokens = ?, completion_tokens = ?, total_tokens = ? WHERE id = ? AND user_id = ? AND tool = ?")
+        .bind(usage.prompt_tokens, usage.completion_tokens, usage.total_tokens, reservationId, userId, tool)
+    : database.prepare(
+        "INSERT INTO usage_log (id, user_id, tool, created_at, prompt_tokens, completion_tokens, total_tokens) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(crypto.randomUUID(), userId, tool, new Date().toISOString(), usage.prompt_tokens, usage.completion_tokens, usage.total_tokens);
   if (!statement.run) throw new Error("O binding D1 não permite registrar o consumo de tokens.");
   await statement.run();
 }
