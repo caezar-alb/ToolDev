@@ -1,7 +1,7 @@
 import { validateErrorInput } from "../../src/utils/errorInputValidation";
 import { reserveLoggedUsage, type D1DatabaseLike } from "../_shared/usage";
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
-import { callAI } from "../_shared/userAI";
+import { callAI, isAIProviderConfigured } from "../_shared/userAI";
 
 type PagesFunctionContext = {
   request: Request;
@@ -309,6 +309,10 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
   }
   if (!firebaseUid) {
     return jsonResponse({ error: "Entre na sua conta para enviar uma solicitação à IA." }, 401);
+  }
+
+  if (!(await isAIProviderConfigured(firebaseUid, env))) {
+    return jsonResponse({ error: "A IA padrão da ForgeDev não está configurada e nenhuma chave pessoal válida foi conectada. Configure um provedor para continuar. Nenhum uso foi consumido." }, 503);
   }
 
   let quota;
