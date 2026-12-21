@@ -1,6 +1,59 @@
 import assert from "node:assert/strict";
 import { recordTokenUsage, type D1DatabaseLike } from "../functions/_shared/usage";
 
+
+async function testAtomicQuotaReservationAndBrasiliaWindow() {
+  let lastSql = "";
+  let lastValues: Array<string | number | null> = [];
+  const database: D1DatabaseLike = {
+    prepare(sql: string) {
+      lastSql = sql;
+      return {
+        bind(...values: Array<string | number | null>) { lastValues = values; return this; },
+        async first<T>() {
+          if (lastSql.includes("INSERT INTO usage_log")) return { id: "reserved-id" } as T;
+          return { used: 1, oldest_at: "2026-12-21T12:00:00.000Z" } as T;
+        },
+      };
+    },
+  };
+  const { reserveLoggedUsage } = await import("../functions/_shared/usage");
+  const result = await reserveLoggedUsage(database, "firebase-user-123", "error-explainer", new Date("2026-12-21T15:00:00.000Z"));
+  assert.equal(result.allowed, true);
+  assert.equal(result.reservationId, "reserved-id");
+  assert.equal(result.usage.limit, 10);
+  assert.equal(result.usage.used, 1);
+  assert.equal(result.usage.remaining, 9);
+  assert.match(lastSql, /date\(datetime\(created_at\), '-3 hours'\)/);
+  assert.equal(lastValues[lastValues.length - 1], 10);
+}
+
+async function testWeeklyProofLoopQuota() {
+  let insertSql = "";
+  let countSql = "";
+  const database: D1DatabaseLike = {
+    prepare(sql: string) {
+      if (sql.includes("INSERT INTO usage_log")) insertSql = sql;
+      if (sql.includes("SELECT COUNT(*)")) countSql = sql;
+      return {
+        bind(..._values: Array<string | number | null>) { return this; },
+        async first<T>() {
+          if (sql.includes("INSERT INTO usage_log")) return null;
+          return { used: 1, oldest_at: "2026-12-18T12:00:00.000Z" } as T;
+        },
+      };
+    },
+  };
+  const { reserveLoggedUsage } = await import("../functions/_shared/usage");
+  const result = await reserveLoggedUsage(database, "firebase-user-123", "proofloop", new Date("2026-12-21T15:00:00.000Z"));
+  assert.equal(result.allowed, false);
+  assert.equal(result.usage.limit, 1);
+  assert.equal(result.usage.remaining, 0);
+  assert.match(insertSql, /datetime\(\?, '-7 days'\)/);
+  assert.match(countSql, /datetime\(\?, '-7 days'\)/);
+  assert.equal(result.usage.resetAt, "2026-12-25T12:00:00.000Z");
+}
+
 async function main() {
   let query = "";
   let values: Array<string | number | null> = [];
@@ -40,6 +93,8 @@ async function main() {
     total_tokens: 79,
   }));
   assert.equal(writes, 1);
+  await testAtomicQuotaReservationAndBrasiliaWindow();
+  await testWeeklyProofLoopQuota();
   console.log("usage_log: OK");
 }
 
