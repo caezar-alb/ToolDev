@@ -92,6 +92,16 @@ function providerError(response: Response, provider: string): Response {
   return new Response(JSON.stringify({ error: { message: provider + ' retornou HTTP ' + response.status } }), { status: response.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
+/** Checks provider readiness before an endpoint reserves a metered request. */
+export async function isAIProviderConfigured(uid: string, env: AIEnv): Promise<boolean> {
+  try {
+    const stored = await readStoredKey(uid, env);
+    return Boolean(stored || env.GROQ_API_KEY?.trim());
+  } catch {
+    return false;
+  }
+}
+
 export async function callAI(
   uid: string,
   env: AIEnv,
