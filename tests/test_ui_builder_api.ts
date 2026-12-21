@@ -52,6 +52,19 @@ async function testInvalidImageIsRejectedBeforeGroqCall() {
 
 async function testSecretIsRequired() {
   let aiCalls = 0;
+  let reservationAttempts = 0;
+  const noProviderDb = {
+    prepare(query: string) {
+      return {
+        bind(..._values: Array<string | number | null>) { return this; },
+        async first() {
+          if (query.includes("INSERT INTO usage_log")) { reservationAttempts += 1; return { id: "unexpected-reservation" }; }
+          return null;
+        },
+        async run() { return {}; },
+      };
+    },
+  };
   globalThis.fetch = async (input) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) {
       return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user", emailVerified: true }] }), {
@@ -78,12 +91,13 @@ async function testSecretIsRequired() {
 
     const response = await onRequestPost({
       request,
-      env: { FORGE_USAGE_DB: fakeUsageDb },
+      env: { FORGE_USAGE_DB: noProviderDb },
     });
     const data = await response.json() as { error?: string };
     assert(response.status === 503, "Without a user key or ForgeDev fallback, generation should return HTTP 503");
     assert(data.error?.includes("IA padrão da ForgeDev"), "Missing provider message should explain that no AI is configured");
     assert(aiCalls === 0, "No AI provider should be called without a configured key");
+    assert(reservationAttempts === 0, "A missing AI provider must not reserve or consume a generation");
   } finally {
     globalThis.fetch = originalFetch;
   }
