@@ -101,7 +101,7 @@ function quotaLimit(tool: AiUsageTool): number {
 
 function quotaWindowSql(tool: AiUsageTool): string {
   return isWeeklyTool(tool)
-    ? "created_at >= datetime(?, '-7 days') AND created_at <= ?"
+    ? "julianday(created_at) >= julianday(?) - 7 AND julianday(created_at) <= julianday(?)"
     : "date(datetime(created_at), '-3 hours') = date(datetime(?), '-3 hours')";
 }
 
