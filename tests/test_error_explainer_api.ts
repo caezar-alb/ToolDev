@@ -3,15 +3,15 @@ import { validateErrorInput } from "../src/utils/errorInputValidation";
 
 
 function createFakeUsageDb() {
-  const createStatement = (): any => ({
-    bind: (..._values: Array<string | number | null>) => createStatement(),
-    first: async () => ({
-      used: 1,
-      window_started_at: Math.floor(Date.now() / 1000),
-    }),
+  const createStatement = (query: string): any => ({
+    bind: (..._values: Array<string | number | null>) => createStatement(query),
+    first: async () => query.includes("INSERT INTO usage_log")
+      ? { id: "test-reservation-id" }
+      : { used: 1, oldest_at: new Date().toISOString() },
+    run: async () => ({}),
   });
   return {
-    prepare: (_query: string) => createStatement(),
+    prepare: (query: string) => createStatement(query),
   };
 }
 
@@ -30,6 +30,7 @@ async function testAmbiguousTimeoutIsNeverGuessed() {
     }
     return new Response(
       JSON.stringify({
+        usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 },
         choices: [
           {
             message: {
@@ -129,6 +130,7 @@ async function testResponseTextIsNormalized() {
     }
     return new Response(
       JSON.stringify({
+        usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 },
         choices: [
           {
             message: {
