@@ -231,7 +231,7 @@ async function testGroqVisionGeneration() {
     assert(data.code?.html?.includes("<h1>Teste</h1>"), "Generated HTML should be returned");
     assert(data.code?.css?.includes("margin"), "Generated CSS should be returned");
     assert(data.model === "qwen/qwen3.8-27b", "The expected Groq model should be returned");
-    assert(data.usage?.limit === 7, "The usage response should expose the seven-request limit");
+    assert(data.usage?.limit === 2, "The usage response should expose the two-generation daily limit");
     assert(data.usage?.remaining === 6, "The first request should leave six uses");
   } finally {
     globalThis.fetch = originalFetch;
