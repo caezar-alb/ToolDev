@@ -3,15 +3,17 @@ import { recordTokenUsage, type D1DatabaseLike } from "../functions/_shared/usag
 
 
 async function testAtomicQuotaReservationAndBrasiliaWindow() {
-  let lastSql = "";
-  let lastValues: Array<string | number | null> = [];
+  let insertSql = "";
+  let insertValues: Array<string | number | null> = [];
   const database: D1DatabaseLike = {
     prepare(sql: string) {
-      lastSql = sql;
       return {
-        bind(...values: Array<string | number | null>) { lastValues = values; return this; },
+        bind(...values: Array<string | number | null>) {
+          if (sql.includes("INSERT INTO usage_log")) { insertSql = sql; insertValues = values; }
+          return this;
+        },
         async first<T>() {
-          if (lastSql.includes("INSERT INTO usage_log")) return { id: "reserved-id" } as T;
+          if (sql.includes("INSERT INTO usage_log")) return { id: "reserved-id" } as T;
           return { used: 1, oldest_at: "2026-12-21T12:00:00.000Z" } as T;
         },
       };
@@ -24,8 +26,8 @@ async function testAtomicQuotaReservationAndBrasiliaWindow() {
   assert.equal(result.usage.limit, 10);
   assert.equal(result.usage.used, 1);
   assert.equal(result.usage.remaining, 9);
-  assert.match(lastSql, /date\(datetime\(created_at\), '-3 hours'\)/);
-  assert.equal(lastValues[lastValues.length - 1], 10);
+  assert.match(insertSql, /date\(datetime\(created_at\), '-3 hours'\)/);
+  assert.equal(insertValues[insertValues.length - 1], 10);
 }
 
 async function testWeeklyProofLoopQuota() {
