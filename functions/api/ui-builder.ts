@@ -1,6 +1,6 @@
 import { reserveLoggedUsage, type D1DatabaseLike } from "../_shared/usage";
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
-import { callAI } from "../_shared/userAI";
+import { callAI, isAIProviderConfigured } from "../_shared/userAI";
 
 type Env = { GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike };
 type Obj = Record<string, unknown>;
@@ -204,6 +204,10 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return reply({ error: "Não foi possível validar sua sessão Firebase agora. Tente novamente." }, 503);
   }
   if (!firebaseUid) return reply({ error: "Entre na sua conta para enviar uma solicitação à IA." }, 401);
+
+  if (!(await isAIProviderConfigured(firebaseUid, env))) {
+    return reply({ error: "A IA padrão da ForgeDev não está configurada e nenhuma chave pessoal válida foi conectada. Configure um provedor para continuar. Nenhuma geração foi consumida." }, 503);
+  }
 
   let quota;
   try {
