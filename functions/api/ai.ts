@@ -347,7 +347,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
   groqRequest.response_format = { type: "json_object" };
 
   try {
-    const groqResponse = await callAI(firebaseUid, env, messages, groqRequest, GROQ_MODEL);
+    const groqResponse = await callAI(firebaseUid, env, messages, groqRequest, GROQ_MODEL, "error-explainer");
 
     if (!groqResponse.ok) {
       if (groqResponse.status === 429) {
