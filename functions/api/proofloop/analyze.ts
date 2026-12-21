@@ -1,5 +1,5 @@
 import { verifyFirebaseIdToken } from "../../_shared/firebaseAuth";
-import { callAI } from "../../_shared/userAI";
+import { callAI, isAIProviderConfigured } from "../../_shared/userAI";
 import { runStaticScan, SCAN_LIMITS } from "./staticScan";
 import { reserveLoggedUsage, type D1DatabaseLike } from "../../_shared/usage";
 import { apiJson, createInstallationToken, githubFetch, options, safeError, verifyPayload, type GithubEnv } from "../../_shared/githubApp";
@@ -83,6 +83,10 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     const connectionPayload = await verifyPayload<{ uid: string; installationId: string; exp: number }>(connection, secret);
     if (!connectionPayload || connectionPayload.uid !== uid || !/^\d{1,20}$/.test(connectionPayload.installationId)) {
       return apiJson(request, { error: "Conecte novamente sua conta GitHub ao ProofLoop." }, 401);
+    }
+
+    if (!(await isAIProviderConfigured(uid, env))) {
+      return apiJson(request, { error: "A IA padrão da ForgeDev não está configurada e nenhuma chave pessoal válida foi conectada. Configure um provedor para continuar. Nenhuma análise foi consumida." }, 503);
     }
 
     const body = await readJson(request);
