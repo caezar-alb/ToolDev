@@ -165,11 +165,11 @@ async function providerErrorDetail(response: Response): Promise<string> {
           ? payload.message
           : "";
     return detail
-      .replace(/Bearer\\s+\\S+/gi, "Bearer [oculto]")
+      .replace(/Bearer\s+\S+/gi, "Bearer [oculto]")
       .replace(/gsk_[A-Za-z0-9_-]+/g, "[chave ocultada]")
       .slice(0, 500);
   } catch {
-    return raw.replace(/Bearer\\s+\\S+/gi, "Bearer [oculto]").slice(0, 300);
+    return raw.replace(/Bearer\s+\S+/gi, "Bearer [oculto]").slice(0, 300);
   }
 }
 
@@ -354,7 +354,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   } catch (error) {
     const usageAfterRefund = await refundFailedRequest();
     const detail = error instanceof Error
-      ? error.message.replace(/Bearer\\s+\\S+/gi, "Bearer [oculto]").replace(/gsk_[A-Za-z0-9_-]+/g, "[chave ocultada]").slice(0, 300)
+      ? error.message.replace(/Bearer\s+\S+/gi, "Bearer [oculto]").replace(/gsk_[A-Za-z0-9_-]+/g, "[chave ocultada]").slice(0, 300)
       : "";
     const message = detail
       ? "Falha durante a chamada ou leitura da resposta do Groq: " + detail + ". A solicitação não foi descontada da cota."
