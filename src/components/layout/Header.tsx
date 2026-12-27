@@ -5,13 +5,11 @@ import { LogOut } from 'lucide-react';
 interface HeaderProps {
   currentTab: string;
   onSelectTab: (tab: string) => void;
-  isGlowActive?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   currentTab,
   onSelectTab,
-  isGlowActive = true,
 }) => {
   const { user, openAuthModal, signOut } = useAuth();
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
@@ -54,11 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
               src="/assets/aistudio/ForgeDev__1_-removebg-preview_24620fc2.png"
               alt="ForgeDevWorks Hammer"
               draggable={false}
-              className={`w-16 sm:w-20 md:w-24 max-h-16 h-auto object-contain select-none transform group-hover:scale-105 group-hover:rotate-[-42deg] transition-all duration-300 ${
-                isGlowActive
-                  ? 'drop-shadow-[0_0_22px_rgba(0,230,118,0.45)]'
-                  : 'drop-shadow-[0_0_12px_rgba(0,0,0,0.8)]'
-              }`}
+              className="w-16 sm:w-20 md:w-24 max-h-16 h-auto object-contain select-none transform group-hover:scale-105 group-hover:rotate-[-42deg] transition-transform duration-300"
             />
           </a>
         </div>
@@ -69,13 +63,13 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="relative">
               <button
                 onClick={() => setIsDropdownOpen((prev) => !prev)}
-                className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a] hover:border-[#00e676]/60 transition-all text-left"
+                className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#1a1a1a] border border-[#2a2a2a] hover:border-[#4a4a4a] transition-colors text-left"
               >
                 {user.photoURL ? (
                   <img
                     src={user.photoURL}
                     alt={user.displayName || 'Avatar'}
-                    className="w-7 h-7 rounded-full object-cover border border-[#00e676]/40"
+                    className="w-7 h-7 rounded-full object-cover border border-[#3a3a3a]"
                   />
                 ) : (
                   <div className="w-7 h-7 rounded-full bg-[#242424] text-[#00e676] flex items-center justify-center font-bold text-xs">

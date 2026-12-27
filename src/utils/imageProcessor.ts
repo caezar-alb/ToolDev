@@ -73,40 +73,6 @@ export function calculateTargetDimensions(
 }
 
 /**
- * Client-side color keying / background removal using canvas (Zero API, 100% local)
- * Detects the background color at top-left and top-right corners and removes similar pixels
- */
-export function removeBackgroundCanvas(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  tolerance = 30
-): void {
-  const imgData = ctx.getImageData(0, 0, width, height);
-  const data = imgData.data;
-
-  // Sample top-left corner as likely background reference
-  const bgR = data[0];
-  const bgG = data[1];
-  const bgB = data[2];
-
-  const tolSquared = (tolerance * 2.55) ** 2;
-
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i];
-    const g = data[i + 1];
-    const b = data[i + 2];
-
-    const dist = (r - bgR) ** 2 + (g - bgG) ** 2 + (b - bgB) ** 2;
-    if (dist <= tolSquared) {
-      data[i + 3] = 0; // Transparent
-    }
-  }
-
-  ctx.putImageData(imgData, 0, 0);
-}
-
-/**
  * Convert and compress an image file using browser Canvas
  */
 export async function processImageFile(
@@ -137,11 +103,6 @@ export async function processImageFile(
   // Draw image
   ctx.drawImage(img, 0, 0, targetW, targetH);
 
-  // Apply optional background removal if requested
-  if (config.applyBackgroundRemoval) {
-    removeBackgroundCanvas(ctx, targetW, targetH, config.bgTolerance || 30);
-  }
-
   // Determine output MIME type
   let mimeType = 'image/webp';
   if (config.format === 'png' || (config.format === 'original' && file.type === 'image/png')) {
@@ -149,11 +110,6 @@ export async function processImageFile(
   } else if (config.format === 'jpeg' || (config.format === 'original' && (file.type === 'image/jpeg' || file.type === 'image/jpg'))) {
     mimeType = 'image/jpeg';
   } else if (config.format === 'webp' || (config.format === 'original' && file.type === 'image/webp')) {
-    mimeType = 'image/webp';
-  }
-
-  // If background removal was applied, forced to PNG or WebP to retain alpha channel
-  if (config.applyBackgroundRemoval && mimeType === 'image/jpeg') {
     mimeType = 'image/webp';
   }
 

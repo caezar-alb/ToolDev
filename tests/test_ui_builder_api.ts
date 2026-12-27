@@ -216,12 +216,19 @@ async function testGroqVisionGeneration() {
     assert(response.status === 200, "Valid generation should return HTTP 200");
     assert(captured.authorization === "Bearer test-groq-secret", "Groq key must be sent only as a server-side Bearer token");
     assert(captured.sentBody?.model === "qwen/qwen3.8-27b", "The vision Qwen model should be used");
+    assert(captured.sentBody?.max_completion_tokens === 2000, "Each UI Builder request must be capped at 2,000 output tokens");
     const responseFormat = captured.sentBody?.response_format as Record<string, unknown>;
     assert(responseFormat?.type === "json_schema", "The UI Builder should require structured JSON output");
     assert((responseFormat?.json_schema as Record<string, unknown>)?.strict === true, "The output schema should use strict validation");
     assert(Array.isArray(captured.sentBody?.messages), "Groq request must contain messages");
 
     const messages = captured.sentBody?.messages as Array<Record<string, unknown>>;
+    const systemPrompt = String(messages[0]?.content || "");
+    assert(systemPrompt.includes("loremflickr.com"), "The UI Builder prompt should use dynamic LoremFlickr scenes");
+    assert(systemPrompt.includes("image.pollinations.ai/prompt"), "The UI Builder prompt should support generated specific imagery");
+    assert(systemPrompt.includes("iconify-icon"), "The UI Builder prompt should use Iconify for recognizable icons");
+    assert(systemPrompt.includes("feTurbulence"), "The UI Builder prompt should recreate subtle textures locally");
+    assert(systemPrompt.includes("Fontshare"), "The UI Builder prompt should adapt font selection to the reference");
     const userMessage = messages[1];
     const parts = userMessage.content as Array<Record<string, unknown>>;
     assert(parts.some((part) => part.type === "image_url"), "Groq request must contain the uploaded image");
@@ -230,8 +237,8 @@ async function testGroqVisionGeneration() {
     assert(data.code?.html?.includes("<h1>Teste</h1>"), "Generated HTML should be returned");
     assert(data.code?.css?.includes("margin"), "Generated CSS should be returned");
     assert(data.model === "qwen/qwen3.8-27b", "The expected Groq model should be returned");
-    assert(data.usage?.limit === 7, "The usage response should expose the seven-request limit");
-    assert(data.usage?.remaining === 6, "The first request should leave six uses");
+    assert(data.usage?.limit === 2, "The usage response should expose the two-request limit");
+    assert(data.usage?.remaining === 1, "The first request should leave one use");
   } finally {
     globalThis.fetch = originalFetch;
   }

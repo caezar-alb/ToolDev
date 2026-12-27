@@ -126,14 +126,13 @@ export const AuthModal: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity" onClick={handleClose} />
-      <div className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-[#2a2a2a] bg-[#161616] p-6 sm:p-7 shadow-[0_20px_60px_rgba(0,0,0,0.85)] z-10">
-        <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-[#00e676]/60 to-transparent" />
+      <div className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-[#303030] bg-[#161616] p-6 sm:p-7 shadow-xl z-10">
         <button onClick={handleClose} className="absolute top-4 right-4 rounded-lg p-2 text-neutral-400 hover:text-white hover:bg-[#222222] transition-colors" title="Fechar">
           <X className="w-5 h-5" />
         </button>
 
         <div className="text-center mb-5">
-          <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#202020] border border-[#2e2e2e] text-[#00e676] mb-2.5 shadow-[0_0_20px_rgba(0,230,118,0.15)]"><Lock className="w-5 h-5" /></div>
+          <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#202020] border border-[#303030] text-neutral-300 mb-2.5"><Lock className="w-5 h-5" /></div>
           <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white">
             {emailVerificationPending ? 'Confirme seu e-mail' : isSignUp ? 'Criar Conta no ForgeDevWorks' : 'Entrar no ForgeDevWorks'}
           </h2>
@@ -146,7 +145,7 @@ export const AuthModal: React.FC = () => {
 
         {emailVerificationPending ? (
           <div className="space-y-3">
-            <div className="rounded-xl border border-[#00e676]/20 bg-[#00e676]/5 p-4 text-sm text-neutral-200">
+            <div className="rounded-xl border border-[#303030] bg-[#1b1b1b] p-4 text-sm text-neutral-200">
               Para proteger as contas, o acesso por e-mail só é liberado depois que você comprovar que consegue receber mensagens nesse endereço.
             </div>
             {infoMessage && <p className="text-xs text-emerald-300">{infoMessage}</p>}

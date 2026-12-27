@@ -2,7 +2,7 @@ type SourceFile = { path: string; content: string };
 type Finding = { title: string; severity: string; category: string; file: string; evidence: string; impact: string; recommendation: string; confidence: string };
 
 const SOURCE_EXTENSIONS = /\.(tsx?|jsx?|mjs|cjs|js|json|html|css|scss|md|mdx|ya?ml|vue|svelte|astro|py|go|rs|java|php|rb|sql|sh|toml|ini|xml|properties)$/i;
-const IGNORE = /(^|\/)(node_modules|\.git|dist|build|coverage|\.next|\.vercel|vendor|\.turbo)(\/|$)/i;
+const IGNORE = /(^|\/)(node_modules|\.git|dist|build|coverage|\.next|\.vercel|vendor|\.turbo)(\/|$)|(^|\/)(package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|composer\.lock|Cargo\.lock|Gemfile\.lock|poetry\.lock|uv\.lock)$/i;
 const MAX_FILES = 500;
 const MAX_FILE_BYTES = 120_000;
 const MAX_TOTAL_BYTES = 3_000_000;

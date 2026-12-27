@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -11,9 +11,8 @@ import {
   type User,
 } from 'firebase/auth';
 import {
-  auth, googleProvider, appleProvider, syncUserProfile, getUserAiQuota,
+  auth, googleProvider, appleProvider, syncUserProfile,
   hasAcceptedPrivacyPolicy, recordPrivacyPolicyAcceptance,
-  consumeUserAiQuota, AI_TOOL_LIMIT, type UserQuotaResult,
 } from '../lib/firebase';
 
 interface AuthContextType {
@@ -37,8 +36,6 @@ interface AuthContextType {
   cancelPendingEmailVerification: () => Promise<void>;
   signOut: () => Promise<void>;
   requireAuth: (action: () => void, toolName?: string) => boolean;
-  getUserQuota: (toolId: 'ui-builder' | 'error-explainer') => Promise<UserQuotaResult>;
-  consumeUserQuota: (toolId: 'ui-builder' | 'error-explainer') => Promise<{ allowed: boolean; quota: UserQuotaResult }>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -262,20 +259,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return false;
   };
 
-  const getUserQuota = useCallback(async (toolId: 'ui-builder' | 'error-explainer'): Promise<UserQuotaResult> => {
-    if (!user) return { limit: AI_TOOL_LIMIT, used: 0, remaining: AI_TOOL_LIMIT, resetAt: null };
-    try { return await getUserAiQuota(user.uid, toolId); }
-    catch (err) {
-      console.warn('Error reading user quota:', err);
-      return { limit: AI_TOOL_LIMIT, used: 0, remaining: AI_TOOL_LIMIT, resetAt: null };
-    }
-  }, [user]);
-
-  const consumeUserQuota = useCallback(async (toolId: 'ui-builder' | 'error-explainer') => {
-    if (!user) return { allowed: false, quota: { limit: AI_TOOL_LIMIT, used: AI_TOOL_LIMIT, remaining: 0, resetAt: null } };
-    return await consumeUserAiQuota(user.uid, toolId);
-  }, [user]);
-
   return (
     <AuthContext.Provider value={{
       user, loading, isAuthModalOpen, authModalMode, authReason,
@@ -284,7 +267,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       openAuthModal, closeAuthModal, signInWithGoogle, signInWithApple,
       signInWithEmail, signUpWithEmail, resendVerificationEmail,
       refreshEmailVerification, cancelPendingEmailVerification,
-      signOut, requireAuth, getUserQuota, consumeUserQuota,
+      signOut, requireAuth,
     }}>
       {children}
     </AuthContext.Provider>

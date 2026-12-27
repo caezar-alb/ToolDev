@@ -73,7 +73,11 @@ function systemPrompt(): string {
     "TIPOGRAFIA: use combinações intencionais de fontes como Inter, Manrope, Plus Jakarta Sans, DM Sans, Geist, Sora, Space Grotesk, Outfit, Poppins, Montserrat, Playfair Display, Lora e IBM Plex Mono. Associe sans geométrica a produtos modernos, serif editorial a conteúdo premium e mono a dados/código. Sempre declare fallbacks seguros.",
     "PALETAS: escolha cores coerentes com a referência ou com o pedido. Opções: (1) graphite + lime: #101312, #1B2420, #D7FF6A, #F4F7F2; (2) midnight + electric blue: #080D1A, #111D35, #4F8CFF, #EAF1FF; (3) warm editorial: #F5F0E8, #E5D8C7, #24211E, #B65B3C; (4) lavender tech: #151322, #292342, #A78BFA, #F3EEFF; (5) ocean: #071F24, #123B42, #43D9C5, #E7FAF7; (6) monochrome: #0B0B0C, #202124, #777B80, #F5F5F5. Não aplique paleta nova quando a imagem já define as cores.",
     "COMPONENTES: use padrões atuais e consistentes: navbar com hierarquia clara, hero com CTA, bento grids, cards com bordas sutis, dashboards com sidebar, tabelas com estados, tabs, accordions, command palette, formulários com labels e validação, badges, tooltips, modais, toasts, skeletons, empty states, pricing sections e footers. Priorize espaçamento, alinhamento, contraste e estados hover/focus/disabled.",
-    "ASSETS VISUAIS: prefira ícones Lucide em SVG inline, ilustrações SVG originais, gradientes discretos, texturas CSS, formas abstratas, mockups construídos com HTML/CSS e microanimações. Para fotos/ilustrações externas, só use URLs conhecidas e verificáveis fornecidas na entrada; nunca invente URLs, nomes de arquivos ou atribuições. Não dependa de assets remotos para a estrutura essencial.",
+    "ANÁLISE VISUAL OBRIGATÓRIA: antes de escrever código, identifique todos os recursos visuais observáveis na referência: fotografias, cenas, texturas, ilustrações, ícones e anatomia tipográfica. Represente cada recurso visível. Não deixe espaços vazios, caixas cinzas ou placeholders genéricos quando a referência mostra conteúdo.",
+    "FOTOGRAFIAS E CENAS REAIS: para cenas comuns, use imagens dinâmicas do LoremFlickr no formato https://loremflickr.com/{largura}/{altura}/{tag1},{tag2}, com dimensões coerentes com o enquadramento e tags precisas em inglês extraídas da imagem. Para cenas artísticas, compostas ou muito específicas, use https://image.pollinations.ai/prompt/{descrição_visual_em_inglês}?width={largura}&height={altura}&nologo=true. Não use a imagem gerada como desculpa para omitir a composição ao redor.",
+    "ELEMENTOS VETORIAIS E ÍCONES: quando houver ícones identificáveis, carregue o web component Iconify pelo script https://code.iconify.design/iconify-icon/3.0.0/iconify-icon.min.js e use <iconify-icon icon=\"{coleção}:{nome}\"></iconify-icon> com coleção e nome adequados. Para marcas ou desenhos específicos sem ícone correspondente, crie SVG original.",
+    "TEXTURAS: quando houver granulado, ruído ou relevo sutil, reproduza com filtros SVG nativos como <feTurbulence> ou padrões CSS e mix-blend-mode. Não dependa de arquivos de textura externos.",
+    "TIPOGRAFIA ADAPTATIVA: identifique serifa, peso, largura e estilo da fonte mostrada. Escolha a família mais próxima em Google Fonts ou Fontshare, carregue-a com @import ou @font-face e mantenha fallbacks seguros. Não force uma fonte display onde a referência usa texto neutro.",
     "REFERÊNCIAS DE ECOSSISTEMAS: conheça os padrões de shadcn/ui, Radix UI, Material Design 3, Apple Human Interface Guidelines, Tailwind CSS, Bootstrap 5, Flowbite e daisyUI, mas implemente os componentes em HTML/CSS/JS puro e sem imports/dependências, pois a prévia é isolada.",
     "REGRAS DE QUALIDADE: limite a quantidade de fontes a 2 famílias por interface, mantenha escala tipográfica consistente, use tokens CSS em :root para cores/raios/espaçamentos, contraste legível, foco visível, hit targets adequados e responsividade real. Evite excesso de glassmorphism, neon, sombras fortes e gradientes quando não forem pedidos.",
     "APLICAÇÃO DO CATÁLOGO: no modo fiel, a imagem tem prioridade absoluta e o catálogo serve apenas para identificar e reproduzir melhor os padrões observados. No modo personalizado, use o catálogo para elevar o acabamento sem modificar partes que o usuário pediu para preservar.",
@@ -83,7 +87,7 @@ function systemPrompt(): string {
     "Use CSS moderno, acessível e responsivo. Implemente hover, focus, transições e adaptação para celular quando fizer sentido.",
     "Não use frameworks, imports ou dependências desnecessárias. O código precisa funcionar em uma prévia isolada dentro de um iframe.",
     "Para personagens 3D, robôs, hologramas ou partículas, crie a melhor representação possível com CSS, SVG e animações originais. Não afirme que criou um modelo 3D real se não houver um.",
-    "Não invente URLs de imagens, modelos, fontes ou animações. Não afirme que pesquisou ou baixou recursos externos. Prefira recursos originais em CSS/SVG.",
+    "As URLs do LoremFlickr e Pollinations e o script do Iconify acima são as integrações externas permitidas para recursos visuais. Não invente outros hosts, modelos ou arquivos. Não afirme que pesquisou ou baixou recursos externos.",
     "Não use APIs privadas, cookies, armazenamento do site hospedeiro, parent, top, eval ou Function constructor. Não inclua coleta de dados.",
     "Retorne exclusivamente JSON válido com summary, html, css, js e assetNotes. assetNotes deve ser um array de strings.",
   ].join("\n");
@@ -216,7 +220,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
 
   if (!quota.allowed) {
     return reply({
-      error: "Você usou suas 7 solicitações do UI to Code neste período. Seu limite será renovado após 24 horas.",
+      error: "Você usou suas 2 solicitações do Gerador de Interface neste período. Seu limite será renovado após 24 horas.",
       usage: quota.usage,
     }, 429);
   }
@@ -236,7 +240,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     temperature: 0.35,
     reasoning_effort: "none",
     reasoning_format: "hidden",
-    max_completion_tokens: 12000,
+    max_completion_tokens: 2000,
     response_format: {
       type: "json_schema",
       json_schema: {

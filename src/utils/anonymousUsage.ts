@@ -1,4 +1,4 @@
-export type AiToolId = "ui-builder" | "error-explainer" | "asset-organizer";
+export type AiToolId = "ui-builder";
 export interface AiUsageSnapshot { limit:number; used:number; remaining:number; resetAt:string|null; }
 export async function getToolUsage(tool:AiToolId,idToken?:string):Promise<AiUsageSnapshot>{
   const query=new URLSearchParams({tool});

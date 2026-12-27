@@ -39,17 +39,12 @@ export const PrivacyPolicy: React.FC = () => (
 
     <Section title="3. Processamento local e envio para serviços externos">
       <p>
-        Removedor de fundo, conversor, gerador de QR Code, formatador JSON, Base64, organização
-        básica de assets e Humanizador de Textos são processados no navegador. O Humanizador
-        aplica regras determinísticas de revisão local e não envia o texto informado a uma API. No removedor de fundo, o navegador baixa
-        os arquivos do modelo de IA necessários para executar o processamento local; a imagem
-        original não é enviada ao servidor do ForgeDevWorks por essa operação.
+        Conversor de imagens, gerador de QR Code, formatador JSON e Base64 são processados no navegador.
       </p>
       <p>
-        As funções de IA são diferentes e só enviam dados quando você solicita a operação:
-        o Gerador de Interfaces envia a imagem, o prompt e, no refinamento, o código atual;
-        o Explicador de Erros envia a mensagem de erro e o contexto; o reconhecimento visual
-        do Organizador de Assets envia as imagens selecionadas para classificação.
+        As funções de IA só enviam dados quando você solicita a operação: o Gerador de Interfaces
+        envia a imagem, o prompt e, no refinamento, o código atual; o ProofLoop envia ao provedor
+        trechos de arquivos do repositório GitHub autorizado para análise estática.
       </p>
       <p>
         Essas solicitações são encaminhadas à Groq para inferência. Segundo a documentação do
@@ -73,7 +68,6 @@ export const PrivacyPolicy: React.FC = () => (
         <li><strong className="text-white">Google Firebase / Google:</strong> autenticação e armazenamento de perfis, quadros e tarefas.</li>
         <li><strong className="text-white">Cloudflare:</strong> hospedagem/execução de rotas de servidor e banco D1 para controle de uso. As cotas utilizam identificadores transformados por SHA-256.</li>
         <li><strong className="text-white">Groq:</strong> processamento das solicitações de IA iniciadas pelo usuário.</li>
-        <li><strong className="text-white">Hugging Face:</strong> entrega de arquivos de modelo usados pelo processamento local do removedor de fundo.</li>
         <li><strong className="text-white">Google Fonts:</strong> entrega das fontes tipográficas carregadas pelo site; a conexão pode transmitir dados técnicos, como IP e informações do navegador.</li>
       </ul>
       <p>

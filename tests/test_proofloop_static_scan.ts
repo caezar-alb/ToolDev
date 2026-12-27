@@ -1,4 +1,4 @@
-import { runStaticScan } from "../functions/api/proofloop/staticScan";
+import { runStaticScan, SCAN_LIMITS } from "../functions/api/proofloop/staticScan";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -17,5 +17,8 @@ assert(result.filesRead === 3, "Scanner should count every supplied file.");
 assert(result.findings.some((finding) => finding.title === "Import local não encontrado no repositório"), "Scanner should detect unresolved relative imports.");
 assert(!result.findings.some((finding) => /versão.*React|React.*versão/i.test(finding.title)), "Scanner must not claim React 19.0.1 is nonexistent.");
 assert(!result.findings.some((finding) => finding.title === "Import externo não declarado diretamente" && finding.evidence.includes("fs")), "Node builtins must not be flagged as undeclared dependencies.");
+assert(SCAN_LIMITS.IGNORE.test("package-lock.json"), "npm lockfiles should stay out of the ProofLoop repository context.");
+assert(SCAN_LIMITS.IGNORE.test("packages/app/pnpm-lock.yaml"), "nested package-manager lockfiles should stay out of the ProofLoop repository context.");
+assert(!SCAN_LIMITS.IGNORE.test("src/App.tsx"), "source files should remain available to ProofLoop.");
 
 console.log("ProofLoop static scanner tests passed.");

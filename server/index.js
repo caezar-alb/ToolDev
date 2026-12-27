@@ -55,7 +55,7 @@ async function relayToCloudflare(req, res, pathname, method) {
 
   if (method === "GET") {
     const tool = String(req.query.tool || "");
-    if (tool !== "ui-builder" && tool !== "error-explainer" && tool !== "background-removal" && tool !== "asset-organizer") {
+    if (tool !== "ui-builder") {
       return res.status(400).json({ error: "Ferramenta inválida." });
     }
     target.searchParams.set("tool", tool);
@@ -200,30 +200,6 @@ app.post(
   express.json({ limit: "12mb", strict: true }),
   (req, res) => {
     void relayToCloudflare(req, res, "/api/ui-builder", "POST");
-  }
-);
-
-app.post(
-  "/api/asset-organizer",
-  express.json({ limit: "12mb", strict: true }),
-  (req, res) => {
-    void relayToCloudflare(req, res, "/api/asset-organizer", "POST");
-  }
-);
-
-app.post(
-  "/api/ai",
-  express.json({ limit: "64kb", strict: true }),
-  (req, res) => {
-    void relayToCloudflare(req, res, "/api/ai", "POST");
-  }
-);
-
-app.post(
-  "/api/humanizer",
-  express.json({ limit: "64kb", strict: true }),
-  (req, res) => {
-    void relayToCloudflare(req, res, "/api/humanizer", "POST");
   }
 );
 

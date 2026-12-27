@@ -742,7 +742,7 @@ export const DevTaskList: React.FC = () => {
       <div
         key={'drop-placeholder-' + columnId + '-' + index}
         aria-hidden="true"
-        className="pointer-events-none flex flex-col justify-between overflow-hidden rounded-xl border-2 border-dashed border-[#00e676]/40 bg-[#00e676]/[0.045] p-3.5 opacity-60"
+        className="pointer-events-none flex flex-col justify-between overflow-hidden rounded-xl border-2 border-dashed border-[#555] bg-white/[0.025] p-3.5 opacity-60"
         style={{
           height: draggedTask.height + 'px',
           ['--drop-placeholder-height' as string]: draggedTask.height + 'px',
@@ -753,9 +753,9 @@ export const DevTaskList: React.FC = () => {
           <span className="block truncate text-sm font-semibold text-neutral-200/60">{previewTask?.title || 'Mover cartão'}</span>
           {previewTask?.description && <span className="mt-1.5 block line-clamp-2 text-[11px] text-neutral-500/60">{previewTask.description}</span>}
         </div>
-        <div className="mt-3 flex items-center justify-between border-t border-dashed border-[#00e676]/20 pt-2.5">
-          <span className="rounded bg-[#00e676]/10 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-[#00e676]/55">{previewTask ? PRIORITY_LABELS[previewTask.priority] : 'Tarefa'}</span>
-          <span className="text-[9px] font-semibold uppercase tracking-wider text-[#00e676]/45">Posição prevista</span>
+        <div className="mt-3 flex items-center justify-between border-t border-dashed border-[#444] pt-2.5">
+          <span className="rounded bg-[#252525] px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-neutral-400">{previewTask ? PRIORITY_LABELS[previewTask.priority] : 'Tarefa'}</span>
+          <span className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">Posição prevista</span>
         </div>
       </div>
     );
@@ -1511,7 +1511,7 @@ export const DevTaskList: React.FC = () => {
                         onDrop={(event) => handleColumnDrop(event, column.id)}
                         className={'rounded-2xl border bg-[#141414] p-3.5 min-w-0 transition-colors duration-200 ' + (
                           dropTarget?.columnId === column.id
-                            ? 'border-[#00e676]/35 shadow-[inset_0_4px_18px_rgba(0,230,118,0.07),inset_0_1px_0_rgba(255,255,255,0.025)]'
+                            ? 'border-[#555] shadow-[inset_0_4px_18px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.025)]'
                             : 'border-[#303030] shadow-[inset_0_4px_18px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.025)]'
                         )}
                       >

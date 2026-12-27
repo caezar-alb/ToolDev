@@ -1,10 +1,8 @@
-export const AI_USAGE_LIMIT = 7;
+export const UI_BUILDER_USAGE_LIMIT = 2;
 export const PROOFLOOP_USAGE_LIMIT = 1;
-export const BACKGROUND_REMOVAL_USAGE_LIMIT = 15;
-export const ASSET_ORGANIZER_USAGE_LIMIT = 7;
 export const AI_USAGE_WINDOW_SECONDS = 24 * 60 * 60;
 
-export type AiUsageTool = "ui-builder" | "error-explainer" | "background-removal" | "asset-organizer" | "text-humanizer" | "proofloop";
+export type AiUsageTool = "ui-builder" | "proofloop";
 
 interface UsageRow { used: number; window_started_at: number; }
 interface D1StatementLike {
@@ -17,10 +15,8 @@ export interface UsageResult { allowed: boolean; usage: UsageSnapshot; }
 
 const USAGE_DEVICE_COOKIE = "forge_device";
 function getToolLimit(tool: AiUsageTool): number {
-  if (tool === "background-removal") return BACKGROUND_REMOVAL_USAGE_LIMIT;
-  if (tool === "asset-organizer") return ASSET_ORGANIZER_USAGE_LIMIT;
-  if (tool === "proofloop") return PROOFLOOP_USAGE_LIMIT;
-  return AI_USAGE_LIMIT;
+  if (tool === "ui-builder") return UI_BUILDER_USAGE_LIMIT;
+  return PROOFLOOP_USAGE_LIMIT;
 }
 export function readUsageDeviceId(request: Request): string | null {
   const cookieHeader = request.headers.get("Cookie") || "";

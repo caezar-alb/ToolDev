@@ -106,8 +106,6 @@ export interface CompressionConfig {
   maxWidth?: number;
   maxHeight?: number;
   maintainAspectRatio: boolean;
-  applyBackgroundRemoval?: boolean;
-  bgTolerance?: number;
 }
 
 export interface ProjectPackageConfig {

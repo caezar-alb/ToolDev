@@ -206,7 +206,7 @@ export const ProofLoop: React.FC = () => {
           ) : (
             <div className="mt-4 max-h-[420px] min-w-0 space-y-2 overflow-x-hidden overflow-y-auto">
               {filteredRepositories.map((repo) => (
-                <button key={repo.id} onClick={() => void loadBranches(repo)} disabled={busy} className={`flex min-w-0 w-full items-center gap-3 overflow-hidden rounded-xl border p-3 text-left transition hover:border-[#00e676]/50 ${selectedRepo?.id === repo.id ? 'border-[#00e676]/60 bg-[#00e676]/5' : 'border-[#333] bg-[#141414]'}`}>
+                <button key={repo.id} onClick={() => void loadBranches(repo)} disabled={busy} className={`flex min-w-0 w-full items-center gap-3 overflow-hidden rounded-xl border p-3 text-left transition-colors duration-200 hover:border-[#555] ${selectedRepo?.id === repo.id ? 'border-[#555] bg-[#1d1d1d]' : 'border-[#333] bg-[#141414]'}`}>
                   <span className="min-w-0 flex-1 overflow-hidden"><span className="block truncate text-sm font-semibold">{repo.full_name}</span><span className="block truncate text-xs text-neutral-500">{repo.description || 'Sem descrição'}</span></span>
                   {repo.private ? <LockKeyhole className="ml-3 h-4 w-4 shrink-0 text-neutral-500" /> : <Github className="ml-3 h-4 w-4 shrink-0 text-neutral-500" />}
                 </button>
@@ -246,6 +246,7 @@ export const ProofLoop: React.FC = () => {
               <span>{report.scope?.filesAnalyzed || 0} arquivos lidos · {report.scope?.filesFound || 0} encontrados</span>
             </div>
             <p className="text-sm leading-6 text-neutral-200">{report.summary}</p>
+            {report.scope?.treeTruncated && <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100/80">O GitHub limitou o inventário recursivo deste repositório. O relatório cobre apenas os arquivos disponíveis nessa resposta parcial.</p>}
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Projeto</p><p className="mt-1 text-sm font-semibold">{report.projectType}</p></div>
               <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Risco geral</p><p className="mt-1 text-sm font-semibold uppercase">{report.overallRisk}</p></div>
@@ -262,13 +263,13 @@ export const ProofLoop: React.FC = () => {
                 {report.findings.map((finding: any, index: number) => (
                   <article key={index} className="rounded-xl border border-[#333] bg-[#141414] p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold">{finding.title}</h3>
+                      <h3 className="text-sm font-semibold">Problema: {finding.title}</h3>
                       <span className="rounded-full border border-[#444] px-2 py-1 text-[10px] uppercase text-neutral-300">{finding.severity}</span>
                     </div>
-                    <p className="mt-2 text-xs text-neutral-500">{finding.category}{finding.file ? ` · ${finding.file}` : ''} · confiança {finding.confidence}</p>
+                    <p className="mt-2 text-xs text-neutral-400"><span className="font-semibold text-neutral-300">Arquivo:</span> {finding.file || 'Não identificado'} · {finding.category} · confiança {finding.confidence}</p>
                     {finding.evidence && <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-neutral-300">{finding.evidence}</p>}
                     {finding.impact && <p className="mt-2 text-sm leading-6 text-neutral-400">Impacto: {finding.impact}</p>}
-                    {finding.recommendation && <p className="mt-2 text-sm leading-6 text-[#b8f5d2]">Como corrigir: {finding.recommendation}</p>}
+                    {finding.recommendation && <p className="mt-2 text-sm leading-6 text-neutral-200"><span className="font-semibold">Correção:</span> {finding.recommendation}</p>}
                   </article>
                 ))}
               </div>

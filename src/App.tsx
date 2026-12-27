@@ -3,18 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { Header } from './components/layout/Header.tsx';
 import { Footer } from './components/layout/Footer.tsx';
-import { ImageConverter } from './components/tools/ImageConverter.tsx';
-import { BackgroundRemover } from './components/tools/BackgroundRemover.tsx';
-import { DevTaskList } from './components/workspace/DevTaskList.tsx';
-import { DevUtilitiesHub } from './components/tools/DevUtilitiesHub.tsx';
-import { QrGenerator } from './components/tools/QrGenerator.tsx';
-import { ErrorExplainer } from './components/tools/ErrorExplainer.tsx';
-import { ImageToCodeBuilder } from './components/tools/ImageToCodeBuilder.tsx';
-import { TextHumanizer } from './components/tools/TextHumanizer.tsx';
-import { ProofLoop } from './components/tools/ProofLoop.tsx';
 import { ForgeDashboard } from './components/dashboard/ForgeDashboard.tsx';
 import { AdBlockGuard } from './components/adblock/AdBlockGuard.tsx';
 import { PrivacyAcceptanceGate } from './components/auth/PrivacyAcceptanceGate.tsx';
@@ -22,6 +13,13 @@ import { PrivacyPolicy } from './components/legal/PrivacyPolicy.tsx';
 import { AIKeyHelp } from './components/ai/AIKeyHelp.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { AuthModal } from './components/auth/AuthModal.tsx';
+
+const ImageConverter = lazy(async () => ({ default: (await import('./components/tools/ImageConverter.tsx')).ImageConverter }));
+const DevTaskList = lazy(async () => ({ default: (await import('./components/workspace/DevTaskList.tsx')).DevTaskList }));
+const DevUtilitiesHub = lazy(async () => ({ default: (await import('./components/tools/DevUtilitiesHub.tsx')).DevUtilitiesHub }));
+const QrGenerator = lazy(async () => ({ default: (await import('./components/tools/QrGenerator.tsx')).QrGenerator }));
+const ImageToCodeBuilder = lazy(async () => ({ default: (await import('./components/tools/ImageToCodeBuilder.tsx')).ImageToCodeBuilder }));
+const ProofLoop = lazy(async () => ({ default: (await import('./components/tools/ProofLoop.tsx')).ProofLoop }));
 import {
   getRouteByPath,
   getRouteById,
@@ -50,7 +48,6 @@ export default function App() {
     return 'dashboard';
   });
 
-  const [sharedFileForRemover, setSharedFileForRemover] = useState<File | null>(null);
 
   // Handle browser back and forward button navigation (popstate)
   useEffect(() => {
@@ -95,11 +92,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSendFileToRemover = (file: File) => {
-    setSharedFileForRemover(file);
-    handleSelectTab('remover');
-  };
-
   return (
     <AuthProvider>
       <AdBlockGuard>
@@ -116,8 +108,9 @@ export default function App() {
               <ForgeDashboard onSelectTab={handleSelectTab} />
             )}
 
-            {currentTab !== 'dashboard' && (
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-10 text-center text-sm text-neutral-500" role="status">Carregando ferramenta…</div>}>
+              {currentTab !== 'dashboard' && (
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
                 <div className="mb-5">
                   <a
                     href="/"
@@ -135,17 +128,6 @@ export default function App() {
                 {/* Ferramentas de IA públicas: autenticação solicitada somente ao iniciar uma geração. */}
                 {currentTab === 'ui-builder' && <ImageToCodeBuilder />}
 
-                {currentTab === 'errors' && <ErrorExplainer />}
-
-                {currentTab === 'text-humanizer' && <TextHumanizer />}
-
-                {/* 100% Local tools (Free and unblocked) */}
-                {currentTab === 'remover' && (
-                  <BackgroundRemover
-                    initialFile={sharedFileForRemover}
-                  />
-                )}
-
                 {currentTab === 'qr' && <QrGenerator />}
 
                 {currentTab === 'converter' && <ImageConverter />}
@@ -159,8 +141,9 @@ export default function App() {
                 {currentTab === 'privacy' && <PrivacyPolicy />}
 
                 {currentTab === 'ai-help' && <AIKeyHelp />}
-              </div>
-            )}
+                </div>
+              )}
+            </Suspense>
           </main>
 
           {/* Footer with SEO-friendly links */}
