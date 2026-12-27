@@ -62,3 +62,21 @@ export async function consumeUsage(database:D1DatabaseLike,userKey:string,tool:A
   const usage=await readUsage(database,userKey,tool);
   return {allowed:false,usage};
 }
+
+
+/**
+ * Releases one previously reserved request when the provider fails or no
+ * usable result can be returned. The window guard prevents an old request
+ * from decrementing a newer 24-hour window.
+ */
+export async function refundUsage(
+  database: D1DatabaseLike,
+  userKey: string,
+  tool: AiUsageTool,
+  windowStartedAt: number
+): Promise<boolean> {
+  const row = await database.prepare(
+    "UPDATE ai_usage SET used = used - 1 WHERE user_key = ? AND tool = ? AND window_started_at = ? AND used > 0 RETURNING used"
+  ).bind(userKey, tool, windowStartedAt).first<{ used: number }>();
+  return row !== null;
+}

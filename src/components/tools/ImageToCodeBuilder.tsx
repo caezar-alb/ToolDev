@@ -41,6 +41,8 @@ type ApiResponse = {
   usage?: AiUsageSnapshot;
 };
 
+type GroqDiagnosticResult = { ok?: boolean; code?: string; providerStatus?: number | null; modelAvailable?: boolean | null; error?: string };
+
 type GenerationAction = "generate" | "refine";
 type GenerationMode = "faithful" | "custom";
 type ResultTab = "preview" | "code";
@@ -108,6 +110,8 @@ export const ImageToCodeBuilder: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [usage, setUsage] = useState<AiUsageSnapshot | null>(null);
   const [usageUnavailable, setUsageUnavailable] = useState(false);
+  const [isCheckingGroq, setIsCheckingGroq] = useState(false);
+  const [groqDiagnostic, setGroqDiagnostic] = useState<{ kind: "success" | "warning" | "error"; message: string } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -143,6 +147,54 @@ export const ImageToCodeBuilder: React.FC = () => {
     } catch {
       setUsageUnavailable(true);
       return null;
+    }
+  };
+
+  const checkGroqConnection = async () => {
+    if (!user) {
+      openAuthModal("signin", "Entre na sua conta para verificar a conexão com o provedor de IA.");
+      return;
+    }
+
+    setIsCheckingGroq(true);
+    setGroqDiagnostic(null);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch("/api/groq-diagnostic", {
+        method: "GET",
+        credentials: "same-origin",
+        headers: { Authorization: "Bearer " + idToken },
+      });
+      const data = await response.json() as GroqDiagnosticResult;
+
+      if (!response.ok) {
+        throw new Error(data.error || `Não foi possível executar o diagnóstico (HTTP ${response.status}).`);
+      }
+
+      if (data.code === "MISSING_SECRET") {
+        setGroqDiagnostic({ kind: "error", message: "O Cloudflare não está entregando GROQ_API_KEY à função de produção." });
+      } else if (data.providerStatus === 401) {
+        setGroqDiagnostic({ kind: "error", message: "O Groq rejeitou a chave configurada no Cloudflare (HTTP 401)." });
+      } else if (data.providerStatus === 403) {
+        setGroqDiagnostic({ kind: "error", message: "O Groq bloqueou o acesso dessa chave (HTTP 403)." });
+      } else if (data.providerStatus === 429) {
+        setGroqDiagnostic({ kind: "warning", message: "A chave chegou ao Groq, mas a consulta foi limitada temporariamente (HTTP 429)." });
+      } else if (!data.ok && data.code === "PROVIDER_UNREACHABLE") {
+        setGroqDiagnostic({ kind: "error", message: "A função do Cloudflare não conseguiu alcançar o Groq." });
+      } else if (!data.ok) {
+        setGroqDiagnostic({ kind: "error", message: `O Groq respondeu com HTTP ${data.providerStatus ?? "desconhecido"}.` });
+      } else if (data.modelAvailable === false) {
+        setGroqDiagnostic({ kind: "warning", message: "A chave foi aceita, mas o modelo qwen/qwen3.8-27b não aparece na lista disponível para ela." });
+      } else {
+        setGroqDiagnostic({ kind: "success", message: "Conexão confirmada: o Groq aceitou a chave de produção e o modelo qwen/qwen3.8-27b está disponível." });
+      }
+    } catch (diagnosticError) {
+      setGroqDiagnostic({
+        kind: "error",
+        message: diagnosticError instanceof Error ? diagnosticError.message : "Falha ao verificar a conexão com o Groq.",
+      });
+    } finally {
+      setIsCheckingGroq(false);
     }
   };
 
@@ -554,6 +606,36 @@ export const ImageToCodeBuilder: React.FC = () => {
                 Não foi possível consultar seu limite agora. Você ainda pode tentar gerar a interface.
               </p>
             )}
+
+            <div className="mt-4 border-t border-[#2a302c] pt-4">
+              <button
+                type="button"
+                onClick={() => void checkGroqConnection()}
+                disabled={isCheckingGroq}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#52635a] bg-[#111613] px-4 py-2.5 text-[10px] font-bold text-neutral-200 transition hover:border-[#00e676]/50 hover:text-[#9affbd] disabled:cursor-wait disabled:opacity-60"
+              >
+                {isCheckingGroq ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+                {isCheckingGroq ? "Verificando conexão..." : "Verificar conexão com o Groq"}
+              </button>
+              {groqDiagnostic && (
+                <p
+                  role="status"
+                  className={
+                    "mt-2 rounded-lg border px-3 py-2 text-[10px] leading-5 " +
+                    (groqDiagnostic.kind === "success"
+                      ? "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-200"
+                      : groqDiagnostic.kind === "warning"
+                        ? "border-amber-500/20 bg-amber-500/[0.06] text-amber-200"
+                        : "border-red-500/20 bg-red-500/[0.06] text-red-200")
+                  }
+                >
+                  {groqDiagnostic.message}
+                </p>
+              )}
+              <p className="mt-2 text-center text-[9px] leading-4 text-neutral-600">
+                Este teste não gera interface nem consome solicitações.
+              </p>
+            </div>
 
             <button
               type="button"
