@@ -14,6 +14,12 @@ export default defineConfig(() => {
 
   return {
     plugins: [react(), tailwindcss()],
+    // Keep the BG0 browser runtime in Vite's dependency optimizer. Its first
+    // import is behind a lazy route, so a stale optimizer cache can otherwise
+    // serve a 504 for the dynamically loaded tool after dependency changes.
+    optimizeDeps: {
+      include: ['@bg0/browser'],
+    },
     resolve: {
       alias: {
         '@': path.resolve(projectRoot, '.'),

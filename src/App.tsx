@@ -15,6 +15,7 @@ import { AuthProvider } from './context/AuthContext.tsx';
 import { AuthModal } from './components/auth/AuthModal.tsx';
 
 const ImageConverter = lazy(async () => ({ default: (await import('./components/tools/ImageConverter.tsx')).ImageConverter }));
+const BackgroundRemover = lazy(async () => ({ default: (await import('./components/tools/BackgroundRemover.tsx')).BackgroundRemover }));
 const DevTaskList = lazy(async () => ({ default: (await import('./components/workspace/DevTaskList.tsx')).DevTaskList }));
 const DevUtilitiesHub = lazy(async () => ({ default: (await import('./components/tools/DevUtilitiesHub.tsx')).DevUtilitiesHub }));
 const QrGenerator = lazy(async () => ({ default: (await import('./components/tools/QrGenerator.tsx')).QrGenerator }));
@@ -131,6 +132,8 @@ export default function App() {
                 {currentTab === 'qr' && <QrGenerator />}
 
                 {currentTab === 'converter' && <ImageConverter />}
+
+                {currentTab === 'background-remover' && <BackgroundRemover />}
 
                 {currentTab === 'kanban' && <DevTaskList />}
 

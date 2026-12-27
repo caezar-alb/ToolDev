@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Kanban, WandSparkles, Workflow, QrCode, RefreshCw, Wrench } from 'lucide-react';
+import { Search, Kanban, WandSparkles, Workflow, QrCode, RefreshCw, Wrench, Eraser } from 'lucide-react';
 import { UserAIConnect } from '../ai/UserAIConnect';
 import { detectUserLocale } from '../../utils/i18n';
 import { useAuth } from '../../context/AuthContext';
@@ -37,6 +37,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({ onSelectTab }) =
     { id: 'kanban', title: 'Quadro de tarefas', badge: 'TOP', description: 'Organize tarefas e acompanhe o andamento do trabalho.', icon: <Kanban />, tags: ['kanban', 'tarefas', 'todo', 'equipe'] },
     { id: 'qr', title: 'Gerador de QR Code', description: 'Crie QR Codes para links, Wi-Fi e textos.', icon: <QrCode />, tags: ['qr', 'qrcode', 'wifi', 'link'] },
     { id: 'converter', title: 'Conversor de imagens', description: 'Converta imagens entre formatos comuns.', icon: <RefreshCw />, tags: ['imagem', 'webp', 'png', 'jpg', 'avif'] },
+    { id: 'background-remover', title: 'Removedor de fundo', badge: 'NOVO', description: 'Remova o fundo de imagens no navegador e exporte PNG transparente.', icon: <Eraser />, tags: ['imagem', 'fundo', 'transparente', 'recorte', 'ia'] },
     { id: 'utilities', title: 'Utilitários do desenvolvedor', description: 'Formate JSON e use ferramentas rápidas para desenvolvimento.', icon: <Wrench />, tags: ['json', 'base64', 'hash', 'uuid', 'regex'] },
   ];
 

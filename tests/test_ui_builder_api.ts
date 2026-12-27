@@ -180,6 +180,7 @@ async function testGroqVisionGeneration() {
             },
           },
         ],
+        usage: { prompt_tokens: 812, completion_tokens: 2401, total_tokens: 3213 },
       }),
       { status: 200, headers: { "Content-Type": "application/json" } }
     );
@@ -211,12 +212,13 @@ async function testGroqVisionGeneration() {
       code?: { html?: string; css?: string; js?: string; summary?: string };
       model?: string;
       usage?: { limit: number; used: number; remaining: number };
+      tokenUsage?: { promptTokens: number | null; completionTokens: number | null; totalTokens: number | null };
     };
 
     assert(response.status === 200, "Valid generation should return HTTP 200");
     assert(captured.authorization === "Bearer test-groq-secret", "Groq key must be sent only as a server-side Bearer token");
     assert(captured.sentBody?.model === "qwen/qwen3.8-27b", "The vision Qwen model should be used");
-    assert(captured.sentBody?.max_completion_tokens === 2000, "Each UI Builder request must be capped at 2,000 output tokens");
+    assert(captured.sentBody?.max_completion_tokens === 8000, "Each UI Builder request must allow up to 8,000 output tokens");
     const responseFormat = captured.sentBody?.response_format as Record<string, unknown>;
     assert(responseFormat?.type === "json_schema", "The UI Builder should require structured JSON output");
     assert((responseFormat?.json_schema as Record<string, unknown>)?.strict === true, "The output schema should use strict validation");
@@ -239,6 +241,8 @@ async function testGroqVisionGeneration() {
     assert(data.model === "qwen/qwen3.8-27b", "The expected Groq model should be returned");
     assert(data.usage?.limit === 2, "The usage response should expose the two-request limit");
     assert(data.usage?.remaining === 1, "The first request should leave one use");
+    assert(data.tokenUsage?.totalTokens === 3213, "The response should expose actual provider token usage");
+    assert(data.tokenUsage?.completionTokens === 2401, "The response should expose completion token usage");
   } finally {
     globalThis.fetch = originalFetch;
   }

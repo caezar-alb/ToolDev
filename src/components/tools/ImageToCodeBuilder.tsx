@@ -39,6 +39,7 @@ type ApiResponse = {
   error?: string;
   model?: string;
   usage?: AiUsageSnapshot;
+  tokenUsage?: { promptTokens: number | null; completionTokens: number | null; totalTokens: number | null };
 };
 
 type GroqDiagnosticResult = { ok?: boolean; code?: string; providerStatus?: number | null; modelAvailable?: boolean | null; error?: string };
@@ -112,6 +113,7 @@ export const ImageToCodeBuilder: React.FC = () => {
   const [usageUnavailable, setUsageUnavailable] = useState(false);
   const [isCheckingGroq, setIsCheckingGroq] = useState(false);
   const [groqDiagnostic, setGroqDiagnostic] = useState<{ kind: "success" | "warning" | "error"; message: string } | null>(null);
+  const [tokenUsage, setTokenUsage] = useState<ApiResponse["tokenUsage"] | null>(null);
 
   useEffect(() => {
     return () => {
@@ -257,6 +259,7 @@ export const ImageToCodeBuilder: React.FC = () => {
     // The server-side D1 counter is authoritative; a client snapshot may be stale.
 
     setIsGenerating(true);
+    setTokenUsage(null);
     setError(null);
     setCopied(false);
 
@@ -308,6 +311,7 @@ export const ImageToCodeBuilder: React.FC = () => {
       // The API already recorded this request in D1; no Firestore quota write is needed.
 
       setGeneratedCode(data.code);
+      setTokenUsage(data.tokenUsage ?? null);
       setResultTab("preview");
       setCodeTab("html");
       setRefinement("");
@@ -833,6 +837,17 @@ export const ImageToCodeBuilder: React.FC = () => {
                     </ul>
                   </div>
                 )}
+              </section>
+
+              <section aria-label="Consumo de tokens desta geração" className="flex items-center justify-between gap-4 rounded-xl border border-[#292f2b] bg-[#181a19] px-4 py-3">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-500">Consumo desta geração</div>
+                  <div className="mt-1 text-xs text-neutral-300">Entrada {tokenUsage?.promptTokens?.toLocaleString("pt-BR") ?? "—"} · Saída {tokenUsage?.completionTokens?.toLocaleString("pt-BR") ?? "—"}</div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className="text-lg font-bold tabular-nums text-[#8affbf]">{tokenUsage?.totalTokens?.toLocaleString("pt-BR") ?? "—"}</div>
+                  <div className="text-[9px] text-neutral-500">tokens totais</div>
+                </div>
               </section>
 
               <section className="rounded-2xl border border-[#292f2b] bg-[#181a19] p-5">

@@ -19,6 +19,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => (
         <a href={TOOL_ROUTES.kanban.canonicalPath} onClick={(event) => { event.preventDefault(); onSelectTab('kanban'); }} className="transition-colors hover:text-white">Kanban</a>
         <a href={TOOL_ROUTES.qr.canonicalPath} onClick={(event) => { event.preventDefault(); onSelectTab('qr'); }} className="transition-colors hover:text-white">Gerador de QR Code</a>
         <a href={TOOL_ROUTES.converter.canonicalPath} onClick={(event) => { event.preventDefault(); onSelectTab('converter'); }} className="transition-colors hover:text-white">Conversor de imagens</a>
+        <a href={TOOL_ROUTES['background-remover'].canonicalPath} onClick={(event) => { event.preventDefault(); onSelectTab('background-remover'); }} className="transition-colors hover:text-white">Removedor de fundo</a>
         <a href={TOOL_ROUTES.utilities.canonicalPath} onClick={(event) => { event.preventDefault(); onSelectTab('utilities'); }} className="transition-colors hover:text-white">Utilitários Dev</a>
       </nav>
 

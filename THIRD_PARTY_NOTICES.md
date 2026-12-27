@@ -1,13 +1,17 @@
 # Third-party notices
 
-## BiRefNet Lite 512 ONNX
+## BG0 browser remover
 
-ToolDev downloads and runs the BiRefNet Lite 512 ONNX model in the user's browser. The model files are hosted by the upstream project and are not committed to this repository.
+ToolDev uses the `@bg0/browser` 0.1.1 package from opencoredev/bg0 for browser-local inference and PNG alpha compositing. Its source is licensed under Apache-2.0. The package downloads model files on first use; the image itself stays in browser memory.
 
+- BG0 source and license: https://github.com/opencoredev/bg0
+- Local copy of the Apache-2.0 license: `licenses/BG0-APACHE-2.0.txt`
+- Package: https://www.npmjs.com/package/@bg0/browser
 - Upstream model: https://huggingface.co/studioludens/birefnet-lite-512
-- Pinned model revision: `18d56c586d2b29bb33a1a38a3a8bdaeec5c08e36`
+- Pinned model revision used by the package: `4a3c40c36c94093cc1e724d9ea428b8fa4b57dc7`
 - Upstream source model: ZhengPeng7/BiRefNet_lite
 - License: MIT
+- Transformers.js and ONNX Runtime Web are runtime dependencies and retain their own package licenses.
 
 Copyright (c) 2024 ZhengPeng  
 Copyright (c) 2026 Studio Ludens V.O.F.

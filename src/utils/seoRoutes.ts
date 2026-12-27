@@ -90,6 +90,15 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     ],
     category: 'DesignApplication',
   },
+  'background-remover': {
+    id: 'background-remover',
+    canonicalPath: '/removedor-de-fundo',
+    aliases: ['/remover-fundo', '/background-remover'],
+    title: 'Removedor de Fundo com IA Local Grátis – ForgeDevWorks',
+    description: 'Remova o fundo de imagens localmente no navegador e exporte PNG transparente.',
+    keywords: ['removedor de fundo', 'tirar fundo de imagem', 'png transparente', 'remoção de fundo com ia'],
+    category: 'DesignApplication',
+  },
   kanban: {
     id: 'kanban',
     canonicalPath: '/quadro-kanban',

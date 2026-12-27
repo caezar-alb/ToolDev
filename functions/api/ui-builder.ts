@@ -276,7 +276,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     temperature: 0.35,
     reasoning_effort: "none",
     reasoning_format: "hidden",
-    max_completion_tokens: 2000,
+    max_completion_tokens: 8000,
     response_format: {
       type: "json_schema",
       json_schema: {
@@ -354,7 +354,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       return reply({ error: "A resposta não continha HTML e CSS suficientes para montar a prévia. A solicitação não foi descontada da cota.", usage: usageAfterRefund }, 502);
     }
 
-    return reply({ code, model: MODEL, usage: quota.usage });
+    const providerUsage = isObj(result) && isObj(result.usage) ? result.usage : {};
+    const tokenUsage = {
+      promptTokens: typeof providerUsage.prompt_tokens === "number" ? providerUsage.prompt_tokens : null,
+      completionTokens: typeof providerUsage.completion_tokens === "number" ? providerUsage.completion_tokens : null,
+      totalTokens: typeof providerUsage.total_tokens === "number" ? providerUsage.total_tokens : null,
+    };
+    return reply({ code, model: MODEL, usage: quota.usage, tokenUsage });
   } catch (error) {
     const usageAfterRefund = await refundFailedRequest();
     const detail = error instanceof Error

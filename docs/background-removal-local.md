@@ -4,29 +4,26 @@ O removedor do ToolDev executa a inferência no navegador do visitante. O conte�
 
 ## Tecnologias
 
-- **BiRefNet Lite 512 ONNX** para gerar a máscara de primeiro plano.
-- **ONNX Runtime Web** para executar a rede neural em JavaScript no navegador.
-- **WebGPU + pesos FP16** quando há um adaptador compatível.
-- **WebAssembly + pesos FP32** como alternativa para navegadores sem WebGPU ou quando a inicialização da GPU falha.
-- **Canvas 2D** para aplicar a máscara alpha e exportar o PNG transparente.
+- **`@bg0/browser` 0.1.1** para seleção do backend, inferência, tratamento da máscara e exportação PNG.
+- **BiRefNet Lite 512 ONNX** para prever a máscara de primeiro plano.
+- **WebGPU + pesos FP16** quando há suporte; **WebAssembly + pesos FP32** como alternativa.
+- Fallback para WASM quando WebGPU falha ao carregar ou retorna uma máscara inválida.
 
 ## Fluxo
 
-1. O usuário seleciona uma imagem PNG, JPG ou WebP.
-2. O navegador carrega o BiRefNet Lite 512 sob demanda.
-3. A entrada é normalizada e redimensionada para 512 × 512 para a inferência.
-4. O modelo calcula os logits da máscara; o cliente aplica sigmoid e redimensiona a máscara para a resolução original.
-5. O Canvas compõe o PNG com transparência. O arquivo permanece no dispositivo.
+1. O usuário seleciona uma imagem PNG, JPG ou WebP de até 40 MB.
+2. O navegador carrega os pesos fixados do BiRefNet Lite 512 sob demanda e os guarda no cache local.
+3. O modelo prevê uma máscara alpha em 512 × 512; o pacote interpola essa máscara para a resolução original.
+4. O Canvas compõe e exporta o PNG transparente. A imagem permanece no dispositivo.
 
-O modelo é baixado da revisão imutável indicada em `src/utils/aiBackgroundRemoval.ts`. No primeiro uso, o download é de aproximadamente 94 MB para WebGPU (FP16) ou 183 MB para WASM/CPU (FP32). O navegador pode reutilizar os arquivos pelo cache nas próximas execuções. Os binários WASM do ONNX Runtime são servidos pelo jsDelivr.
+O modelo é baixado da revisão imutável `4a3c40c36c94093cc1e724d9ea428b8fa4b57dc7`. O primeiro uso exige conexão para baixar os pesos; o navegador pode reutilizá-los pelo cache nas execuções seguintes.
 
 ## Limites e compatibilidade
 
-- A interface aceita arquivos de até 12 MB.
-- O motor recusa imagens decodificadas acima de 20 megapixels para reduzir risco de falta de memória.
-- WebGPU é preferido quando disponível; caso contrário, o motor usa WASM. Uma falha durante a inferência WebGPU também aciona a tentativa por WASM.
+- A interface e o pacote aceitam PNG, JPG e WebP de até 40 MB.
+- WebGPU é preferido quando disponível; caso contrário, o motor usa WASM.
 - O modelo recebe uma imagem 512 × 512. O PNG final mantém a dimensão original, mas detalhes menores que a resolução de entrada podem sofrer perda.
-- O modo CPU pode ser significativamente mais lento, especialmente em dispositivos móveis ou computadores modestos.
+- O modo WASM pode ser significativamente mais lento, especialmente em dispositivos móveis ou computadores modestos.
 
 ## Operação
 
@@ -34,4 +31,4 @@ Não configure `REMBG_SERVICE_URL`, `REMBG_SERVICE_TOKEN`, serviço Docker/Pytho
 
 ## Licença
 
-Consulte `THIRD_PARTY_NOTICES.md` para os avisos MIT do BiRefNet Lite 512 e ONNX Runtime Web.
+O pacote BG0 usa Apache-2.0. Os pesos BiRefNet Lite 512 são publicados sob MIT. Consulte `THIRD_PARTY_NOTICES.md`; o pacote e os pesos mantêm suas licenças de terceiros.
