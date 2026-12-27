@@ -5,8 +5,8 @@
     "": {
       "name": "react-example",
       "dependencies": {
-        "@bg0/browser": "^0.1.1",
         "@google/genai": "^2.4.0",
+        "@huggingface/transformers": "^3.8.1",
         "@tailwindcss/vite": "^4.3.3",
         "@vitejs/plugin-react": "^6.1.1",
         "dotenv": "^17.2.3",
@@ -35,8 +35,6 @@
     },
   },
   "packages": {
-    "@bg0/browser": ["@bg0/browser@0.1.1", "", { "dependencies": { "@huggingface/transformers": "^3.8.1" } }, "sha512-fWS9jyxxshi+uT4nMUP21M3VxaWjlpHJrcO+VLoNwDnA+goFMAl08MGvlnQY99KfSO2v/VRkAbYwbOx1RKWWUg=="],
-
     "@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
 
     "@esbuild/aix-ppc64": ["@esbuild/aix-ppc64@0.28.2", "", { "os": "aix", "cpu": "ppc64" }, "sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ=="],
