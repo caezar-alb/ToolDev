@@ -1,4 +1,4 @@
-import { consumeUsage, createUsageUserKeyFromDeviceId, type D1DatabaseLike } from "../_shared/usage";
+import { consumeUsage, createUsageUserKeyFromDeviceId, readUsage, refundUsage, AI_USAGE_WINDOW_SECONDS, type D1DatabaseLike } from "../_shared/usage";
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
 import { callAI } from "../_shared/userAI";
 
@@ -151,6 +151,28 @@ function parseJson(content: string): unknown {
   }
 }
 
+async function providerErrorDetail(response: Response): Promise<string> {
+  const raw = await response.text().catch(() => "");
+  if (!raw) return "";
+  try {
+    const payload = JSON.parse(raw) as any;
+    const error = payload?.error;
+    const detail = typeof error === "string"
+      ? error
+      : typeof error?.message === "string"
+        ? error.message
+        : typeof payload?.message === "string"
+          ? payload.message
+          : "";
+    return detail
+      .replace(/Bearer\\s+\\S+/gi, "Bearer [oculto]")
+      .replace(/gsk_[A-Za-z0-9_-]+/g, "[chave ocultada]")
+      .slice(0, 500);
+  } catch {
+    return raw.replace(/Bearer\\s+\\S+/gi, "Bearer [oculto]").slice(0, 300);
+  }
+}
+
 export async function onRequestPost(context: { request: Request; env: Env }): Promise<Response> {
   const request = context.request;
   const env = context.env;
@@ -221,6 +243,20 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }, 429);
   }
 
+  // A failed provider request must not burn a UI Builder request. Derive the
+  // exact reservation window from the snapshot so a late failure cannot
+  // decrement a newer window.
+  const refundFailedRequest = async () => {
+    if (!quota.usage.resetAt) return quota.usage;
+    const windowStartedAt = Math.floor(Date.parse(quota.usage.resetAt) / 1000) - AI_USAGE_WINDOW_SECONDS;
+    try {
+      await refundUsage(env.FORGE_USAGE_DB!, userKey, "ui-builder", windowStartedAt);
+      return await readUsage(env.FORGE_USAGE_DB!, userKey, "ui-builder");
+    } catch {
+      return quota.usage;
+    }
+  };
+
   const requestBody: Obj = {
     model: MODEL,
     messages: [
@@ -265,24 +301,36 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     const response = await callAI(firebaseUid, env, requestBody.messages as any[], requestBody as Record<string, any>, MODEL);
 
     if (!response.ok) {
-      if (response.status === 503) {
-        const unavailable = await response.json().catch(() => null) as any;
-        return reply({ error: unavailable?.error?.message || "Nenhum provedor de IA está configurado para esta conta.", usage: quota.usage }, 503);
-      }
-      const message = response.status === 429
-        ? "O provedor de IA atingiu o limite temporário de solicitações. Esta tentativa foi contabilizada."
+      const detail = await providerErrorDetail(response);
+      const usageAfterRefund = await refundFailedRequest();
+      const baseMessage = response.status === 429
+        ? "O Groq limitou temporariamente a solicitação."
         : response.status === 401 || response.status === 403
-          ? "O provedor recusou a chave conectada. Confira a chave de API."
-          : "O provedor não conseguiu processar a imagem agora. Esta tentativa foi contabilizada.";
-      return reply({ error: message, usage: quota.usage }, response.status === 429 ? 429 : 502);
+          ? "O Groq recusou a autenticação ou a permissão para esta chamada."
+          : response.status === 503
+            ? "O serviço do Groq está temporariamente indisponível ou não há provedor configurado."
+            : "O Groq recusou a solicitação.";
+      const message = detail
+        ? baseMessage + " HTTP " + response.status + ": " + detail
+        : baseMessage + " HTTP " + response.status + ".";
+      return reply(
+        { error: message, providerStatus: response.status, usage: usageAfterRefund },
+        response.status === 429 ? 429 : response.status === 503 ? 503 : 502
+      );
     }
 
     const result: unknown = await response.json();
     const content = extractContent(result);
-    if (!content) return reply({ error: "A IA retornou uma resposta vazia. Esta tentativa foi contabilizada.", usage: quota.usage }, 502);
+    if (!content) {
+      const usageAfterRefund = await refundFailedRequest();
+      return reply({ error: "O Groq respondeu sem conteúdo utilizável. A solicitação não foi descontada da cota.", usage: usageAfterRefund }, 502);
+    }
 
     const parsed = parseJson(content);
-    if (!isObj(parsed)) return reply({ error: "A resposta da IA veio em um formato inesperado. Esta tentativa foi contabilizada.", usage: quota.usage }, 502);
+    if (!isObj(parsed)) {
+      const usageAfterRefund = await refundFailedRequest();
+      return reply({ error: "O Groq não retornou JSON válido para a interface. A solicitação não foi descontada da cota.", usage: usageAfterRefund }, 502);
+    }
 
     const code: GeneratedCode = {
       summary: str(parsed.summary, 2000),
@@ -298,11 +346,19 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     };
 
     if (!code.html || !code.css) {
-      return reply({ error: "A IA não retornou HTML e CSS suficientes para a prévia. Esta tentativa foi contabilizada.", usage: quota.usage }, 502);
+      const usageAfterRefund = await refundFailedRequest();
+      return reply({ error: "A resposta não continha HTML e CSS suficientes para montar a prévia. A solicitação não foi descontada da cota.", usage: usageAfterRefund }, 502);
     }
 
     return reply({ code, model: MODEL, usage: quota.usage });
-  } catch {
-    return reply({ error: "Não foi possível conectar ao provedor de IA. Esta tentativa foi contabilizada.", usage: quota.usage }, 502);
+  } catch (error) {
+    const usageAfterRefund = await refundFailedRequest();
+    const detail = error instanceof Error
+      ? error.message.replace(/Bearer\\s+\\S+/gi, "Bearer [oculto]").replace(/gsk_[A-Za-z0-9_-]+/g, "[chave ocultada]").slice(0, 300)
+      : "";
+    const message = detail
+      ? "Falha durante a chamada ou leitura da resposta do Groq: " + detail + ". A solicitação não foi descontada da cota."
+      : "Não foi possível concluir a chamada ao Groq. A solicitação não foi descontada da cota.";
+    return reply({ error: message, usage: usageAfterRefund }, 502);
   }
 }
