@@ -63,6 +63,48 @@
   }
 }
 
+@keyframes driftGlow {
+  0%   { transform: translate(-22%, -18%) scale(1); }
+  33%  { transform: translate(24%, -10%) scale(1.12); }
+  66%  { transform: translate(12%, 22%) scale(0.96); }
+  100% { transform: translate(-22%, -18%) scale(1); }
+}
+
+.fade-card {
+  position: relative;
+  background: #151715;
+  border-radius: 36px;
+  border: 1px solid rgba(62, 207, 142, 0.2);
+  padding: 32px;
+  color: #f3f7f5;
+  overflow: hidden;
+}
+
+.fade-card::before {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  background:
+    radial-gradient(circle at 40% 40%, rgba(62, 207, 142, 0.28) 0%, transparent 45%),
+    radial-gradient(circle at 68% 62%, rgba(0, 41, 24, 0.9) 0%, transparent 55%),
+    radial-gradient(circle at 25% 75%, rgba(0, 10, 7, 0.95) 0%, transparent 55%);
+  opacity: 0.65;
+  filter: blur(28px);
+  animation: driftGlow 6.0s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.fade-card-content {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-card::before {
+    animation: none;
+  }
+}
+
 /* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

@@ -385,31 +385,6 @@ export const ImageToCodeBuilder: React.FC = () => {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-12 text-neutral-100">
-      <section className="relative overflow-hidden rounded-[28px] border border-[#26372d] bg-gradient-to-br from-[#14251c] via-[#151b18] to-[#111] p-6 sm:p-8">
-        <div className="pointer-events-none absolute -right-16 -top-28 h-72 w-72 rounded-full bg-[#00e676]/10 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-0 right-1/3 h-40 w-64 rounded-full bg-[#00e676]/[0.04] blur-3xl" />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="max-w-2xl">
-            <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">
-              UI <span className="text-[#00e676]">to Code</span>
-            </h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-neutral-400">
-              Transforme uma referência visual em uma interface funcional. Envie a imagem,
-              escolha como a IA deve interpretá-la e refine o resultado até chegar ao que imaginou.
-            </p>
-          </div>
-          <div className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/20 px-4 py-3 backdrop-blur-sm">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#00e676]/20 bg-[#00e676]/10 text-[#00e676]">
-              <Code2 className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-xs font-bold text-white">HTML · CSS · JS</div>
-              <div className="mt-1 text-[10px] text-neutral-500">Geração e refinamento visual</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(340px,0.82fr)_minmax(0,1.18fr)]">
         <div className="space-y-5">
           <section className="rounded-2xl border border-[#292f2b] bg-[#181a19] p-5 shadow-[0_12px_40px_rgba(0,0,0,0.16)]">

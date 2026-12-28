@@ -54,6 +54,15 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     ],
     category: 'DeveloperApplication',
   },
+  council: {
+    id: 'council',
+    canonicalPath: '/salao-do-juri',
+    aliases: ['/council'],
+    title: 'Salão do Júri — Avalie seu Projeto com Perspectivas Diferentes | ForgeDevWorks',
+    description: 'Apresente um software, negócio ou tecnologia para o Salão do Júri e receba depoimentos, deliberação e um veredito fundamentado.',
+    keywords: ['salão do júri', 'avaliação de projetos', 'análise de ideias', 'veredito de projeto', 'conselho de jurados'],
+    category: 'WebApplication',
+  },
   qr: {
     id: 'qr',
     canonicalPath: '/gerador-qr-code',

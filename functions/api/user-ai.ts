@@ -1,7 +1,7 @@
 import { verifyFirebaseIdToken } from '../_shared/firebaseAuth';
 import { DEFAULT_MODELS, encryptUserApiKey } from '../_shared/userAI';
 
-type Provider = 'openai' | 'grok' | 'gemini' | 'claude';
+type Provider = 'openai' | 'grok' | 'groq' | 'gemini' | 'claude';
 type Statement = { bind(...values: unknown[]): Statement; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<unknown> };
 type DB = { prepare(sql: string): Statement };
 type Env = { FORGE_USAGE_DB?: DB; USER_AI_KEYS_ENCRYPTION_KEY?: string };
@@ -10,7 +10,7 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 }
 async function ensureTable(db: DB) {
-  await db.prepare(`CREATE TABLE IF NOT EXISTS user_ai_keys (user_id TEXT PRIMARY KEY, provider TEXT NOT NULL CHECK (provider IN ('openai','grok','gemini','claude')), model TEXT NOT NULL, encrypted_key TEXT NOT NULL, iv TEXT NOT NULL, updated_at TEXT NOT NULL)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS user_ai_keys (user_id TEXT PRIMARY KEY, provider TEXT NOT NULL CHECK (provider IN ('openai','grok','groq','gemini','claude')), model TEXT NOT NULL, encrypted_key TEXT NOT NULL, iv TEXT NOT NULL, updated_at TEXT NOT NULL)`).run();
 }
 async function validateProviderKey(provider: Provider, apiKey: string): Promise<void> {
   let response: Response;
@@ -18,6 +18,8 @@ async function validateProviderKey(provider: Provider, apiKey: string): Promise<
     response = await fetch('https://api.openai.com/v1/models', { headers: { Authorization: 'Bearer ' + apiKey } });
   } else if (provider === 'grok') {
     response = await fetch('https://api.x.ai/v1/models', { headers: { Authorization: 'Bearer ' + apiKey } });
+  } else if (provider === 'groq') {
+    response = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + apiKey } });
   } else if (provider === 'gemini') {
     response = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=' + encodeURIComponent(apiKey));
   } else {
@@ -61,7 +63,7 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
   try { body = JSON.parse(rawBody); } catch { return json({ error: 'Dados inválidos.' }, 400); }
   const provider = body?.provider as Provider;
   const apiKey = typeof body?.apiKey === 'string' ? body.apiKey.trim() : '';
-  if (!['openai', 'grok', 'gemini', 'claude'].includes(provider)) return json({ error: 'Selecione um provedor compatível.' }, 400);
+  if (!['openai', 'grok', 'groq', 'gemini', 'claude'].includes(provider)) return json({ error: 'Selecione um provedor compatível.' }, 400);
   if (apiKey.length < 20 || apiKey.length > 500 || /\s/.test(apiKey)) return json({ error: 'A chave informada parece incompleta ou inválida.' }, 400);
 
   try {

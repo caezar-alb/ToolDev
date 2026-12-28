@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowUpRight, CheckCircle2, CircleHelp, ExternalLink, KeyRound, ShieldCheck } from 'lucide-react';
 
-const PROVIDER_LOGOS: Record<string, string> = { openai: 'https://cdn.simpleicons.org/openai/FFFFFF', grok: 'https://cdn.simpleicons.org/x/FFFFFF', gemini: 'https://cdn.simpleicons.org/googlegemini/8E75B2', claude: 'https://cdn.simpleicons.org/anthropic/CC785C' };
+const PROVIDER_LOGOS: Record<string, string> = { openai: 'https://cdn.simpleicons.org/openai/FFFFFF', grok: 'https://cdn.simpleicons.org/x/FFFFFF', groq: 'https://cdn.simpleicons.org/groq/FFFFFF', gemini: 'https://cdn.simpleicons.org/googlegemini/8E75B2', claude: 'https://cdn.simpleicons.org/anthropic/CC785C' };
 
 const guides = [
   {
@@ -15,6 +15,12 @@ const guides = [
     url: 'https://console.x.ai/', label: 'Abrir console da xAI',
     steps: ['Acesse o console da xAI e entre ou crie sua conta.', 'Configure os créditos ou a forma de pagamento exigida para chamadas à API.', 'Abra a seção API Keys.', 'Crie uma nova chave e copie o valor gerado.', 'Volte à ForgeDev, selecione Grok e cole a chave no campo indicado.'],
     note: 'A conta do Grok no aplicativo/site e o acesso à API são serviços diferentes. O uso da API é tarifado conforme o consumo.'
+  },
+  {
+    id: 'groq', name: 'Groq', color: 'text-white',
+    url: 'https://console.groq.com/keys', label: 'Abrir chaves da Groq API',
+    steps: ['Entre no console da Groq.', 'Crie uma chave de API na seção API Keys.', 'Copie a chave gerada e guarde-a em local seguro.', 'Volte à ForgeDev, selecione Groq e cole a chave no campo indicado.'],
+    note: 'O acesso à API e seus limites dependem da conta Groq. Confira o uso e as condições vigentes no console.'
   },
   {
     id: 'gemini', name: 'Google · Gemini', color: 'text-sky-300',
