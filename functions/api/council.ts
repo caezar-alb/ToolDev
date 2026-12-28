@@ -196,7 +196,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     resetAt = day.end;
     try {
       const row = await database.prepare(
-        'SELECT COUNT(*) AS used FROM usage_log WHERE uid = ? AND ferramenta = ? AND datetime("data") >= datetime(?) AND datetime("data") < datetime(?)'
+        "SELECT COUNT(*) AS used FROM usage_log WHERE uid = ? AND ferramenta = ? AND data >= ? AND data < ?"
       ).bind(uid, "council", day.start, day.end).first<{ used: number }>();
       const used = Number(row?.used);
       if (!Number.isSafeInteger(used) || used < 0) throw new Error("INVALID_USAGE_COUNT");
