@@ -1,6 +1,7 @@
 import { getUserGroqApiKey } from "../_shared/userAI";
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
 import { PROMPT_JURI } from "../_shared/councilPrompt";
+import { INVALID_PROJECT_INPUT_MESSAGE, isValidProjectInput } from "../../shared/councilInput";
 
 type D1Statement = {
   bind(...values: Array<string | number | null>): D1Statement;
@@ -169,6 +170,9 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   const descriptionCharacters = Array.from(rawDescription);
   if (!rawDescription || descriptionCharacters.length > 1000) {
     return jsonResponse({ error: "A descrição é obrigatória e deve ter no máximo 1.000 caracteres." }, 400);
+  }
+  if (!isValidProjectInput(rawDescription)) {
+    return jsonResponse({ error: INVALID_PROJECT_INPUT_MESSAGE }, 400);
   }
   const tipo = body.tipo === undefined ? null : body.tipo;
   if (tipo !== null && (typeof tipo !== "string" || !PROJECT_TYPES.has(tipo))) {

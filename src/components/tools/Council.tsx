@@ -7,6 +7,7 @@ import {
   tokenizeCouncilText,
   type CouncilSpeaker,
 } from '../../utils/councilResponse';
+import { INVALID_PROJECT_INPUT_MESSAGE, isValidProjectInput } from '../../../shared/councilInput';
 
 type ProjectType = 'software' | 'negocio' | 'tecnologia' | 'outro';
 
@@ -182,16 +183,40 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
   useEffect(() => {
     if (!evaluation || !followLatestRef.current || !conversationRef.current) return;
     const frame = window.requestAnimationFrame(() => {
-      const container = conversationRef.current;
-      if (!followLatestRef.current || !container) return;
+      if (!followLatestRef.current || !conversationRef.current) return;
       programmaticScrollRef.current = true;
-      container.scrollTo({ top: container.scrollHeight, behavior: 'auto' });
+      const bottom = conversationRef.current.getBoundingClientRect().bottom + window.scrollY;
+      window.scrollTo({ top: Math.max(0, bottom - window.innerHeight + 64), behavior: 'auto' });
       window.requestAnimationFrame(() => {
-        programmaticScrollRef.current = false;
+        window.requestAnimationFrame(() => {
+          programmaticScrollRef.current = false;
+        });
       });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [evaluation, answer, revealedCount, typedContent]);
+
+  useEffect(() => {
+    let previousScrollY = window.scrollY;
+    const updateScrollState = () => {
+      const conversation = conversationRef.current;
+      if (!conversation) {
+        setShowScrollButton(false);
+        return;
+      }
+      const bottom = conversation.getBoundingClientRect().bottom + window.scrollY;
+      const distanceFromEnd = bottom - (window.scrollY + window.innerHeight);
+      const nearEnd = distanceFromEnd <= 80;
+      setShowScrollButton(Boolean(evaluation) && !nearEnd);
+      if (nearEnd) followLatestRef.current = true;
+      else if (!programmaticScrollRef.current && window.scrollY < previousScrollY) followLatestRef.current = false;
+      previousScrollY = window.scrollY;
+    };
+
+    updateScrollState();
+    window.addEventListener('scroll', updateScrollState, { passive: true });
+    return () => window.removeEventListener('scroll', updateScrollState);
+  }, [evaluation]);
 
   const visibleCards = parsedAnswer
     ? getVisibleCouncilCards(parsedAnswer.cards, revealedCount, typedContent, showAll || reducedMotion)
@@ -220,12 +245,12 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!user) {
-      openAuthModal('signin', 'Entre na sua conta para usar o Salão do Júri.');
+    if (!isValidProjectInput(description)) {
+      setError(INVALID_PROJECT_INPUT_MESSAGE);
       return;
     }
-    if (!description.trim()) {
-      setError('Descreva seu projeto antes de chamar os jurados.');
+    if (!user) {
+      openAuthModal('signin', 'Entre na sua conta para usar o Salão do Júri.');
       return;
     }
 
@@ -308,13 +333,19 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
 
   const scrollToLatest = () => {
     followLatestRef.current = true;
-    const container = conversationRef.current;
-    if (container) {
-      container.scrollTo({
-        top: container.scrollHeight,
-        behavior: reducedMotion ? 'auto' : 'smooth',
+    const conversation = conversationRef.current;
+    if (!conversation) return;
+    programmaticScrollRef.current = true;
+    const bottom = conversation.getBoundingClientRect().bottom + window.scrollY;
+    window.scrollTo({
+      top: Math.max(0, bottom - window.innerHeight + 64),
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    });
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        programmaticScrollRef.current = false;
       });
-    }
+    });
   };
 
   const composer = (
@@ -325,7 +356,10 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
           <textarea
             id="council-description"
             value={description}
-            onChange={(event) => setDescription(event.target.value)}
+            onChange={(event) => {
+              setDescription(event.target.value);
+              if (error === INVALID_PROJECT_INPUT_MESSAGE) setError('');
+            }}
             maxLength={1000}
             rows={7}
             disabled={busy}
@@ -386,43 +420,17 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Avaliação</p>
               <h2 className="mt-1 text-xl font-semibold text-white">Os jurados se pronunciam</h2>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {typing && (
-                <button type="button" onClick={skipTyping} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#343a36] px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">
-                  <SkipForward className="h-3.5 w-3.5" /> Pular digitação
-                </button>
-              )}
-              {answer && parsedAnswer && (
-                <>
-                  <button type="button" onClick={() => void copyAnswer()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#343a36] px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">
-                    {copied ? <Check className="h-3.5 w-3.5 text-[#00e676]" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copied ? 'Copiado' : 'Copiar resposta completa'}
-                  </button>
-                  <span className="download-button-wrap">
-                    <button type="button" onClick={() => void handleDownloadPdf()} disabled={pdfBusy} aria-busy={pdfBusy} className="download-button inline-flex min-h-10 items-center gap-2 rounded-[14px] px-4 py-2 text-xs font-bold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111311] hover:bg-[#163c2a] disabled:cursor-wait disabled:opacity-70">
-                      {pdfBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar avaliação em PDF
-                    </button>
-                  </span>
-                </>
-              )}
-            </div>
+            {typing && (
+              <button type="button" onClick={skipTyping} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#343a36] px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">
+                <SkipForward className="h-3.5 w-3.5" /> Pular digitação
+              </button>
+            )}
           </div>
 
           <div className="relative">
             <div
               ref={conversationRef}
-              onScroll={(event) => {
-                const container = event.currentTarget;
-                const distanceFromEnd = container.scrollHeight - container.scrollTop - container.clientHeight;
-                const nearEnd = distanceFromEnd <= 80;
-                setShowScrollButton(Boolean(evaluation) && !nearEnd);
-                if (nearEnd) followLatestRef.current = true;
-                else if (!programmaticScrollRef.current) followLatestRef.current = false;
-              }}
-              onWheel={(event) => {
-                if (event.deltaY < 0) followLatestRef.current = false;
-              }}
-              className="max-h-[min(68vh,720px)] min-h-[180px] overflow-y-auto rounded-2xl border border-[#2a2a2a] bg-[#111311]/80 p-4 pb-20 sm:p-6 sm:pb-20"
+              className="space-y-5 pb-20"
             >
               <div className="space-y-5">
                 <div className="flex justify-end" aria-label="Proposta enviada pelo usuário">
@@ -509,6 +517,20 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                   </div>
                 )}
 
+                {answer && parsedAnswer && !typing && (
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                    <button type="button" onClick={() => void copyAnswer()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#343a36] px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">
+                      {copied ? <Check className="h-3.5 w-3.5 text-[#00e676]" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copied ? 'Copiado' : 'Copiar resposta completa'}
+                    </button>
+                    <span className="download-button-wrap">
+                      <button type="button" onClick={() => void handleDownloadPdf()} disabled={pdfBusy} aria-busy={pdfBusy} className="download-button inline-flex min-h-10 items-center gap-2 rounded-[14px] px-4 py-2 text-xs font-bold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111311] hover:bg-[#163c2a] disabled:cursor-wait disabled:opacity-70">
+                        {pdfBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar avaliação em PDF
+                      </button>
+                    </span>
+                  </div>
+                )}
+
                 <div className="sr-only" aria-live="polite" aria-label="Resposta completa do Salão do Júri">
                   {answer}
                 </div>
@@ -520,7 +542,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                 onClick={scrollToLatest}
                 aria-label="Ir para o final da conversa"
                 title="Ir para o final da conversa"
-                className="scroll-to-latest absolute bottom-4 left-1/2 z-10 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-[#202420] text-neutral-100 shadow-lg shadow-black/40 transition hover:bg-[#2b332d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]"
+                className="scroll-to-latest fixed bottom-6 left-1/2 z-40 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-[#202420] text-neutral-100 shadow-lg shadow-black/40 transition hover:bg-[#2b332d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]"
               >
                 <ArrowDown className="h-4 w-4" />
               </button>
