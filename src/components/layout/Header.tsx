@@ -87,7 +87,7 @@ export function Header({
                   }`}
                 >
                   {section.label}
-                  {active && <span className="absolute inset-x-1 bottom-0 h-px bg-[#00e676] sm:inset-x-1.5" />}
+                  {active && <span className="absolute inset-x-1 bottom-0 h-px bg-[#08572D] sm:inset-x-1.5" />}
                 </button>
               );
             })}
@@ -107,7 +107,7 @@ export function Header({
                   onClick={() => setMenuOpen((open) => !open)}
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
-                  className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1.5 text-left transition hover:bg-[#1a1a1a] focus:outline-none focus:ring-2 focus:ring-[#00e676]/30 sm:px-2"
+                  className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1.5 text-left transition hover:bg-[#1a1a1a] focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/30 sm:px-2"
                 >
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#202020] text-[10px] font-semibold text-neutral-200">
                     {initials}

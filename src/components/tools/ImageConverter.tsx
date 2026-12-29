@@ -288,7 +288,7 @@ export const ImageConverter: React.FC = () => {
             className="hidden"
             onChange={(e) => e.target.files && handleFilesSelected(e.target.files)}
           />
-          <div className="h-12 w-12 rounded-full bg-neutral-800 text-emerald-400 flex items-center justify-center mb-3 border border-neutral-700/60">
+          <div className="h-12 w-12 rounded-full bg-neutral-800 text-[#3ECF8E] flex items-center justify-center mb-3 border border-neutral-700/60">
             <UploadCloud className="h-6 w-6" />
           </div>
           <h3 className="text-base font-semibold text-white">
@@ -304,7 +304,7 @@ export const ImageConverter: React.FC = () => {
                 e.stopPropagation();
                 fileInputRef.current?.click();
               }}
-              className="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm transition-colors"
+              className="px-4 py-2 text-xs font-semibold text-white bg-[#08572D] hover:bg-[#0B713A] rounded-lg shadow-sm transition-colors"
             >
               Selecionar Imagens
             </button>
@@ -326,7 +326,7 @@ export const ImageConverter: React.FC = () => {
                     onClick={() => setTargetFormat(f.id)}
                     className={`py-1.5 text-xs font-semibold rounded-lg uppercase transition-colors ${
                       targetFormat === f.id
-                        ? 'bg-emerald-600 text-white'
+                        ? 'bg-[#08572D] text-white'
                         : 'bg-neutral-950 text-neutral-400 border border-neutral-800 hover:text-white'
                     }`}
                   >
@@ -344,7 +344,7 @@ export const ImageConverter: React.FC = () => {
               <select
                 value={dimensionPreset}
                 onChange={(e) => setDimensionPreset(e.target.value as any)}
-                className="w-full px-3 py-2 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-white focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-white focus:outline-none focus:border-[#3ECF8E]"
               >
                 <option value="original">Original (Preservar)</option>
                 <option value="favicon">Favicon (32x32 px)</option>
@@ -363,7 +363,7 @@ export const ImageConverter: React.FC = () => {
               <select
                 value={colorFilter}
                 onChange={(e) => setColorFilter(e.target.value as any)}
-                className="w-full px-3 py-2 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-white focus:outline-none focus:border-emerald-500"
+                className="w-full px-3 py-2 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-white focus:outline-none focus:border-[#3ECF8E]"
               >
                 <option value="none">Normal (Sem Filtro)</option>
                 <option value="grayscale">Preto e Branco (Grayscale)</option>
@@ -376,7 +376,7 @@ export const ImageConverter: React.FC = () => {
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs">
                 <span className="font-medium text-neutral-300">Qualidade</span>
-                <span className="font-mono text-emerald-400 font-semibold">
+                <span className="font-mono text-[#3ECF8E] font-semibold">
                   {Math.round(quality * 100)}%
                 </span>
               </div>
@@ -387,12 +387,12 @@ export const ImageConverter: React.FC = () => {
                 step="0.05"
                 value={quality}
                 onChange={(e) => setQuality(parseFloat(e.target.value))}
-                className="w-full accent-emerald-500 cursor-pointer mt-1"
+                className="w-full accent-[#08572D] cursor-pointer mt-1"
               />
               <button
                 onClick={handleConvertAll}
                 disabled={isConvertingAll}
-                className="w-full mt-2 flex items-center justify-center gap-2 py-1.5 px-3 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm transition-colors"
+                className="w-full mt-2 flex items-center justify-center gap-2 py-1.5 px-3 text-xs font-semibold text-white bg-[#08572D] hover:bg-[#0B713A] rounded-lg shadow-sm transition-colors"
               >
                 {isConvertingAll ? (
                   <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -447,7 +447,7 @@ export const ImageConverter: React.FC = () => {
                     {item.convertedBlob && (
                       <button
                         onClick={() => handleDownloadItem(item)}
-                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors"
+                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#08572D] hover:bg-[#0B713A] rounded-lg transition-colors"
                       >
                         <Download className="h-3.5 w-3.5" />
                         <span>Baixar</span>

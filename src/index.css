@@ -70,37 +70,110 @@
   100% { transform: translate(-22%, -18%) scale(1); }
 }
 
-.fade-card {
+.council-card {
   position: relative;
   background: #151715;
-  border-radius: 36px;
-  border: 1px solid rgba(62, 207, 142, 0.2);
-  padding: 32px;
+  border-radius: 24px;
+  border: 1px solid rgba(62, 207, 142, 0.22);
+  padding: 24px;
   color: #f3f7f5;
   overflow: hidden;
 }
 
-.fade-card::before {
+.council-card::before {
   content: '';
   position: absolute;
+  display: none;
   inset: -45%;
   background:
-    radial-gradient(circle at 40% 40%, rgba(62, 207, 142, 0.28) 0%, transparent 45%),
-    radial-gradient(circle at 68% 62%, rgba(0, 41, 24, 0.9) 0%, transparent 55%),
-    radial-gradient(circle at 25% 75%, rgba(0, 10, 7, 0.95) 0%, transparent 55%);
-  opacity: 0.65;
+    radial-gradient(circle at 40% 40%, rgba(8, 87, 45, 0.32) 0%, transparent 45%),
+    radial-gradient(circle at 68% 62%, rgba(0, 41, 24, 0.72) 0%, transparent 55%),
+    radial-gradient(circle at 25% 75%, rgba(0, 10, 7, 0.82) 0%, transparent 55%);
+  opacity: 0.5;
   filter: blur(28px);
-  animation: driftGlow 6.0s ease-in-out infinite;
   pointer-events: none;
 }
 
-.fade-card-content {
+.council-card[data-streaming="true"]::before {
+  display: block;
+  animation: driftGlow 6s ease-in-out infinite;
+}
+
+.council-card-content {
   position: relative;
   z-index: 1;
 }
 
+.download-button-wrap {
+  position: relative;
+  display: inline-flex;
+  isolation: isolate;
+  padding: 1.5px;
+  border-radius: 16px;
+}
+
+@property --angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes spinFade {
+  to { --angle: 360deg; }
+}
+
+.download-button-wrap::before,
+.download-button-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--angle),
+    #000a07 0deg,
+    #002918 75deg,
+    #3ECF8E 145deg,
+    #002918 215deg,
+    #000a07 300deg
+  );
+  animation: spinFade 9s linear infinite;
+  z-index: -1;
+}
+
+.download-button-wrap::after {
+  filter: blur(22px);
+  opacity: 0.42;
+  z-index: -2;
+}
+
+.download-button {
+  background: #111311;
+}
+
+@keyframes scrollButtonEnter {
+  from { opacity: 0; transform: translate(-50%, 8px) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.scroll-to-latest {
+  animation: scrollButtonEnter 160ms ease-out both;
+}
+
+@media (max-width: 640px) {
+  .council-card {
+    padding: 18px;
+    border-radius: 20px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .fade-card::before {
+  .council-card[data-streaming="true"]::before {
+    display: none;
+  }
+
+  .download-button-wrap::before,
+  .download-button-wrap::after,
+  .scroll-to-latest {
     animation: none;
   }
 }

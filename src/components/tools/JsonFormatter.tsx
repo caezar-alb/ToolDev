@@ -62,7 +62,7 @@ export const JsonFormatter: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-1">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#3ECF8E] mb-1">
           <span>Utilidade Dev</span>
           <span aria-hidden="true">·</span>
           <span>Validação & Formatação</span>
@@ -80,7 +80,7 @@ export const JsonFormatter: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             onClick={handleFormat}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#08572D] hover:bg-[#0B713A] rounded-lg transition-colors"
           >
             <Maximize2 className="h-3.5 w-3.5" />
             <span>Formatar</span>
@@ -151,7 +151,7 @@ export const JsonFormatter: React.FC = () => {
       <div className="rounded-xl border border-neutral-800 bg-neutral-950 overflow-hidden shadow-sm">
         <div className="flex items-center justify-between border-b border-neutral-800/80 px-4 py-2 bg-neutral-900/40 text-xs text-neutral-400">
           <div className="flex items-center gap-2">
-            <FileCode className="h-3.5 w-3.5 text-emerald-400" />
+            <FileCode className="h-3.5 w-3.5 text-[#3ECF8E]" />
             <span className="font-mono">payload.json</span>
           </div>
           <span className="font-mono text-[11px] text-neutral-500">

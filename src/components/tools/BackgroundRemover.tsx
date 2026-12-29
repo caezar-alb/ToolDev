@@ -212,7 +212,7 @@ export const BackgroundRemover: React.FC = () => {
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12 text-neutral-100">
       <section className="rounded-3xl border border-[#26372d] bg-gradient-to-br from-[#14251c] to-[#111] p-7 sm:p-9">
-        <div className="flex items-center gap-3 text-[#00e676]">
+        <div className="flex items-center gap-3 text-[#3ECF8E]">
           <Sparkles className="h-5 w-5" />
           <span className="text-xs font-bold uppercase tracking-[.16em]">Processamento local</span>
         </div>
@@ -235,9 +235,9 @@ export const BackgroundRemover: React.FC = () => {
         {!sourceUrl ? (
           <label
             htmlFor="bg-remover-input"
-            className="flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#3b4c40] bg-[#111413] text-center hover:border-[#00e676]/60"
+            className="flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#3b4c40] bg-[#111413] text-center hover:border-[#3ECF8E]/60"
           >
-            <ImagePlus className="h-9 w-9 text-[#00e676]" />
+            <ImagePlus className="h-9 w-9 text-[#3ECF8E]" />
             <span className="mt-4 text-sm font-bold text-white">Escolha uma imagem</span>
             <span className="mt-2 text-xs text-neutral-500">PNG, JPG ou WebP · até 40 MB</span>
           </label>
@@ -288,7 +288,7 @@ export const BackgroundRemover: React.FC = () => {
             <button
               onClick={() => void removeBackground()}
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#00e676] px-5 py-3 text-xs font-black text-[#06130b] disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#08572D] px-5 py-3 text-xs font-black text-white disabled:opacity-50"
             >
               {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {busy ? "Processando…" : "Remover fundo"}
@@ -296,7 +296,7 @@ export const BackgroundRemover: React.FC = () => {
             {resultUrl && (
               <button
                 onClick={download}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#00e676]/30 bg-[#00e676]/10 px-5 py-3 text-xs font-bold text-[#8affbf]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#3ECF8E]/30 bg-[#08572D]/10 px-5 py-3 text-xs font-bold text-[#8affbf]"
               >
                 <Download className="h-4 w-4" />
                 Baixar PNG
@@ -307,7 +307,7 @@ export const BackgroundRemover: React.FC = () => {
       </section>
 
       <div className="flex items-start gap-3 rounded-xl border border-[#303833] bg-[#141816] p-4 text-[11px] leading-5 text-neutral-400">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#00e676]" />
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#3ECF8E]" />
         <p>
           A imagem é processada no seu dispositivo e não é enviada ao servidor. O modelo é INT8
           nos pesos, mas usa operações FP32; o uso real de memória varia conforme o navegador

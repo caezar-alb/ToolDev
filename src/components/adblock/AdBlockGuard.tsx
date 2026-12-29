@@ -300,7 +300,7 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
         aria-live="polite"
       >
         <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-white/10 bg-[#141715] px-7 py-9 text-center shadow-2xl">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#00e676]/20 bg-[#00e676]/10 text-[#00e676]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#3ECF8E]/20 bg-[#08572D]/10 text-[#3ECF8E]">
             <RefreshCw className="h-5 w-5 animate-spin" />
           </div>
           <div className="space-y-1.5">
@@ -386,7 +386,7 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
                 aria-pressed={activeGuideTab === index}
                 className={`rounded-lg border px-2.5 py-2.5 text-xs font-medium transition-colors ${
                   activeGuideTab === index
-                    ? 'border-[#00e676]/40 bg-[#00e676]/10 text-[#00e676]'
+                    ? 'border-[#3ECF8E]/40 bg-[#08572D]/10 text-[#3ECF8E]'
                     : 'border-white/10 bg-[#101311] text-neutral-400 hover:border-white/20 hover:text-neutral-200'
                 }`}
               >
@@ -396,7 +396,7 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
           </div>
 
           <div className="rounded-xl border border-white/10 bg-[#101311] px-4 py-4">
-            <ol className="list-decimal space-y-2.5 pl-4 text-xs leading-relaxed text-neutral-300 marker:font-semibold marker:text-[#00e676]">
+            <ol className="list-decimal space-y-2.5 pl-4 text-xs leading-relaxed text-neutral-300 marker:font-semibold marker:text-[#3ECF8E]">
               {selectedGuide.steps.map((step, index) => (
                 <li key={index}>{step}</li>
               ))}
@@ -409,7 +409,7 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
             type="button"
             onClick={() => void performCheck()}
             disabled={isChecking}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00e676] px-5 py-3.5 text-sm font-bold text-[#07100b] transition-colors hover:bg-[#00c965] disabled:cursor-wait disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#08572D] px-5 py-3.5 text-sm font-bold text-white transition-colors hover:bg-[#0B713A] disabled:cursor-wait disabled:opacity-60"
           >
             {isChecking ? (
               <RefreshCw className="h-4 w-4 animate-spin" />

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { lazy, Suspense, useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { Header } from './components/layout/Header.tsx';
 import type { DashboardSection } from './components/layout/Header.tsx';
 import { Footer } from './components/layout/Footer.tsx';
@@ -24,6 +24,7 @@ const Council = lazy(async () => ({ default: (await import('./components/tools/C
 const ImageToCodeBuilder = lazy(async () => ({ default: (await import('./components/tools/ImageToCodeBuilder.tsx')).ImageToCodeBuilder }));
 const ProofLoop = lazy(async () => ({ default: (await import('./components/tools/ProofLoop.tsx')).ProofLoop }));
 const TRACKED_TOOL_TABS = new Set(['ui-builder', 'kanban', 'qr', 'converter', 'background-remover', 'utilities', 'council']);
+type CouncilExitProtection = { active: boolean; downloadPdf: () => Promise<void> };
 import {
   getRouteByPath,
   getRouteById,
@@ -54,19 +55,87 @@ export default function App() {
   const [activeSection, setActiveSection] = useState<DashboardSection>('tools');
   const [recentToolIds, setRecentToolIds] = useState<string[]>([]);
   const [aiSettingsOpen, setAISettingsOpen] = useState(false);
+  const [exitConfirmationOpen, setExitConfirmationOpen] = useState(false);
+  const [exitDownloadError, setExitDownloadError] = useState('');
+  const [exitDownloadPending, setExitDownloadPending] = useState(false);
+  const currentTabRef = useRef(currentTab);
+  const exitProtectionRef = useRef<CouncilExitProtection | null>(null);
+  const pendingNavigationRef = useRef<(() => void) | null>(null);
+  const modalOpenRef = useRef(false);
+  const bypassNextPopStateRef = useRef(false);
 
+  currentTabRef.current = currentTab;
 
-  // Handle browser back and forward button navigation (popstate)
-  useEffect(() => {
-    const handlePopState = () => {
-      const route = getRouteByPath(window.location.pathname);
-      setCurrentTab(route.id);
-      updatePageSeo(route);
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+  const publishCouncilExitProtection = useCallback((protection: CouncilExitProtection | null) => {
+    exitProtectionRef.current = protection;
   }, []);
+
+  const performTabSelection = useCallback((tab: string, pushHistory: boolean = true) => {
+    const route = getRouteById(tab);
+    currentTabRef.current = route.id;
+    setCurrentTab(route.id);
+    updatePageSeo(route);
+    if (TRACKED_TOOL_TABS.has(route.id)) {
+      setRecentToolIds((recent) => [route.id, ...recent.filter((id) => id !== route.id)].slice(0, 6));
+      setActiveSection('tools');
+    }
+
+    if (pushHistory && typeof window !== 'undefined') {
+      if (window.location.pathname !== route.canonicalPath) {
+        window.history.pushState({ tab: route.id }, '', route.canonicalPath);
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const requestTabSelection = useCallback((tab: string, pushHistory: boolean = true) => {
+    const route = getRouteById(tab);
+    if (
+      currentTabRef.current === 'council' &&
+      route.id !== 'council' &&
+      exitProtectionRef.current?.active
+    ) {
+      pendingNavigationRef.current = () => performTabSelection(route.id, pushHistory);
+      setExitDownloadError('');
+      modalOpenRef.current = true;
+      setExitConfirmationOpen(true);
+      return;
+    }
+    performTabSelection(route.id, pushHistory);
+  }, [performTabSelection]);
+
+  const cancelExitConfirmation = useCallback(() => {
+    pendingNavigationRef.current = null;
+    modalOpenRef.current = false;
+    setExitDownloadError('');
+    setExitConfirmationOpen(false);
+  }, []);
+
+  const continuePendingNavigation = useCallback(() => {
+    const continueNavigation = pendingNavigationRef.current;
+    pendingNavigationRef.current = null;
+    modalOpenRef.current = false;
+    setExitDownloadError('');
+    setExitConfirmationOpen(false);
+    continueNavigation?.();
+  }, []);
+
+  const downloadAndContinue = useCallback(async () => {
+    if (exitDownloadPending) return;
+    setExitDownloadPending(true);
+    try {
+      const protection = exitProtectionRef.current;
+      if (!protection?.active) throw new Error('A avaliação não está disponível para exportação.');
+      await protection.downloadPdf();
+      continuePendingNavigation();
+    } catch {
+      setExitDownloadError('Não foi possível gerar ou iniciar o download do PDF. A avaliação foi preservada.');
+    } finally {
+      setExitDownloadPending(false);
+    }
+  }, [continuePendingNavigation, exitDownloadPending]);
+
+  const handleSelectTab = requestTabSelection;
 
   // Prevent ghost dragging of text, logos, and images (preserving HTML5 drag for Kanban cards)
   useEffect(() => {
@@ -86,32 +155,73 @@ export default function App() {
     };
   }, []);
 
-  const handleSelectTab = (tab: string, pushHistory: boolean = true) => {
-    const route = getRouteById(tab);
-    setCurrentTab(route.id);
-    updatePageSeo(route);
-    if (TRACKED_TOOL_TABS.has(route.id)) {
-      setRecentToolIds((recent) => [route.id, ...recent.filter((id) => id !== route.id)].slice(0, 6));
-      setActiveSection('tools');
-    }
-
-    if (pushHistory && typeof window !== 'undefined') {
-      if (window.location.pathname !== route.canonicalPath) {
-        window.history.pushState({ tab: route.id }, '', route.canonicalPath);
-      }
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const handleSelectSection = (section: DashboardSection) => {
+    if (currentTabRef.current !== 'dashboard') {
+      const dashboardRoute = getRouteById('dashboard');
+      if (currentTabRef.current === 'council' && exitProtectionRef.current?.active) {
+        pendingNavigationRef.current = () => {
+          setActiveSection(section);
+          performTabSelection(dashboardRoute.id);
+        };
+        setExitDownloadError('');
+        modalOpenRef.current = true;
+        setExitConfirmationOpen(true);
+        return;
+      }
+      setActiveSection(section);
+      performTabSelection(dashboardRoute.id);
+      return;
+    }
     setActiveSection(section);
-    if (currentTab !== 'dashboard') handleSelectTab('dashboard');
   };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const route = getRouteByPath(window.location.pathname);
+      if (bypassNextPopStateRef.current) {
+        bypassNextPopStateRef.current = false;
+        currentTabRef.current = route.id;
+        setCurrentTab(route.id);
+        updatePageSeo(route);
+        return;
+      }
+
+      if (currentTabRef.current === 'council' && route.id !== 'council' && exitProtectionRef.current?.active) {
+        if (!modalOpenRef.current) {
+          pendingNavigationRef.current = () => {
+            bypassNextPopStateRef.current = true;
+            window.history.back();
+          };
+          setExitDownloadError('');
+          modalOpenRef.current = true;
+          setExitConfirmationOpen(true);
+        }
+        window.history.pushState({ tab: 'council' }, '', getRouteById('council').canonicalPath);
+        return;
+      }
+
+      currentTabRef.current = route.id;
+      setCurrentTab(route.id);
+      updatePageSeo(route);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (!exitConfirmationOpen) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') cancelExitConfirmation();
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [cancelExitConfirmation, exitConfirmationOpen]);
 
   return (
     <AuthProvider>
       <AdBlockGuard>
-        <div className="min-h-screen relative flex flex-col bg-[#111111] text-neutral-100 selection:bg-[#00e676]/20 selection:text-[#00e676]">
+        <div className="min-h-screen relative flex flex-col bg-[#111111] text-neutral-100 selection:bg-[#08572D]/20 selection:text-[#3ECF8E]">
           {/* Top Header with Sign In / Sign Up in top right */}
           <Header
             currentTab={currentTab}
@@ -155,7 +265,7 @@ export default function App() {
                         e.preventDefault();
                         handleSelectTab('dashboard');
                       }}
-                      className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition-colors hover:text-[#00e676]"
+                      className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition-colors hover:text-[#3ECF8E]"
                     >
                       <span className="text-base">←</span>
                       <span>Voltar ao início</span>
@@ -175,7 +285,7 @@ export default function App() {
 
                   {currentTab === 'utilities' && <DevUtilitiesHub />}
 
-                  {currentTab === 'council' && <Council />}
+                  {currentTab === 'council' && <Council onExitProtectionChange={publishCouncilExitProtection} />}
 
                   {currentTab === 'proofloop' && <ProofLoop />}
 
@@ -194,6 +304,22 @@ export default function App() {
           {/* Global Auth Modal for Login and Registration */}
           <AuthModal />
           <PrivacyAcceptanceGate />
+          {exitConfirmationOpen && (
+            <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4">
+              <section role="dialog" aria-modal="true" aria-labelledby="council-exit-title" aria-describedby="council-exit-message" className="w-full max-w-md rounded-2xl border border-[#343a36] bg-[#171917] p-6 shadow-2xl">
+                <h2 id="council-exit-title" className="text-xl font-semibold text-white">Sair do Salão do Júri?</h2>
+                <p id="council-exit-message" className="mt-3 text-sm leading-6 text-neutral-300">
+                  Esta avaliação será perdida ao sair da ferramenta. Deseja baixar uma cópia antes de continuar?
+                </p>
+                {exitDownloadError && <p role="alert" className="mt-3 text-sm text-red-200">{exitDownloadError}</p>}
+                <div className="mt-6 flex flex-wrap justify-end gap-2">
+                  <button type="button" onClick={continuePendingNavigation} className="min-h-11 rounded-lg border border-[#343a36] px-4 py-2 text-sm font-semibold text-neutral-200 transition hover:bg-[#242824] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">OK</button>
+                  <button type="button" onClick={cancelExitConfirmation} autoFocus className="min-h-11 rounded-lg border border-[#343a36] px-4 py-2 text-sm font-semibold text-neutral-200 transition hover:bg-[#242824] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">Cancelar</button>
+                  <button type="button" onClick={() => void downloadAndContinue()} disabled={exitDownloadPending} className="min-h-11 rounded-lg bg-[#08572D] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#0B713A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E] disabled:cursor-wait disabled:opacity-70">Fazer download</button>
+                </div>
+              </section>
+            </div>
+          )}
         </div>
       </AdBlockGuard>
     </AuthProvider>

@@ -36,6 +36,37 @@ Ainda não foi informado quem fará a manutenção.`;
   assert(parsed.cards[5].speaker === "Juiz-Presidente", "The verdict should be grouped under Juiz-Presidente");
   assert(parsed.cards[5].content.includes("Deliberação"), "The judge card should include deliberation");
   assert(parsed.cards[5].content.includes("Pontos em aberto"), "The judge card should include open questions");
+  assert(parsed.deliberation === "A adoção e a validação do problema pesaram mais que a expansão.", "Deliberation should be available separately");
+  assert(parsed.verdict === "Avançar com ajustes: testar o fluxo com uma equipe pequena.", "Verdict should be available separately");
+  assert(parsed.verdictDecision === parsed.verdict && parsed.nextSteps === "", "A single-line verdict should remain intact when no steps are separately listed");
+  assert(parsed.openQuestions === "Ainda não foi informado quem fará a manutenção.", "Open questions should be available separately");
+}
+
+function testVerdictKeepsDecisionAndRecommendedStepsSeparate() {
+  const parsed = parseCouncilResponse(`Caso
+Teste.
+
+Depoimentos
+Promotor: Risco.
+Perito: Evidência.
+Visionário: Oportunidade.
+Jurado Popular: Perspectiva.
+Testemunha Técnica: Viabilidade.
+
+Deliberação
+A viabilidade pesa mais.
+
+Veredito
+Avançar com ajustes.
+- Entrevistar cinco usuários.
+- Medir a adoção.
+
+Pontos em aberto
+Quem manterá o produto?`);
+  assert(parsed.structured, "A complete response with a bulleted verdict should remain structured");
+  assert(parsed.verdict === "Avançar com ajustes.\n- Entrevistar cinco usuários.\n- Medir a adoção.", "The original verdict should remain complete");
+  assert(parsed.verdictDecision === "Avançar com ajustes.", "The decision should be split before the recommended steps");
+  assert(parsed.nextSteps === "- Entrevistar cinco usuários.\n- Medir a adoção.", "Recommended steps should remain grouped");
 }
 
 function testUnseparableResponseFallsBackToOneCouncilCard() {
@@ -64,6 +95,7 @@ function testTypingTokensPreserveWhitespace() {
 }
 
 testStructuredResponseCreatesSixJurorCards();
+testVerdictKeepsDecisionAndRecommendedStepsSeparate();
 testUnseparableResponseFallsBackToOneCouncilCard();
 testSkipAnimationReturnsCompleteCardsImmediately();
 testTypingTokensPreserveWhitespace();

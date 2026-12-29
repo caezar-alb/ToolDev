@@ -16,6 +16,11 @@ export interface ParsedCouncilResponse {
   caseSummary: string;
   cards: CouncilCard[];
   structured: boolean;
+  deliberation?: string;
+  verdict?: string;
+  verdictDecision?: string;
+  nextSteps?: string;
+  openQuestions?: string;
 }
 
 const TESTIMONY_SPEAKERS = [
@@ -36,6 +41,16 @@ function canonicalSpeaker(value: string): CouncilSpeaker {
 
 function appendLine(current: string, line: string): string {
   return current ? current + '\n' + line : line;
+}
+
+function splitVerdictSteps(verdict: string): { decision: string; nextSteps: string } {
+  const lines = verdict.split(/\r?\n/);
+  const firstStep = lines.findIndex((line) => /^\s*(?:[-*•]|\d+[.)])\s+/.test(line));
+  if (firstStep < 0) return { decision: verdict, nextSteps: '' };
+  return {
+    decision: lines.slice(0, firstStep).join('\n').trim(),
+    nextSteps: lines.slice(firstStep).join('\n').trim(),
+  };
 }
 
 export function parseCouncilResponse(response: string): ParsedCouncilResponse {
@@ -118,16 +133,27 @@ export function parseCouncilResponse(response: string): ParsedCouncilResponse {
     };
   }
 
-  const judgeContent = [
+  const deliberation = [
     judgeNotes.trim(),
-    judgeSections['Deliberação'].trim() ? 'Deliberação\n' + judgeSections['Deliberação'].trim() : '',
-    judgeSections['Veredito'].trim() ? 'Veredito\n' + judgeSections['Veredito'].trim() : '',
-    judgeSections['Pontos em aberto'].trim() ? 'Pontos em aberto\n' + judgeSections['Pontos em aberto'].trim() : '',
+    judgeSections['Deliberação'].trim(),
+  ].filter(Boolean).join('\n\n');
+  const verdict = judgeSections['Veredito'].trim();
+  const { decision: verdictDecision, nextSteps } = splitVerdictSteps(verdict);
+  const openQuestions = judgeSections['Pontos em aberto'].trim();
+  const judgeContent = [
+    deliberation ? 'Deliberação\n' + deliberation : '',
+    verdict ? 'Veredito\n' + verdict : '',
+    openQuestions ? 'Pontos em aberto\n' + openQuestions : '',
   ].filter(Boolean).join('\n\n');
 
   return {
     caseSummary: caseSummary.trim(),
     structured: true,
+    deliberation,
+    verdict,
+    verdictDecision,
+    nextSteps,
+    openQuestions,
     cards: [
       ...TESTIMONY_SPEAKERS.map((speaker) => ({ speaker, content: testimony[speaker].trim() })),
       { speaker: 'Juiz-Presidente', content: judgeContent },

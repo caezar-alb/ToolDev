@@ -10,7 +10,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 export const PrivacyPolicy: React.FC = () => (
   <article className="mx-auto max-w-4xl space-y-8 rounded-2xl border border-white/10 bg-[#151815] p-5 sm:p-8">
     <header className="space-y-2 border-b border-white/10 pb-6">
-      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#00e676]">ForgeDevWorks · Privacidade</p>
+      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#3ECF8E]">ForgeDevWorks · Privacidade</p>
       <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">Política de Privacidade e Termos de Uso</h1>
       <p className="text-xs text-neutral-500">Última atualização: 13 de novembro de 2026 · Versão 2026-11-13</p>
       <p className="text-sm leading-7 text-neutral-300">
@@ -24,7 +24,7 @@ export const PrivacyPolicy: React.FC = () => (
       <p>
         O serviço é apresentado sob o nome ForgeDevWorks. Para assuntos de privacidade, solicitações
         de titulares ou dúvidas sobre este documento, utilize o canal
-        <a className="mx-1 text-[#00e676] underline" href="mailto:privacidade@forgedevworks.com">privacidade@forgedevworks.com</a>.
+        <a className="mx-1 text-[#3ECF8E] underline" href="mailto:privacidade@forgedevworks.com">privacidade@forgedevworks.com</a>.
         O responsável pela operação deve manter esse endereço ativo e monitorado. A identificação
         do controlador e o canal efetivo de atendimento devem ser confirmados antes da divulgação pública.
       </p>
@@ -53,8 +53,8 @@ export const PrivacyPolicy: React.FC = () => (
         de abuso, podem ser registrados temporariamente por até 30 dias, salvo obrigação legal
         de retenção maior. Os dados retidos pelo provedor ficam em infraestrutura nos Estados
         Unidos. Consulte
-        <a className="ml-1 text-[#00e676] underline" href="https://console.groq.com/docs/your-data" target="_blank" rel="noreferrer">os controles de dados da Groq</a>
-        e a <a className="text-[#00e676] underline" href="https://groq.com/privacy-policy" target="_blank" rel="noreferrer">Política de Privacidade da Groq</a>.
+        <a className="ml-1 text-[#3ECF8E] underline" href="https://console.groq.com/docs/your-data" target="_blank" rel="noreferrer">os controles de dados da Groq</a>
+        e a <a className="text-[#3ECF8E] underline" href="https://groq.com/privacy-policy" target="_blank" rel="noreferrer">Política de Privacidade da Groq</a>.
       </p>
       <p>
         Não envie senhas, chaves privadas, tokens, dados pessoais de terceiros ou código

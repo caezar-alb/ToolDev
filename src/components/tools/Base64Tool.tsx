@@ -30,7 +30,7 @@ export const Base64Tool: React.FC = () => {
     <div className="space-y-4 rounded-xl border border-neutral-800 bg-neutral-900/40 p-5">
       <div>
         <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-          <FileCode className="h-4 w-4 text-emerald-400" />
+          <FileCode className="h-4 w-4 text-[#3ECF8E]" />
           <span>Conversor para Base64 / Data URI</span>
         </h3>
         <p className="text-xs text-neutral-400 mt-1">
@@ -50,7 +50,7 @@ export const Base64Tool: React.FC = () => {
             className="hidden"
             onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
           />
-          <UploadCloud className="h-6 w-6 text-emerald-400 mb-2" />
+          <UploadCloud className="h-6 w-6 text-[#3ECF8E] mb-2" />
           <span className="text-xs font-medium text-neutral-200">
             Selecione uma imagem ou SVG para gerar Data URI
           </span>
@@ -84,7 +84,7 @@ export const Base64Tool: React.FC = () => {
             />
             <button
               onClick={handleCopy}
-              className="absolute top-2.5 right-2.5 flex items-center gap-1 px-2.5 py-1 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-md shadow-sm transition-colors"
+              className="absolute top-2.5 right-2.5 flex items-center gap-1 px-2.5 py-1 text-xs bg-[#08572D] hover:bg-[#0B713A] text-white font-medium rounded-md shadow-sm transition-colors"
             >
               {copied ? (
                 <>

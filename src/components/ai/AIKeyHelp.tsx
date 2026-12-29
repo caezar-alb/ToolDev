@@ -39,7 +39,7 @@ const guides = [
 export const AIKeyHelp: React.FC = () => (
   <div className="mx-auto w-full max-w-5xl space-y-7 pb-14 text-neutral-100">
     <header className="space-y-3">
-      <div className="inline-flex items-center gap-2 rounded-full border border-[#00e676]/20 bg-[#00e676]/[0.06] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#00e676]"><CircleHelp className="h-3.5 w-3.5" /> Central de ajuda</div>
+      <div className="inline-flex items-center gap-2 rounded-full border border-[#3ECF8E]/20 bg-[#08572D]/[0.06] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#3ECF8E]"><CircleHelp className="h-3.5 w-3.5" /> Central de ajuda</div>
       <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">Como obter sua chave de API</h1>
       <p className="max-w-3xl text-sm leading-6 text-neutral-400">Siga o tutorial do provedor que deseja conectar. Depois, volte à página inicial, clique em “Conectar chave de API” e cole a chave no formulário.</p>
     </header>
@@ -51,23 +51,23 @@ export const AIKeyHelp: React.FC = () => (
     <div className="grid gap-4 md:grid-cols-2">
       {guides.map((guide, index) => (
         <section key={guide.id} className="rounded-2xl border border-[#2b332e] bg-[#181b19] p-5 sm:p-6">
-          <div className="flex items-center gap-3"><div className={'flex h-11 w-11 items-center justify-center rounded-xl border border-[#343c36] bg-[#111412] text-2xl ' + guide.color}><img src={PROVIDER_LOGOS[guide.id]} alt={guide.name + " logo"} className="h-6 w-6 object-contain" loading="lazy" /></div><div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#00e676]">Provedor 0{index + 1}</p><h2 className="text-base font-black text-white">{guide.name}</h2></div></div>
-          <ol className="mt-5 space-y-3">{guide.steps.map((step, i) => <li key={i} className="flex gap-3 text-xs leading-5 text-neutral-300"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#252c27] text-[10px] font-bold text-[#00e676]">{i + 1}</span><span>{step}</span></li>)}</ol>
+          <div className="flex items-center gap-3"><div className={'flex h-11 w-11 items-center justify-center rounded-xl border border-[#343c36] bg-[#111412] text-2xl ' + guide.color}><img src={PROVIDER_LOGOS[guide.id]} alt={guide.name + " logo"} className="h-6 w-6 object-contain" loading="lazy" /></div><div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#3ECF8E]">Provedor 0{index + 1}</p><h2 className="text-base font-black text-white">{guide.name}</h2></div></div>
+          <ol className="mt-5 space-y-3">{guide.steps.map((step, i) => <li key={i} className="flex gap-3 text-xs leading-5 text-neutral-300"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#252c27] text-[10px] font-bold text-[#3ECF8E]">{i + 1}</span><span>{step}</span></li>)}</ol>
           <p className="mt-4 rounded-xl border border-[#343a36] bg-[#111412] p-3 text-[11px] leading-5 text-neutral-400">{guide.note}</p>
-          <a href={guide.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-[#00e676] transition hover:text-white">{guide.label}<ExternalLink className="h-3.5 w-3.5" /></a>
+          <a href={guide.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-[#3ECF8E] transition hover:text-white">{guide.label}<ExternalLink className="h-3.5 w-3.5" /></a>
         </section>
       ))}
     </div>
 
     <section className="rounded-2xl border border-[#2b332e] bg-[#181b19] p-5 sm:p-6">
-      <div className="flex items-center gap-3"><ShieldCheck className="h-5 w-5 text-[#00e676]" /><h2 className="text-base font-black text-white">Cuidados com sua chave</h2></div>
+      <div className="flex items-center gap-3"><ShieldCheck className="h-5 w-5 text-[#3ECF8E]" /><h2 className="text-base font-black text-white">Cuidados com sua chave</h2></div>
       <ul className="mt-4 grid gap-3 text-xs leading-5 text-neutral-400 sm:grid-cols-2">
         <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#00e676]" /> Nunca compartilhe sua chave em mensagens, prints, repositórios ou códigos públicos.</li>
         <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#00e676]" /> Se suspeitar que ela vazou, revogue-a no painel do provedor e gere outra.</li>
         <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#00e676]" /> A ForgeDev não precisa mostrar a chave novamente depois de conectada.</li>
         <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#00e676]" /> Defina limites de gastos e acompanhe o consumo diretamente no provedor.</li>
       </ul>
-      <button type="button" onClick={() => { window.location.href = '/'; }} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#00e676] px-4 py-3 text-xs font-black text-[#07110b] transition hover:bg-[#19f58b]">Voltar à ForgeDev<ArrowUpRight className="h-4 w-4" /></button>
+      <button type="button" onClick={() => { window.location.href = '/'; }} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#08572D] px-4 py-3 text-xs font-black text-white transition hover:bg-[#0B713A]">Voltar à ForgeDev<ArrowUpRight className="h-4 w-4" /></button>
     </section>
   </div>
 );
