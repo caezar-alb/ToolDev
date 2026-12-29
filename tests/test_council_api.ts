@@ -89,6 +89,35 @@ async function testEmptyDescriptionReturns400() {
   }
 }
 
+async function testOffTopicDescriptionReturns400BeforeCouncilAndDatabase() {
+  const database = createFakeDb();
+  let groqCalls = 0;
+  globalThis.fetch = async (input) => {
+    if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
+    groqCalls += 1;
+    throw new Error("Off-topic input must not reach Groq");
+  };
+  try {
+    const response = await onRequestPost({
+      request: request({
+        descricao: "Por favor me ajude com o dever de casa e explique a resposta correta para esta atividade.",
+        tipo: null,
+      }),
+      env: { GROQ_API_KEY: "server-groq-key", FORGE_USAGE_DB: database },
+    });
+    const data = await response.json() as { error?: string };
+    assert(response.status === 400, "Off-topic descriptions must return HTTP 400");
+    assert(
+      data.error === "O Council avalia exclusivamente projetos, ideias de produtos, sistemas ou códigos. Descreva o objetivo, o problema que resolve ou a estrutura do seu projeto para iniciar a deliberação.",
+      "Off-topic descriptions must return the exact guidance message"
+    );
+    assert(groqCalls === 0, "Off-topic descriptions must not call Groq");
+    assert(database.queries.length === 0, "Off-topic descriptions must not query or consume Council quota");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
 async function testDescriptionLongerThanLimitReturns400() {
   globalThis.fetch = async (input) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
@@ -266,6 +295,7 @@ async function testXaiKeyIsNotUsedAsGroqKey() {
 async function run() {
   await testMissingFirebaseTokenReturns401();
   await testEmptyDescriptionReturns400();
+  await testOffTopicDescriptionReturns400BeforeCouncilAndDatabase();
   await testDescriptionLongerThanLimitReturns400();
   await testDailyLimitReturns429WithBrasiliaRenewal();
   await testBrasiliaCalendarDayBounds();
