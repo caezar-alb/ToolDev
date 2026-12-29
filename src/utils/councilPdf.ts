@@ -12,6 +12,7 @@ export interface CouncilPdfData {
   verdictDecision?: string;
   nextSteps?: string;
   openQuestions: string;
+  agent?: CouncilCard;
 }
 
 const PAGE_WIDTH = 210;
@@ -159,18 +160,22 @@ export function createCouncilPdf(data: CouncilPdfData): jsPDF {
     data.caseSummary || 'Não foi apresentada uma síntese separada do caso.',
   ].join('\n'));
 
-  for (const testimony of data.testimonies) {
-    addSection(testimony.speaker, testimony.content);
-  }
-
-  addSection('Deliberação do Juiz-Presidente', data.deliberation);
-  if (data.verdictDecision?.trim() && data.nextSteps?.trim()) {
-    addSection('Veredito · decisão final', data.verdictDecision);
-    addSection('Próximos passos recomendados', data.nextSteps);
+  if (data.agent) {
+    addSection(data.agent.speaker, data.agent.content);
   } else {
-    addSection('Veredito e próximos passos recomendados', data.verdict);
+    for (const testimony of data.testimonies) {
+      addSection(testimony.speaker, testimony.content);
+    }
+
+    addSection('Deliberação do Juiz-Presidente', data.deliberation);
+    if (data.verdictDecision?.trim() && data.nextSteps?.trim()) {
+      addSection('Veredito · decisão final', data.verdictDecision);
+      addSection('Próximos passos recomendados', data.nextSteps);
+    } else {
+      addSection('Veredito e próximos passos recomendados', data.verdict);
+    }
+    addSection('Pontos em aberto', data.openQuestions);
   }
-  addSection('Pontos em aberto', data.openQuestions);
 
   const pageCount = document.getNumberOfPages();
   for (let page = 1; page <= pageCount; page += 1) {
@@ -188,5 +193,8 @@ export function createCouncilPdf(data: CouncilPdfData): jsPDF {
 export function downloadCouncilPdf(data: CouncilPdfData): void {
   const document = createCouncilPdf(data);
   const date = data.evaluatedAt.toISOString().slice(0, 10);
-  document.save(`forgedev-salao-do-juri-${date}.pdf`);
+  const speaker = data.agent
+    ? '-' + data.agent.speaker.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-')
+    : '';
+  document.save(`forgedev-salao-do-juri${speaker}-${date}.pdf`);
 }

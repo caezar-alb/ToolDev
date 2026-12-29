@@ -51,5 +51,25 @@ async function testPdfContainsConversationAndPaginatesLongTestimony() {
   }
 }
 
+function testAgentPdfContainsOnlyTheSelectedAgentMessage() {
+  const document = createCouncilPdf({
+    proposal: 'A proposal for small teams.',
+    projectType: 'software',
+    evaluatedAt: new Date('2026-12-28T15:00:00.000Z'),
+    caseSummary: 'A tool for small teams.',
+    testimonies: [],
+    deliberation: '',
+    verdict: '',
+    openQuestions: '',
+    agent: { speaker: 'Perito', content: 'The technical evidence supports a small pilot.' },
+  });
+  const pdf = document.output();
+  assert(pdf.includes('Perito'), 'An individual agent PDF should identify its speaker');
+  assert(pdf.includes('technical evidence supports a small pilot'), 'An individual agent PDF should include that speaker’s message');
+  assert(!pdf.includes('Promotor'), 'An individual agent PDF should not include another speaker');
+  assert(!pdf.includes('Veredito e próximos passos'), 'An individual agent PDF should not include unrelated judge sections');
+}
+
 await testPdfContainsConversationAndPaginatesLongTestimony();
+testAgentPdfContainsOnlyTheSelectedAgentMessage();
 console.log('Council PDF tests passed');

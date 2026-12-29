@@ -5,6 +5,7 @@ import {
   getVisibleCouncilCards,
   parseCouncilResponse,
   tokenizeCouncilText,
+  type CouncilCard,
   type CouncilSpeaker,
 } from '../../utils/councilResponse';
 import { INVALID_PROJECT_INPUT_MESSAGE, isValidProjectInput } from '../../../shared/councilInput';
@@ -73,7 +74,9 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
   const [reducedMotion, setReducedMotion] = useState(prefersReducedMotion);
   const [animating, setAnimating] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfSpeakerBusy, setPdfSpeakerBusy] = useState<CouncilSpeaker | null>(null);
   const [revealedCount, setRevealedCount] = useState(0);
+  const [activeCardIndex, setActiveCardIndex] = useState<number | null>(null);
   const [typedContent, setTypedContent] = useState<string[]>([]);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const parsedAnswer = useMemo(() => answer ? parseCouncilResponse(answer) : null, [answer]);
@@ -126,6 +129,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
     if (reducedMotion) {
       setShowAll(true);
       setAnimating(false);
+      setActiveCardIndex(null);
       setRevealedCount(parsedAnswer.cards.length);
       setTypedContent(parsedAnswer.cards.map((card) => card.content));
       return;
@@ -133,6 +137,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
 
     setShowAll(false);
     setAnimating(true);
+    setActiveCardIndex(null);
     setRevealedCount(0);
     setTypedContent([]);
     let cardIndex = 0;
@@ -142,6 +147,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
 
     const finishTyping = () => {
       setAnimating(false);
+      setActiveCardIndex(null);
       setShowAll(true);
       setRevealedCount(parsedAnswer.cards.length);
       setTypedContent(parsedAnswer.cards.map((card) => card.content));
@@ -155,9 +161,11 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
       const card = parsedAnswer.cards[cardIndex];
       if (wordIndex === 0) {
         words = tokenizeCouncilText(card.content);
+        setActiveCardIndex(cardIndex);
         setRevealedCount(cardIndex + 1);
       }
       if (wordIndex >= words.length) {
+        setActiveCardIndex(null);
         cardIndex += 1;
         wordIndex = 0;
         if (cardIndex < parsedAnswer.cards.length) {
@@ -222,6 +230,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
     ? getVisibleCouncilCards(parsedAnswer.cards, revealedCount, typedContent, showAll || reducedMotion)
     : [];
   const typing = Boolean(parsedAnswer && animating && !showAll && !reducedMotion);
+  const judgeCard = parsedAnswer?.cards.find((card) => card.speaker === 'Juiz-Presidente');
   const visibleJudgeCard = visibleCards.find((card) => card.speaker === 'Juiz-Presidente');
   const fullyRevealed = showAll || reducedMotion;
   const judgeSections = parsedAnswer?.structured && visibleJudgeCard
@@ -236,7 +245,8 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
       return currentContent === null && !fullyRevealed ? null : {
         ...section,
         content: fullyRevealed ? section.content : currentContent || '',
-        streaming: typing && !fullyRevealed &&
+        streaming: typing && activeCardIndex === parsedAnswer?.cards.findIndex((card) => card.speaker === 'Juiz-Presidente') &&
+          !fullyRevealed &&
           !visibleJudgeCard.content.includes('\n\n' + (section.marker === 'Deliberação' ? 'Veredito' : section.marker === 'Veredito' ? 'Pontos em aberto' : '\u0000') + '\n'),
       };
     }).filter((section): section is NonNullable<typeof section> => section !== null)
@@ -292,8 +302,6 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
       }
       setAnswer(payload.resposta);
     } catch (requestError) {
-      setEvaluation(null);
-      setDescription(proposal);
       setError(requestError instanceof Error ? requestError.message : 'Não foi possível consultar o Salão do Júri.');
     } finally {
       setBusy(false);
@@ -304,6 +312,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
     if (!parsedAnswer) return;
     setShowAll(true);
     setAnimating(false);
+    setActiveCardIndex(null);
     setRevealedCount(parsedAnswer.cards.length);
     setTypedContent(parsedAnswer.cards.map((card) => card.content));
   };
@@ -319,7 +328,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
   };
 
   const handleDownloadPdf = async () => {
-    if (pdfBusy) return;
+    if (pdfBusy || pdfSpeakerBusy) return;
     setPdfBusy(true);
     try {
       await exportPdf();
@@ -328,6 +337,30 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
       setError(downloadError instanceof Error ? downloadError.message : 'Não foi possível gerar o PDF da avaliação.');
     } finally {
       setPdfBusy(false);
+    }
+  };
+
+  const handleDownloadSpeakerPdf = async (card: CouncilCard) => {
+    if (!evaluation || !parsedAnswer || pdfBusy || pdfSpeakerBusy) return;
+    setPdfSpeakerBusy(card.speaker);
+    try {
+      const { downloadCouncilPdf } = await import('../../utils/councilPdf');
+      downloadCouncilPdf({
+        proposal: evaluation.proposal,
+        projectType: evaluation.projectType || null,
+        evaluatedAt: evaluation.submittedAt,
+        caseSummary: parsedAnswer.caseSummary,
+        testimonies: [],
+        deliberation: '',
+        verdict: '',
+        openQuestions: '',
+        agent: card,
+      });
+      setError('');
+    } catch (downloadError) {
+      setError(downloadError instanceof Error ? downloadError.message : 'Não foi possível gerar o PDF desta fala.');
+    } finally {
+      setPdfSpeakerBusy(null);
     }
   };
 
@@ -443,6 +476,25 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                   </article>
                 </div>
 
+                {error && !busy && (
+                  <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-900/70 bg-red-950/30 px-5 py-4 text-sm text-red-200">
+                    <span>{error}</span>
+                    {!answer && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDescription(evaluation.proposal);
+                          setEvaluation(null);
+                          setError('');
+                        }}
+                        className="rounded-lg border border-red-200/30 px-3 py-2 text-xs font-semibold text-red-100 hover:bg-red-900/30"
+                      >
+                        Editar proposta
+                      </button>
+                    )}
+                  </div>
+                )}
+
                 {busy && !answer && (
                   <div className="flex items-center gap-3 rounded-2xl border border-[#2a2a2a] bg-[#171917] p-5 text-sm text-neutral-300" role="status">
                     <LoaderCircle className="h-4 w-4 animate-spin text-[#3ECF8E]" />
@@ -469,7 +521,8 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                     {parsedAnswer.structured ? (
                       <>
                         {visibleCards.filter((card) => card.speaker !== 'Juiz-Presidente').map((card) => {
-                          const isCurrent = typing && parsedAnswer.cards.findIndex((entry) => entry.speaker === card.speaker) === revealedCount - 1;
+                          const cardIndex = parsedAnswer.cards.findIndex((entry) => entry.speaker === card.speaker);
+                          const isCurrent = typing && cardIndex === activeCardIndex;
                           return (
                             <article key={card.speaker} className="council-card" data-streaming={isCurrent || undefined}>
                               <div className="council-card-content">
@@ -483,6 +536,17 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                                   {isCurrent && <span className="text-xs text-[#8fc8a8]">digitando…</span>}
                                 </header>
                                 <p className="whitespace-pre-wrap text-sm leading-7 text-neutral-200">{card.content}</p>
+                                {!typing && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDownloadSpeakerPdf(card)}
+                                    disabled={pdfBusy || pdfSpeakerBusy !== null}
+                                    className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#343a36] px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white disabled:cursor-wait disabled:opacity-60"
+                                  >
+                                    {pdfSpeakerBusy === card.speaker ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                                    Baixar fala em PDF
+                                  </button>
+                                )}
                               </div>
                             </article>
                           );
@@ -490,11 +554,24 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                         {judgeSections.map((section) => (
                           <article key={section.title} className="council-card" data-streaming={section.streaming || undefined}>
                             <div className="council-card-content">
-                              <header className="mb-4 flex items-center gap-3">
-                                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3ECF8E]/25 bg-[#3ECF8E]/[0.08] text-[#3ECF8E]">
-                                  {SPEAKER_ICONS['Juiz-Presidente']}
-                                </span>
-                                <h3 className="text-base font-semibold text-white">{section.title}</h3>
+                              <header className="mb-4 flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3">
+                                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3ECF8E]/25 bg-[#3ECF8E]/[0.08] text-[#3ECF8E]">
+                                    {SPEAKER_ICONS['Juiz-Presidente']}
+                                  </span>
+                                  <h3 className="text-base font-semibold text-white">{section.title}</h3>
+                                </div>
+                                {section.marker === 'Deliberação' && !typing && judgeCard && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDownloadSpeakerPdf(judgeCard)}
+                                    disabled={pdfBusy || pdfSpeakerBusy !== null}
+                                    className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg border border-[#343a36] px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white disabled:cursor-wait disabled:opacity-60"
+                                  >
+                                    {pdfSpeakerBusy === judgeCard.speaker ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                                    Baixar fala em PDF
+                                  </button>
+                                )}
                               </header>
                               <p className="whitespace-pre-wrap text-sm leading-7 text-neutral-200">{section.content}</p>
                             </div>
@@ -502,7 +579,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                         ))}
                       </>
                     ) : visibleCards.map((card) => (
-                      <article key={card.speaker} className="council-card" data-streaming={typing || undefined}>
+                      <article key={card.speaker} className="council-card" data-streaming={(typing && activeCardIndex === 0) || undefined}>
                         <div className="council-card-content">
                           <header className="mb-4 flex items-center gap-3">
                             <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#3ECF8E]/25 bg-[#3ECF8E]/[0.08] text-[#3ECF8E]">
@@ -511,6 +588,17 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                             <h3 className="text-base font-semibold text-white">{card.speaker}</h3>
                           </header>
                           <p className="whitespace-pre-wrap text-sm leading-7 text-neutral-200">{card.content}</p>
+                          {!typing && (
+                            <button
+                              type="button"
+                              onClick={() => void handleDownloadSpeakerPdf(card)}
+                              disabled={pdfBusy || pdfSpeakerBusy !== null}
+                              className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#343a36] px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white disabled:cursor-wait disabled:opacity-60"
+                            >
+                              {pdfSpeakerBusy === card.speaker ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                              Baixar fala em PDF
+                            </button>
+                          )}
                         </div>
                       </article>
                     ))}
@@ -524,7 +612,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                       {copied ? 'Copiado' : 'Copiar resposta completa'}
                     </button>
                     <span className="download-button-wrap">
-                      <button type="button" onClick={() => void handleDownloadPdf()} disabled={pdfBusy} aria-busy={pdfBusy} className="download-button inline-flex min-h-10 items-center gap-2 rounded-[14px] px-4 py-2 text-xs font-bold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111311] hover:bg-[#163c2a] disabled:cursor-wait disabled:opacity-70">
+                      <button type="button" onClick={() => void handleDownloadPdf()} disabled={pdfBusy || pdfSpeakerBusy !== null} aria-busy={pdfBusy} className="download-button inline-flex min-h-10 items-center gap-2 rounded-[14px] px-4 py-2 text-xs font-bold text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111311] hover:bg-[#163c2a] disabled:cursor-wait disabled:opacity-70">
                         {pdfBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Baixar avaliação em PDF
                       </button>
                     </span>
