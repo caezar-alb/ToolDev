@@ -382,7 +382,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
   };
 
   const composer = (
-    <form onSubmit={submit} className="rounded-2xl border border-[#2a2a2a] bg-[#171917] p-5 sm:p-7">
+    <form onSubmit={submit} className="rounded-2xl border border-line-subtle bg-surface-card p-5 sm:p-7">
       <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_230px]">
         <div>
           <label htmlFor="council-description" className="mb-2 block text-sm font-semibold text-white">Descreva seu projeto</label>
@@ -397,7 +397,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
             rows={7}
             disabled={busy}
             placeholder="O que você está criando, para quem e qual problema pretende resolver?"
-            className="w-full resize-y rounded-xl border border-[#343a36] bg-[#111311] p-4 text-sm leading-6 text-white outline-none placeholder:text-neutral-600 focus:border-[#3ECF8E]/60 disabled:opacity-70"
+            className="w-full resize-y rounded-xl border border-line-default bg-surface-card p-4 text-sm leading-6 text-white outline-none placeholder:text-neutral-600 focus:border-[#3ECF8E]/60 disabled:opacity-70"
           />
           <p className="mt-2 text-right text-xs text-neutral-500">{characterCount}/1.000</p>
         </div>
@@ -408,7 +408,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
             value={projectType}
             onChange={(event) => setProjectType(event.target.value as ProjectType | '')}
             disabled={busy}
-            className="w-full rounded-xl border border-[#343a36] bg-[#111311] px-3 py-3 text-sm text-white outline-none focus:border-[#3ECF8E]/60 disabled:opacity-70"
+            className="w-full rounded-xl border border-line-default bg-surface-card px-3 py-3 text-sm text-white outline-none focus:border-[#3ECF8E]/60 disabled:opacity-70"
           >
             <option value="">Não sei / prefiro não informar</option>
             <option value="software">Software ou produto digital</option>
@@ -454,7 +454,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
               <h2 className="mt-1 text-xl font-semibold text-white">Os jurados se pronunciam</h2>
             </div>
             {typing && (
-              <button type="button" onClick={skipTyping} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#343a36] px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">
+              <button type="button" onClick={skipTyping} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line-default px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">
                 <SkipForward className="h-3.5 w-3.5" /> Pular digitação
               </button>
             )}
@@ -496,7 +496,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                 )}
 
                 {busy && !answer && (
-                  <div className="flex items-center gap-3 rounded-2xl border border-[#2a2a2a] bg-[#171917] p-5 text-sm text-neutral-300" role="status">
+                  <div className="flex items-center gap-3 rounded-2xl border border-line-subtle bg-surface-card p-5 text-sm text-neutral-300" role="status">
                     <LoaderCircle className="h-4 w-4 animate-spin text-[#3ECF8E]" />
                     O júri está analisando sua proposta…
                   </div>
@@ -541,7 +541,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                                     type="button"
                                     onClick={() => void handleDownloadSpeakerPdf(card)}
                                     disabled={pdfBusy || pdfSpeakerBusy !== null}
-                                    className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#343a36] px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white disabled:cursor-wait disabled:opacity-60"
+                                    className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg border border-line-default px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white disabled:cursor-wait disabled:opacity-60"
                                   >
                                     {pdfSpeakerBusy === card.speaker ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
                                     Baixar fala em PDF
@@ -566,7 +566,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                                     type="button"
                                     onClick={() => void handleDownloadSpeakerPdf(judgeCard)}
                                     disabled={pdfBusy || pdfSpeakerBusy !== null}
-                                    className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg border border-[#343a36] px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white disabled:cursor-wait disabled:opacity-60"
+                                    className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg border border-line-default px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white disabled:cursor-wait disabled:opacity-60"
                                   >
                                     {pdfSpeakerBusy === judgeCard.speaker ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
                                     Baixar fala em PDF
@@ -593,7 +593,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                               type="button"
                               onClick={() => void handleDownloadSpeakerPdf(card)}
                               disabled={pdfBusy || pdfSpeakerBusy !== null}
-                              className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#343a36] px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white disabled:cursor-wait disabled:opacity-60"
+                              className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg border border-line-default px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white disabled:cursor-wait disabled:opacity-60"
                             >
                               {pdfSpeakerBusy === card.speaker ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
                               Baixar fala em PDF
@@ -607,7 +607,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
 
                 {answer && parsedAnswer && !typing && (
                   <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-                    <button type="button" onClick={() => void copyAnswer()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#343a36] px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">
+                    <button type="button" onClick={() => void copyAnswer()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line-default px-3 py-2 text-xs font-medium text-neutral-300 transition hover:border-[#3ECF8E]/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">
                       {copied ? <Check className="h-3.5 w-3.5 text-[#00e676]" /> : <Copy className="h-3.5 w-3.5" />}
                       {copied ? 'Copiado' : 'Copiar resposta completa'}
                     </button>
@@ -630,7 +630,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
                 onClick={scrollToLatest}
                 aria-label="Ir para o final da conversa"
                 title="Ir para o final da conversa"
-                className="scroll-to-latest fixed bottom-6 left-1/2 z-40 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-[#202420] text-neutral-100 shadow-lg shadow-black/40 transition hover:bg-[#2b332d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]"
+                className="scroll-to-latest fixed bottom-6 left-1/2 z-40 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full border border-white/15 bg-surface-raised text-neutral-100 shadow-lg shadow-black/40 transition hover:bg-surface-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]"
               >
                 <ArrowDown className="h-4 w-4" />
               </button>

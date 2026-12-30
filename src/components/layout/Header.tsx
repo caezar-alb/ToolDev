@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { UserAIConnect } from '../ai/UserAIConnect';
+import animatedLogo from '../../../Forgedev Hammer Impact Animated.svg';
 
 export type DashboardSection = 'tools' | 'recent' | 'integrations';
 
@@ -62,7 +63,7 @@ export function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-[#2a2a2a] bg-[#111111]">
+      <header className="sticky top-0 z-50 border-b border-line-subtle bg-surface-canvas">
         <div className="mx-auto grid h-[84px] max-w-7xl grid-cols-[minmax(0,1fr)_auto] grid-rows-[44px_40px] items-center gap-x-2 px-3 sm:h-14 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:grid-rows-1 sm:gap-x-1 sm:px-6">
           <a
             href="/"
@@ -70,7 +71,12 @@ export function Header({
             onClick={(event) => { event.preventDefault(); onSelectTab('dashboard'); }}
             className="col-start-1 row-start-1 flex min-w-0 items-center"
           >
-            <img src="/assets/aistudio/ForgeDrv-removebg-preview_7252c80d.png" alt="ForgeDEV works" draggable={false} className="h-7 max-w-[112px] object-contain object-left sm:h-8 sm:max-w-[160px]" />
+            <img
+              src={animatedLogo}
+              alt="ForgeDEV works"
+              draggable={false}
+              className="h-11 max-w-[170px] object-contain object-left sm:h-14 sm:max-w-[220px]"
+            />
           </a>
 
           <nav aria-label="Navegação principal" className="col-span-2 row-start-2 flex h-full items-center justify-center gap-2 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:gap-5">
@@ -107,9 +113,9 @@ export function Header({
                   onClick={() => setMenuOpen((open) => !open)}
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
-                  className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1.5 text-left transition hover:bg-[#1a1a1a] focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/30 sm:px-2"
+                  className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1.5 text-left transition hover:bg-surface-raised focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/30 sm:px-2"
                 >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#202020] text-[10px] font-semibold text-neutral-200">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-raised text-[10px] font-semibold text-neutral-200">
                     {initials}
                   </span>
                   <span className="hidden max-w-40 truncate text-xs text-white lg:inline">{displayName}</span>
@@ -122,18 +128,18 @@ export function Header({
                       className="fixed inset-0 z-40 cursor-default"
                       onClick={() => setMenuOpen(false)}
                     />
-                    <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-48 rounded-lg border border-[#2a2a2a] bg-[#171717] p-1 shadow-xl">
-                      <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); setAccountPanel('preferences'); }} className="w-full rounded-md px-3 py-2 text-left text-xs text-neutral-300 hover:bg-[#222] hover:text-white">
+                    <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-48 rounded-lg border border-line-subtle bg-surface-card p-1 shadow-xl">
+                      <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); setAccountPanel('preferences'); }} className="w-full rounded-md px-3 py-2 text-left text-xs text-neutral-300 hover:bg-surface-raised hover:text-white">
                         Preferências
                       </button>
-                      <button role="menuitem" type="button" onClick={openAISettings} className="w-full rounded-md px-3 py-2 text-left text-xs text-neutral-300 hover:bg-[#222] hover:text-white">
+                      <button role="menuitem" type="button" onClick={openAISettings} className="w-full rounded-md px-3 py-2 text-left text-xs text-neutral-300 hover:bg-surface-raised hover:text-white">
                         Chave de IA
                       </button>
-                      <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); setAccountPanel('shortcuts'); }} className="w-full rounded-md px-3 py-2 text-left text-xs text-neutral-300 hover:bg-[#222] hover:text-white">
+                      <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); setAccountPanel('shortcuts'); }} className="w-full rounded-md px-3 py-2 text-left text-xs text-neutral-300 hover:bg-surface-raised hover:text-white">
                         Atalhos
                       </button>
-                      <div className="my-1 border-t border-[#2a2a2a]" />
-                      <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); signOut(); }} className="w-full rounded-md px-3 py-2 text-left text-xs text-neutral-400 hover:bg-[#222] hover:text-white">
+                      <div className="my-1 border-t border-line-subtle" />
+                      <button role="menuitem" type="button" onClick={() => { setMenuOpen(false); signOut(); }} className="w-full rounded-md px-3 py-2 text-left text-xs text-neutral-400 hover:bg-surface-raised hover:text-white">
                         Sair
                       </button>
                     </div>
@@ -144,7 +150,7 @@ export function Header({
               <button
                 type="button"
                 onClick={() => openAuthModal('signin')}
-                className="rounded-md px-2 py-2 text-xs font-medium text-neutral-300 transition hover:bg-[#1a1a1a] hover:text-white"
+                className="rounded-md px-2 py-2 text-xs font-medium text-neutral-300 transition hover:bg-surface-raised hover:text-white"
               >
                 Entrar
               </button>
@@ -157,16 +163,16 @@ export function Header({
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setAccountPanel(null);
         }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="account-panel-title" className="w-full max-w-sm rounded-xl border border-[#2a2a2a] bg-[#171717] p-5">
+          <section role="dialog" aria-modal="true" aria-labelledby="account-panel-title" className="w-full max-w-sm rounded-xl border border-line-subtle bg-surface-card p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 id="account-panel-title" className="text-base font-semibold text-white">
                 {accountPanel === 'preferences' ? 'Preferências' : 'Atalhos'}
               </h2>
-              <button type="button" onClick={() => setAccountPanel(null)} aria-label="Fechar" className="rounded-md px-2 py-1 text-neutral-400 hover:bg-[#222] hover:text-white">×</button>
+              <button type="button" onClick={() => setAccountPanel(null)} aria-label="Fechar" className="rounded-md px-2 py-1 text-neutral-400 hover:bg-surface-raised hover:text-white">×</button>
             </div>
             {accountPanel === 'preferences' ? (
               <div className="space-y-3 text-sm">
-                <div className="flex items-center justify-between border-b border-[#2a2a2a] pb-3">
+                <div className="flex items-center justify-between border-b border-line-subtle pb-3">
                   <span className="text-neutral-300">Aparência</span><span className="text-xs text-neutral-500">Escuro</span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -175,8 +181,8 @@ export function Header({
               </div>
             ) : (
               <div className="space-y-3 text-sm">
-                <div className="flex items-center justify-between"><span className="text-neutral-300">Buscar ferramenta</span><kbd className="rounded border border-[#333] px-1.5 py-0.5 text-xs text-neutral-400">⌘ K</kbd></div>
-                <div className="flex items-center justify-between"><span className="text-neutral-300">Fechar menu</span><kbd className="rounded border border-[#333] px-1.5 py-0.5 text-xs text-neutral-400">Esc</kbd></div>
+                <div className="flex items-center justify-between"><span className="text-neutral-300">Buscar ferramenta</span><kbd className="rounded border border-line-default px-1.5 py-0.5 text-xs text-neutral-400">⌘ K</kbd></div>
+                <div className="flex items-center justify-between"><span className="text-neutral-300">Fechar menu</span><kbd className="rounded border border-line-default px-1.5 py-0.5 text-xs text-neutral-400">Esc</kbd></div>
               </div>
             )}
           </section>

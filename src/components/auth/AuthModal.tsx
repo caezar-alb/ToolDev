@@ -126,13 +126,13 @@ export const AuthModal: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity" onClick={handleClose} />
-      <div className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-[#303030] bg-[#161616] p-6 sm:p-7 shadow-xl z-10">
-        <button onClick={handleClose} className="absolute top-4 right-4 rounded-lg p-2 text-neutral-400 hover:text-white hover:bg-[#222222] transition-colors" title="Fechar">
+      <div className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl border border-line-default bg-surface-card p-6 sm:p-7 shadow-xl z-10">
+        <button onClick={handleClose} className="absolute top-4 right-4 rounded-lg p-2 text-neutral-400 hover:text-white hover:bg-surface-raised transition-colors" title="Fechar">
           <X className="w-5 h-5" />
         </button>
 
         <div className="text-center mb-5">
-          <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#202020] border border-[#303030] text-neutral-300 mb-2.5"><Lock className="w-5 h-5" /></div>
+          <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-raised border border-line-default text-neutral-300 mb-2.5"><Lock className="w-5 h-5" /></div>
           <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white">
             {emailVerificationPending ? 'Confirme seu e-mail' : isSignUp ? 'Criar Conta no ForgeDevWorks' : 'Entrar no ForgeDevWorks'}
           </h2>
@@ -145,7 +145,7 @@ export const AuthModal: React.FC = () => {
 
         {emailVerificationPending ? (
           <div className="space-y-3">
-            <div className="rounded-xl border border-[#303030] bg-[#1b1b1b] p-4 text-sm text-neutral-200">
+            <div className="rounded-xl border border-line-default bg-surface-raised p-4 text-sm text-neutral-200">
               Para proteger as contas, o acesso por e-mail só é liberado depois que você comprovar que consegue receber mensagens nesse endereço.
             </div>
             {infoMessage && <p className="text-xs text-emerald-300">{infoMessage}</p>}
@@ -153,27 +153,27 @@ export const AuthModal: React.FC = () => {
             <button type="button" onClick={handleCheckVerification} disabled={isLoading !== null} className="w-full py-2.5 rounded-xl bg-[#08572D] text-white text-xs font-bold uppercase disabled:opacity-50">
               {isLoading === 'check' ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Já confirmei, verificar agora'}
             </button>
-            <button type="button" onClick={handleResend} disabled={isLoading !== null} className="w-full py-2.5 rounded-xl border border-[#333] bg-[#202020] text-white text-xs font-bold disabled:opacity-50">
+            <button type="button" onClick={handleResend} disabled={isLoading !== null} className="w-full py-2.5 rounded-xl border border-line-default bg-surface-raised text-white text-xs font-bold disabled:opacity-50">
               {isLoading === 'resend' ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Reenviar e-mail de confirmação'}
             </button>
-            <button type="button" onClick={handleCancelPendingVerification} disabled={isLoading !== null} className="w-full py-2.5 rounded-xl border border-[#48413a] bg-[#24211e] text-xs font-bold text-neutral-200 hover:bg-[#302a25] hover:text-white disabled:opacity-50">
+            <button type="button" onClick={handleCancelPendingVerification} disabled={isLoading !== null} className="w-full py-2.5 rounded-xl border border-line-default bg-surface-raised text-xs font-bold text-neutral-200 hover:bg-surface-overlay hover:text-white disabled:opacity-50">
               {isLoading === 'cancel' ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Cancelar e voltar ao login'}
             </button>
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 p-1 rounded-xl bg-[#1d1d1d] border border-[#282828] mb-4">
-              <button type="button" onClick={() => { setErrorMessage(null); setInfoMessage(null); openAuthModal('signin'); }} className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${!isSignUp ? 'bg-[#282828] text-white shadow-sm' : 'text-neutral-400 hover:text-neutral-200'}`}>Entrar</button>
-              <button type="button" onClick={() => { setErrorMessage(null); setInfoMessage(null); openAuthModal('signup'); }} className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${isSignUp ? 'bg-[#282828] text-white shadow-sm' : 'text-neutral-400 hover:text-neutral-200'}`}>Criar Conta</button>
+            <div className="grid grid-cols-2 p-1 rounded-xl bg-surface-raised border border-line-subtle mb-4">
+              <button type="button" onClick={() => { setErrorMessage(null); setInfoMessage(null); openAuthModal('signin'); }} className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${!isSignUp ? 'bg-surface-overlay text-white shadow-sm' : 'text-neutral-400 hover:text-neutral-200'}`}>Entrar</button>
+              <button type="button" onClick={() => { setErrorMessage(null); setInfoMessage(null); openAuthModal('signup'); }} className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${isSignUp ? 'bg-surface-overlay text-white shadow-sm' : 'text-neutral-400 hover:text-neutral-200'}`}>Criar Conta</button>
             </div>
             {errorMessage && <div className="mb-4 rounded-lg border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-300 flex items-start gap-2"><AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" /><span>{errorMessage}</span></div>}
             {infoMessage && <div className="mb-4 rounded-lg border border-[#00e676]/20 bg-[#00e676]/5 p-3 text-xs text-emerald-300">{infoMessage}</div>}
             <form onSubmit={handleEmailSubmit} className="space-y-3 mb-4">
-              {isSignUp && <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Nome (opcional)</label><div className="relative"><User className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Seu nome ou apelido" className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#3ECF8E]" disabled={isLoading !== null} /></div></div>}
-              <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">E-mail</label><div className="relative"><Mail className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="exemplo@email.com" className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#3ECF8E]" disabled={isLoading !== null} /></div></div>
-              <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Senha {isSignUp && <span className="text-neutral-500 font-normal">(mín. 6 caracteres)</span>}</label><div className="relative"><KeyRound className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} className="w-full pl-9 pr-10 py-2 rounded-lg bg-[#1f1f1f] border border-[#2d2d2d] text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#3ECF8E]" disabled={isLoading !== null} /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-2.5 text-neutral-500 hover:text-neutral-300">{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div></div>
+              {isSignUp && <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Nome (opcional)</label><div className="relative"><User className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Seu nome ou apelido" className="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-raised border border-line-default text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#3ECF8E]" disabled={isLoading !== null} /></div></div>}
+              <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">E-mail</label><div className="relative"><Mail className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="exemplo@email.com" className="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-raised border border-line-default text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#3ECF8E]" disabled={isLoading !== null} /></div></div>
+              <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Senha {isSignUp && <span className="text-neutral-500 font-normal">(mín. 6 caracteres)</span>}</label><div className="relative"><KeyRound className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} className="w-full pl-9 pr-10 py-2 rounded-lg bg-surface-raised border border-line-default text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#3ECF8E]" disabled={isLoading !== null} /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-2.5 text-neutral-500 hover:text-neutral-300">{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div></div>
               <>{isSignUp && (
-                <label className="flex items-start gap-2.5 rounded-lg border border-white/10 bg-[#101310] p-3 text-[11px] leading-relaxed text-neutral-300">
+                <label className="flex items-start gap-2.5 rounded-lg border border-white/10 bg-surface-low p-3 text-[11px] leading-relaxed text-neutral-300">
                   <input type="checkbox" checked={acceptedPrivacyPolicy} onChange={(event) => setAcceptedPrivacyPolicy(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#08572D]" />
                   <span>Li e aceito os <a href="/privacidade" target="_blank" rel="noreferrer" className="font-semibold text-[#3ECF8E] underline">Termos de Uso</a> e declaro que estou ciente da <a href="/privacidade" target="_blank" rel="noreferrer" className="font-semibold text-[#3ECF8E] underline">Política de Privacidade</a>.</span>
                 </label>
@@ -183,13 +183,13 @@ export const AuthModal: React.FC = () => {
                 <span>{isSignUp ? 'Criar Minha Conta' : 'Entrar com E-mail'}</span>
               </button></>
             </form>
-            <div className="relative my-4 text-center"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-[#262626]" /></div><span className="relative bg-[#161616] px-3 text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">Ou acesse com</span></div>
+            <div className="relative my-4 text-center"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-line-subtle" /></div><span className="relative bg-surface-card px-3 text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">Ou acesse com</span></div>
             <div className="grid grid-cols-2 gap-2.5">
-              <button type="button" onClick={handleGoogleLogin} disabled={isLoading !== null} className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-[#333] bg-[#202020] hover:bg-[#282828] text-white text-xs font-bold disabled:opacity-50">
+              <button type="button" onClick={handleGoogleLogin} disabled={isLoading !== null} className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-line-default bg-surface-raised hover:bg-surface-overlay text-white text-xs font-bold disabled:opacity-50">
                 {isLoading === 'google' ? <Loader2 className="w-4 h-4 animate-spin" /> : <svg className="w-4 h-4" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z" /><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.9z" /><path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z" /><path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.4 7.5 23 12 23z" /></svg>}
                 Google
               </button>
-              <button type="button" onClick={handleAppleLogin} disabled={isLoading !== null} className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-[#333] bg-[#202020] hover:bg-[#282828] text-white text-xs font-bold disabled:opacity-50">
+              <button type="button" onClick={handleAppleLogin} disabled={isLoading !== null} className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-line-default bg-surface-raised hover:bg-surface-overlay text-white text-xs font-bold disabled:opacity-50">
                 {isLoading === 'apple' ? <Loader2 className="w-4 h-4 animate-spin" /> : <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.64-.78 1.08-1.87.96-2.96-.93.04-2.06.62-2.73 1.4-.59.68-1.11 1.77-.97 2.83 1.04.08 2.1-.49 2.74-1.27z" /></svg>}
                 Apple
               </button>

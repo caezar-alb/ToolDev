@@ -10,7 +10,7 @@ export const DevUtilitiesHub: React.FC = () => {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="border-b border-neutral-800/60 pb-4">
+      <div className="border-b border-line-default pb-4">
         <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
           Utilidades Rápidas
         </h1>
@@ -20,12 +20,12 @@ export const DevUtilitiesHub: React.FC = () => {
       </div>
 
       {/* Segmented Switcher */}
-      <div className="flex items-center gap-2 p-1 rounded-xl bg-neutral-900 border border-neutral-800 max-w-md">
+      <div className="flex items-center gap-2 p-1 rounded-xl bg-surface-card border border-line-default max-w-md">
         <button
           onClick={() => setActiveUtil('json')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-medium rounded-lg transition-colors ${
             activeUtil === 'json'
-              ? 'bg-neutral-800 text-white font-semibold shadow-sm'
+              ? 'bg-surface-raised text-white font-semibold shadow-sm'
               : 'text-neutral-400 hover:text-white'
           }`}
         >
@@ -37,7 +37,7 @@ export const DevUtilitiesHub: React.FC = () => {
           onClick={() => setActiveUtil('qr')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-medium rounded-lg transition-colors ${
             activeUtil === 'qr'
-              ? 'bg-neutral-800 text-white font-semibold shadow-sm'
+              ? 'bg-surface-raised text-white font-semibold shadow-sm'
               : 'text-neutral-400 hover:text-white'
           }`}
         >
@@ -49,7 +49,7 @@ export const DevUtilitiesHub: React.FC = () => {
           onClick={() => setActiveUtil('base64')}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-medium rounded-lg transition-colors ${
             activeUtil === 'base64'
-              ? 'bg-neutral-800 text-white font-semibold shadow-sm'
+              ? 'bg-surface-raised text-white font-semibold shadow-sm'
               : 'text-neutral-400 hover:text-white'
           }`}
         >

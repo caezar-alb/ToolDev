@@ -176,7 +176,7 @@ export const ProofLoop: React.FC = () => {
           ['Inspeção visual', 'Screenshots em desktop e mobile'],
           ['Diagnóstico', 'Erros de console, rede e causas prováveis'],
         ].map(([title, description]) => (
-          <div key={title} className="rounded-2xl border border-[#2a2a2a] bg-[#191919] p-5">
+          <div key={title} className="rounded-2xl border border-line-subtle bg-surface-card p-5">
             <h2 className="font-bold">{title}</h2>
             <p className="mt-2 text-sm text-neutral-400">{description}</p>
           </div>
@@ -184,9 +184,9 @@ export const ProofLoop: React.FC = () => {
       </div>
 
       <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)]">
-        <div className="min-w-0 overflow-hidden rounded-2xl border border-[#2a2a2a] bg-[#191919] p-5 sm:p-6">
+        <div className="min-w-0 overflow-hidden rounded-2xl border border-line-subtle bg-surface-card p-5 sm:p-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#252525]"><Github className="h-6 w-6" /></div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-raised"><Github className="h-6 w-6" /></div>
             <div><h2 className="font-bold">Seus repositórios</h2><p className="text-xs text-neutral-500">Importação dos repositórios autorizados na GitHub App</p></div>
           </div>
           <button onClick={connectionToken ? () => void loadRepositories() : connectGitHub} disabled={busy || loading} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#08572D] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#0B713A] disabled:opacity-50">
@@ -195,10 +195,10 @@ export const ProofLoop: React.FC = () => {
           </button>
           <div className="relative mt-5">
             <Search className="absolute left-3 top-3 h-4 w-4 text-neutral-500" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar repositório..." className="w-full rounded-xl border border-[#333] bg-[#111] py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#3ECF8E]" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar repositório..." className="w-full rounded-xl border border-line-default bg-surface-low py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#3ECF8E]" />
           </div>
           {repositories.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-dashed border-[#383838] p-6 text-center">
+            <div className="mt-4 rounded-xl border border-dashed border-line-default p-6 text-center">
               <Github className="mx-auto h-8 w-8 text-neutral-600" />
               <p className="mt-3 text-sm font-semibold text-neutral-300">Nenhum repositório carregado</p>
               <p className="mt-1 text-xs leading-5 text-neutral-500">Conecte o GitHub e autorize os repositórios que deseja analisar.</p>
@@ -206,7 +206,7 @@ export const ProofLoop: React.FC = () => {
           ) : (
             <div className="mt-4 max-h-[420px] min-w-0 space-y-2 overflow-x-hidden overflow-y-auto">
               {filteredRepositories.map((repo) => (
-                <button key={repo.id} onClick={() => void loadBranches(repo)} disabled={busy} className={`flex min-w-0 w-full items-center gap-3 overflow-hidden rounded-xl border p-3 text-left transition-colors duration-200 hover:border-[#555] ${selectedRepo?.id === repo.id ? 'border-[#555] bg-[#1d1d1d]' : 'border-[#333] bg-[#141414]'}`}>
+                <button key={repo.id} onClick={() => void loadBranches(repo)} disabled={busy} className={`flex min-w-0 w-full items-center gap-3 overflow-hidden rounded-xl border p-3 text-left transition-colors duration-200 hover:border-line-strong ${selectedRepo?.id === repo.id ? 'border-line-strong bg-surface-raised' : 'border-line-default bg-surface-card'}`}>
                   <span className="min-w-0 flex-1 overflow-hidden"><span className="block truncate text-sm font-semibold">{repo.full_name}</span><span className="block truncate text-xs text-neutral-500">{repo.description || 'Sem descrição'}</span></span>
                   {repo.private ? <LockKeyhole className="ml-3 h-4 w-4 shrink-0 text-neutral-500" /> : <Github className="ml-3 h-4 w-4 shrink-0 text-neutral-500" />}
                 </button>
@@ -216,13 +216,13 @@ export const ProofLoop: React.FC = () => {
           )}
         </div>
 
-        <div className="rounded-2xl border border-[#2a2a2a] bg-[#191919] p-5 sm:p-6">
+        <div className="rounded-2xl border border-line-subtle bg-surface-card p-5 sm:p-6">
           <div className="flex items-center gap-3"><GitBranch className="h-5 w-5 text-[#3ECF8E]" /><h2 className="font-bold">Configurar análise</h2></div>
           <p className="mt-2 text-sm text-neutral-400">Escolha o repositório e a branch. A análise estática começa somente após seu clique.</p>
           <label className="mt-5 block text-xs font-semibold text-neutral-400">REPOSITÓRIO</label>
-          <div className="mt-2 rounded-lg border border-[#333] bg-[#111] px-3 py-3 text-sm text-neutral-300">{selectedRepo?.full_name || 'Selecione um repositório'}</div>
+          <div className="mt-2 rounded-lg border border-line-default bg-surface-low px-3 py-3 text-sm text-neutral-300">{selectedRepo?.full_name || 'Selecione um repositório'}</div>
           <label className="mt-4 block text-xs font-semibold text-neutral-400">BRANCH</label>
-          <select value={selectedBranch} onChange={(event) => setSelectedBranch(event.target.value)} disabled={!branches.length || busy} className="mt-2 w-full rounded-lg border border-[#333] bg-[#111] px-3 py-3 text-sm text-neutral-200 disabled:opacity-50">
+          <select value={selectedBranch} onChange={(event) => setSelectedBranch(event.target.value)} disabled={!branches.length || busy} className="mt-2 w-full rounded-lg border border-line-default bg-surface-low px-3 py-3 text-sm text-neutral-200 disabled:opacity-50">
             {branches.length ? branches.map((branch) => <option key={branch} value={branch}>{branch}</option>) : <option value="">Aguardando seleção do repositório</option>}
           </select>
           <button onClick={startAnalysis} disabled={!selectedRepo || !selectedBranch || busy} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#3ECF8E]/40 bg-[#08572D]/10 px-4 py-3 text-sm font-bold text-[#3ECF8E] hover:bg-[#08572D]/15 disabled:cursor-not-allowed disabled:opacity-40">
@@ -234,7 +234,7 @@ export const ProofLoop: React.FC = () => {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#2a2a2a] bg-[#191919] p-5">
+      <div className="rounded-2xl border border-line-subtle bg-surface-card p-5">
         <div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-neutral-500" /><h2 className="font-bold">Relatório da análise</h2></div>
         {!report ? (
           <p className="mt-2 text-sm text-neutral-500">O relatório da análise atual aparecerá aqui após a execução.</p>
@@ -248,23 +248,23 @@ export const ProofLoop: React.FC = () => {
             <p className="text-sm leading-6 text-neutral-200">{report.summary}</p>
             {report.scope?.treeTruncated && <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100/80">O GitHub limitou o inventário recursivo deste repositório. O relatório cobre apenas os arquivos disponíveis nessa resposta parcial.</p>}
             <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Projeto</p><p className="mt-1 text-sm font-semibold">{report.projectType}</p></div>
-              <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Risco geral</p><p className="mt-1 text-sm font-semibold uppercase">{report.overallRisk}</p></div>
-              <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Achados</p><p className="mt-1 text-sm font-semibold">{report.findings?.length || 0}</p></div>
+              <div className="rounded-xl bg-surface-low p-3"><p className="text-xs text-neutral-500">Projeto</p><p className="mt-1 text-sm font-semibold">{report.projectType}</p></div>
+              <div className="rounded-xl bg-surface-low p-3"><p className="text-xs text-neutral-500">Risco geral</p><p className="mt-1 text-sm font-semibold uppercase">{report.overallRisk}</p></div>
+              <div className="rounded-xl bg-surface-low p-3"><p className="text-xs text-neutral-500">Achados</p><p className="mt-1 text-sm font-semibold">{report.findings?.length || 0}</p></div>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Lidos pelo scanner</p><p className="mt-1 text-sm font-semibold">{report.scope?.filesAnalyzed || 0}</p></div>
-              <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Trechos enviados à IA</p><p className="mt-1 text-sm font-semibold">{report.scope?.filesSentToAI || 0}</p></div>
-              <div className="rounded-xl bg-[#111] p-3"><p className="text-xs text-neutral-500">Ignorados / não lidos</p><p className="mt-1 text-sm font-semibold">{report.scope?.filesSkipped || 0}</p></div>
+              <div className="rounded-xl bg-surface-low p-3"><p className="text-xs text-neutral-500">Lidos pelo scanner</p><p className="mt-1 text-sm font-semibold">{report.scope?.filesAnalyzed || 0}</p></div>
+              <div className="rounded-xl bg-surface-low p-3"><p className="text-xs text-neutral-500">Trechos enviados à IA</p><p className="mt-1 text-sm font-semibold">{report.scope?.filesSentToAI || 0}</p></div>
+              <div className="rounded-xl bg-surface-low p-3"><p className="text-xs text-neutral-500">Ignorados / não lidos</p><p className="mt-1 text-sm font-semibold">{report.scope?.filesSkipped || 0}</p></div>
             </div>
             {!!report.stack?.length && <p className="text-xs text-neutral-400">Stack: {report.stack.join(' · ')}</p>}
             {report.findings?.length ? (
               <div className="space-y-3">
                 {report.findings.map((finding: any, index: number) => (
-                  <article key={index} className="rounded-xl border border-[#333] bg-[#141414] p-4">
+                  <article key={index} className="rounded-xl border border-line-default bg-surface-card p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="text-sm font-semibold">Problema: {finding.title}</h3>
-                      <span className="rounded-full border border-[#444] px-2 py-1 text-[10px] uppercase text-neutral-300">{finding.severity}</span>
+                      <span className="rounded-full border border-line-default px-2 py-1 text-[10px] uppercase text-neutral-300">{finding.severity}</span>
                     </div>
                     <p className="mt-2 text-xs text-neutral-400"><span className="font-semibold text-neutral-300">Arquivo:</span> {finding.file || 'Não identificado'} · {finding.category} · confiança {finding.confidence}</p>
                     {finding.evidence && <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-neutral-300">{finding.evidence}</p>}
@@ -273,7 +273,7 @@ export const ProofLoop: React.FC = () => {
                   </article>
                 ))}
               </div>
-            ) : <p className="rounded-xl border border-[#333] p-4 text-sm text-neutral-400">Nenhum problema demonstrável foi identificado nos arquivos examinados.</p>}
+            ) : <p className="rounded-xl border border-line-default p-4 text-sm text-neutral-400">Nenhum problema demonstrável foi identificado nos arquivos examinados.</p>}
             <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-100/80">
               O scanner percorreu os arquivos de código compatíveis dentro dos limites informados; o provedor de IA recebeu uma seleção compacta que prioriza manifesto, configurações, estilos, componentes e lógica. A revisão considera design no código, código possivelmente não utilizado, funções/handlers e segurança. Isso não equivale a revisar semanticamente todos os arquivos nem observar a interface renderizada: sem execução, não confirma aparência visual, funcionamento real dos botões ou explorabilidade de vulnerabilidades. Testes dinâmicos e screenshots exigem um executor isolado (Playwright).
             </div>

@@ -25,7 +25,7 @@ export const PrivacyAcceptanceGate: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-[1000000] flex items-center justify-center overflow-y-auto bg-[#090b09]/95 px-4 py-6 backdrop-blur-md">
-      <section className="my-auto w-full max-w-lg rounded-2xl border border-white/10 bg-[#151815] p-6 shadow-2xl sm:p-8" role="dialog" aria-modal="true" aria-labelledby="privacy-gate-title">
+      <section className="my-auto w-full max-w-lg rounded-2xl border border-white/10 bg-surface-card p-6 shadow-2xl sm:p-8" role="dialog" aria-modal="true" aria-labelledby="privacy-gate-title">
         <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl border border-[#3ECF8E]/20 bg-[#08572D]/10 text-[#3ECF8E]">
           <ShieldCheck className="h-5 w-5" />
         </div>
@@ -38,7 +38,7 @@ export const PrivacyAcceptanceGate: React.FC = () => {
         <a href="/privacidade" target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#3ECF8E] underline underline-offset-4">
           Ler política e termos <ExternalLink className="h-3.5 w-3.5" />
         </a>
-        <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-[#101310] p-4 text-sm leading-6 text-neutral-200">
+        <label className="mt-6 flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-surface-low p-4 text-sm leading-6 text-neutral-200">
           <input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} className="mt-1 h-4 w-4 accent-[#08572D]" />
           <span>Li e aceito os Termos de Uso e declaro que estou ciente da Política de Privacidade e do tratamento de dados descrito nela.</span>
         </label>

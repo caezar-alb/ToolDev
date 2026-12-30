@@ -742,7 +742,7 @@ export const DevTaskList: React.FC = () => {
       <div
         key={'drop-placeholder-' + columnId + '-' + index}
         aria-hidden="true"
-        className="pointer-events-none flex flex-col justify-between overflow-hidden rounded-xl border-2 border-dashed border-[#555] bg-white/[0.025] p-3.5 opacity-60"
+        className="pointer-events-none flex flex-col justify-between overflow-hidden rounded-xl border-2 border-dashed border-line-strong bg-white/[0.025] p-3.5 opacity-60"
         style={{
           height: draggedTask.height + 'px',
           ['--drop-placeholder-height' as string]: draggedTask.height + 'px',
@@ -753,8 +753,8 @@ export const DevTaskList: React.FC = () => {
           <span className="block truncate text-sm font-semibold text-neutral-200/60">{previewTask?.title || 'Mover cartão'}</span>
           {previewTask?.description && <span className="mt-1.5 block line-clamp-2 text-[11px] text-neutral-500/60">{previewTask.description}</span>}
         </div>
-        <div className="mt-3 flex items-center justify-between border-t border-dashed border-[#444] pt-2.5">
-          <span className="rounded bg-[#252525] px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-neutral-400">{previewTask ? PRIORITY_LABELS[previewTask.priority] : 'Tarefa'}</span>
+        <div className="mt-3 flex items-center justify-between border-t border-dashed border-line-default pt-2.5">
+          <span className="rounded bg-surface-raised px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-neutral-400">{previewTask ? PRIORITY_LABELS[previewTask.priority] : 'Tarefa'}</span>
           <span className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">Posição prevista</span>
         </div>
       </div>
@@ -1104,7 +1104,7 @@ export const DevTaskList: React.FC = () => {
   if (!user) {
     return (
       <div className="max-w-2xl mx-auto py-20 px-5 text-center">
-        <div className="w-16 h-16 rounded-2xl mx-auto mb-5 flex items-center justify-center bg-[#1d1d1d] border border-[#343434] text-[#3ECF8E]">
+        <div className="w-16 h-16 rounded-2xl mx-auto mb-5 flex items-center justify-center bg-surface-raised border border-line-default text-[#3ECF8E]">
           <Lock className="w-7 h-7" />
         </div>
         <h1 className="text-2xl font-bold text-white">Seus quadros, em qualquer lugar</h1>
@@ -1132,9 +1132,9 @@ export const DevTaskList: React.FC = () => {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)] gap-5 min-h-[72vh] pb-10">
       <style>{'@keyframes kanbanDropPlaceholderOpen { from { height: 0; opacity: 0; transform: scaleY(0.96); } to { height: var(--drop-placeholder-height); opacity: 0.6; transform: scaleY(1); } }'}</style>
-      <aside className="rounded-2xl border border-[#303030] bg-[#181818] p-3.5 lg:sticky lg:top-5 lg:self-start">
-        <div className="flex items-center gap-3 px-2 pb-4 border-b border-[#2d2d2d]">
-          <div className="w-9 h-9 rounded-xl bg-[#252525] border border-[#393939] flex items-center justify-center text-[#3ECF8E]">
+      <aside className="rounded-2xl border border-line-default bg-surface-card p-3.5 lg:sticky lg:top-5 lg:self-start">
+        <div className="flex items-center gap-3 px-2 pb-4 border-b border-line-default">
+          <div className="w-9 h-9 rounded-xl bg-surface-raised border border-line-default flex items-center justify-center text-[#3ECF8E]">
             <LayoutDashboard className="w-[18px] h-[18px]" />
           </div>
           <div className="min-w-0">
@@ -1143,7 +1143,7 @@ export const DevTaskList: React.FC = () => {
           </div>
         </div>
 
-        <div className="pt-4 pb-4 border-b border-[#2d2d2d] space-y-1">
+        <div className="pt-4 pb-4 border-b border-line-default space-y-1">
           <button
             onClick={() => {
               const targetBoardId = lastBoardId && boards.some((board) => board.id === lastBoardId)
@@ -1157,8 +1157,8 @@ export const DevTaskList: React.FC = () => {
             }}
             className={'w-full flex items-center gap-2.5 rounded-lg px-3 py-3 text-left transition-colors ' + (
               !showPersonalTodo
-                ? 'bg-[#2b2b2b] border border-[#454545] text-white'
-                : 'border border-transparent text-neutral-300 hover:bg-[#222222] hover:text-white'
+                ? 'bg-surface-overlay border border-line-default text-white'
+                : 'border border-transparent text-neutral-300 hover:bg-surface-raised hover:text-white'
             )}
           >
             <Kanban className="w-4 h-4 text-[#3ECF8E]" />
@@ -1180,8 +1180,8 @@ export const DevTaskList: React.FC = () => {
             }}
             className={'w-full flex items-center gap-2.5 rounded-lg px-3 py-3 text-left transition-colors ' + (
               showPersonalTodo
-                ? 'bg-[#2b2b2b] border border-[#454545] text-white'
-                : 'border border-transparent text-neutral-300 hover:bg-[#222222] hover:text-white'
+                ? 'bg-surface-overlay border border-line-default text-white'
+                : 'border border-transparent text-neutral-300 hover:bg-surface-raised hover:text-white'
             )}
           >
             <ListTodo className="w-4 h-4 text-[#3ECF8E]" />
@@ -1206,7 +1206,7 @@ export const DevTaskList: React.FC = () => {
               }
               setShowCreateBoard(true);
             }}
-            className="w-full flex items-center justify-center gap-2 rounded-lg border border-dashed border-[#454545] bg-[#202020] hover:bg-[#272727] hover:border-[#3ECF8E]/50 px-3 py-2.5 text-xs font-semibold text-neutral-300 hover:text-[#3ECF8E] transition-colors"
+            className="w-full flex items-center justify-center gap-2 rounded-lg border border-dashed border-line-default bg-surface-raised hover:bg-surface-overlay hover:border-[#3ECF8E]/50 px-3 py-2.5 text-xs font-semibold text-neutral-300 hover:text-[#3ECF8E] transition-colors"
           >
             <Plus className="w-3.5 h-3.5" /> Novo projeto
           </button>
@@ -1218,11 +1218,11 @@ export const DevTaskList: React.FC = () => {
                 onClick={() => { setShowPersonalTodo(false); setLastBoardId(board.id); setActiveBoardId(board.id); }}
                 className={'group w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors ' + (
                   activeBoardId === board.id
-                    ? 'bg-[#2b2b2b] text-white border border-[#454545]'
-                    : 'text-neutral-400 border border-transparent hover:bg-[#222222] hover:text-white'
+                    ? 'bg-surface-overlay text-white border border-line-default'
+                    : 'text-neutral-400 border border-transparent hover:bg-surface-raised hover:text-white'
                 )}
               >
-                <span className={'w-1.5 h-7 rounded-full shrink-0 ' + (activeBoardId === board.id ? 'bg-[#08572D]' : 'bg-[#4a4a4a]')} />
+                <span className={'w-1.5 h-7 rounded-full shrink-0 ' + (activeBoardId === board.id ? 'bg-[#08572D]' : 'bg-surface-control')} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-semibold truncate">{board.title}</span>
                   <span className="block text-[10px] text-neutral-600 mt-0.5">{Object.keys(board.tasks || {}).length} cartões</span>
@@ -1236,7 +1236,7 @@ export const DevTaskList: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-5 pt-4 border-t border-[#2d2d2d]">
+        <div className="mt-5 pt-4 border-t border-line-default">
           <div className="flex items-center justify-between px-2 mb-2">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-neutral-500">Compartilhados comigo</p>
             <Users className="w-3.5 h-3.5 text-neutral-600" />
@@ -1248,8 +1248,8 @@ export const DevTaskList: React.FC = () => {
                 onClick={() => { setShowPersonalTodo(false); setLastBoardId(board.id); setActiveBoardId(board.id); }}
                 className={'w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left transition-colors ' + (
                   activeBoardId === board.id
-                    ? 'bg-[#2b2b2b] text-white border border-[#454545]'
-                    : 'text-neutral-400 border border-transparent hover:bg-[#222222] hover:text-white'
+                    ? 'bg-surface-overlay text-white border border-line-default'
+                    : 'text-neutral-400 border border-transparent hover:bg-surface-raised hover:text-white'
                 )}
               >
                 <Share2 className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
@@ -1267,7 +1267,7 @@ export const DevTaskList: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-6 rounded-xl border border-[#2d2d2d] bg-[#141414] p-3">
+        <div className="mt-6 rounded-xl border border-line-default bg-surface-card p-3">
           <div className="flex items-center gap-2 text-[10px] font-semibold text-neutral-400">
             <ShieldCheck className="w-3.5 h-3.5 text-[#3ECF8E]" />
             Sincronização Firestore
@@ -1279,7 +1279,7 @@ export const DevTaskList: React.FC = () => {
       </aside>
 
       <div className="min-w-0 space-y-6">
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-[#303030] pb-5">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-line-default pb-5">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.2em] font-bold text-neutral-500">
             <Kanban className="w-3.5 h-3.5 text-[#3ECF8E]" />
@@ -1292,7 +1292,7 @@ export const DevTaskList: React.FC = () => {
               {showPersonalTodo ? 'To-do pessoal' : activeBoard?.title || 'Seus projetos'}
             </h1>
             {activeBoard && (
-              <span className="text-[10px] px-2.5 py-1 rounded-full bg-[#252525] border border-[#424242] text-neutral-300">
+              <span className="text-[10px] px-2.5 py-1 rounded-full bg-surface-raised border border-line-default text-neutral-300">
                 {currentRole === 'owner' ? 'Proprietário' : currentRole === 'editor' ? 'Editor' : 'Somente leitura'}
               </span>
             )}
@@ -1303,7 +1303,7 @@ export const DevTaskList: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 bg-[#191919] border border-[#303030] text-[11px] text-neutral-400">
+          <div className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 bg-surface-card border border-line-default text-[11px] text-neutral-400">
             <span className={'w-1.5 h-1.5 rounded-full ' + (saveState === 'error' ? 'bg-rose-400' : saveState === 'saving' ? 'bg-amber-400 animate-pulse' : 'bg-[#00e676]')} />
             {saveStatusText}
           </div>
@@ -1316,12 +1316,12 @@ export const DevTaskList: React.FC = () => {
             <>
               <div className="hidden sm:flex items-center -space-x-2 mr-1">
                 {Object.values(activeBoard.members || {}).slice(0, 4).map((member) => (
-                  <span key={member.uid} title={member.name || member.email} className="w-7 h-7 rounded-full border-2 border-[#161616] bg-[#343434] flex items-center justify-center text-[9px] font-bold text-neutral-200">
+                  <span key={member.uid} title={member.name || member.email} className="w-7 h-7 rounded-full border-2 border-line-subtle bg-surface-overlay flex items-center justify-center text-[9px] font-bold text-neutral-200">
                     {(member.name || member.email || 'M').slice(0, 1).toUpperCase()}
                   </span>
                 ))}
                 {activeBoard.memberUids.length > 4 && (
-                  <span className="w-7 h-7 rounded-full border-2 border-[#161616] bg-[#292929] flex items-center justify-center text-[9px] font-bold text-neutral-300">
+                  <span className="w-7 h-7 rounded-full border-2 border-line-subtle bg-surface-overlay flex items-center justify-center text-[9px] font-bold text-neutral-300">
                     +{activeBoard.memberUids.length - 4}
                   </span>
                 )}
@@ -1336,20 +1336,20 @@ export const DevTaskList: React.FC = () => {
               >
                 <Users className="w-3.5 h-3.5" /> Equipe e acesso
               </button>
-              <button onClick={exportBoard} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#353535] bg-[#1b1b1b] text-neutral-300 hover:text-white hover:border-[#555555] text-xs font-semibold transition-colors">
+              <button onClick={exportBoard} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-line-default bg-surface-raised text-neutral-300 hover:text-white hover:border-line-strong text-xs font-semibold transition-colors">
                 <Download className="w-3.5 h-3.5" /> Exportar
               </button>
               <button
                 onClick={() => fileInputRef.current?.click()}
                 disabled={!canEdit || importing}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#353535] bg-[#1b1b1b] text-neutral-300 hover:text-white hover:border-[#555555] text-xs font-semibold transition-colors disabled:opacity-40"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-line-default bg-surface-raised text-neutral-300 hover:text-white hover:border-line-strong text-xs font-semibold transition-colors disabled:opacity-40"
               >
                 {importing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                 Importar
               </button>
               <input ref={fileInputRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => void importBackup(event)} />
               {isOwner && (
-                <button onClick={() => void deleteBoard()} title="Excluir projeto" className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#353535] bg-[#1b1b1b] text-neutral-500 hover:text-rose-400 hover:border-rose-500/40 transition-colors">
+                <button onClick={() => void deleteBoard()} title="Excluir projeto" className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-line-default bg-surface-raised text-neutral-500 hover:text-rose-400 hover:border-rose-500/40 transition-colors">
                   <Trash2 className="w-4 h-4" />
                 </button>
               )}
@@ -1375,8 +1375,8 @@ export const DevTaskList: React.FC = () => {
 
       {!boards.length && !showPersonalTodo ? (
         <div className="max-w-3xl mx-auto py-10">
-          <div className="text-center rounded-3xl border border-[#303030] bg-[#181818] p-8 sm:p-12">
-            <div className="w-16 h-16 rounded-2xl mx-auto mb-5 flex items-center justify-center bg-[#222222] border border-[#383838] text-[#3ECF8E]">
+          <div className="text-center rounded-3xl border border-line-default bg-surface-card p-8 sm:p-12">
+            <div className="w-16 h-16 rounded-2xl mx-auto mb-5 flex items-center justify-center bg-surface-raised border border-line-default text-[#3ECF8E]">
               <Kanban className="w-8 h-8" />
             </div>
             <p className="text-[10px] font-bold tracking-[0.24em] uppercase text-[#3ECF8E]">ForgeDevWorks Workspace</p>
@@ -1402,11 +1402,11 @@ export const DevTaskList: React.FC = () => {
           {(activeBoard || showPersonalTodo) && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               {activeBoard && (
-                <div className="inline-flex items-center gap-1 rounded-lg border border-[#303030] bg-[#191919] p-1">
-                  <button onClick={() => setViewMode('kanban')} className={'inline-flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold transition-colors ' + (viewMode === 'kanban' ? 'bg-[#303030] text-white' : 'text-neutral-500 hover:text-white')}>
+                <div className="inline-flex items-center gap-1 rounded-lg border border-line-default bg-surface-card p-1">
+                  <button onClick={() => setViewMode('kanban')} className={'inline-flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold transition-colors ' + (viewMode === 'kanban' ? 'bg-surface-overlay text-white' : 'text-neutral-500 hover:text-white')}>
                     <Kanban className="w-3.5 h-3.5" /> Quadro
                   </button>
-                  <button onClick={() => setViewMode('list')} className={'inline-flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold transition-colors ' + (viewMode === 'list' ? 'bg-[#303030] text-white' : 'text-neutral-500 hover:text-white')}>
+                  <button onClick={() => setViewMode('list')} className={'inline-flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold transition-colors ' + (viewMode === 'list' ? 'bg-surface-overlay text-white' : 'text-neutral-500 hover:text-white')}>
                     <ListTodo className="w-3.5 h-3.5" /> Lista
                   </button>
                 </div>
@@ -1414,9 +1414,9 @@ export const DevTaskList: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-[190px] flex-1 sm:flex-none">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-neutral-500" />
-                  <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={showPersonalTodo ? 'Buscar tarefa pessoal…' : 'Buscar cartão…'} className="w-full sm:w-[220px] pl-9 pr-3 py-2.5 rounded-lg bg-[#181818] border border-[#303030] text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#686868]" />
+                  <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={showPersonalTodo ? 'Buscar tarefa pessoal…' : 'Buscar cartão…'} className="w-full sm:w-[220px] pl-9 pr-3 py-2.5 rounded-lg bg-surface-card border border-line-default text-xs text-white placeholder:text-neutral-600 outline-none focus:border-line-strong" />
                 </div>
-                <select value={selectedPriority} onChange={(event) => setSelectedPriority(event.target.value as 'all' | TaskPriority)} className="px-3 py-2.5 rounded-lg bg-[#181818] border border-[#303030] text-xs text-neutral-300 outline-none">
+                <select value={selectedPriority} onChange={(event) => setSelectedPriority(event.target.value as 'all' | TaskPriority)} className="px-3 py-2.5 rounded-lg bg-surface-card border border-line-default text-xs text-neutral-300 outline-none">
                   <option value="all">Todas as prioridades</option>
                   <option value="high">Prioridade alta</option>
                   <option value="medium">Prioridade média</option>
@@ -1435,9 +1435,9 @@ export const DevTaskList: React.FC = () => {
                     {personalTaskValues.filter((task) => task.status !== 'done').length} pendentes · {personalTaskValues.filter((task) => task.status === 'done').length} concluídas
                   </p>
                 </div>
-                <div className="flex items-center gap-1 rounded-lg border border-[#303030] bg-[#191919] p-1">
+                <div className="flex items-center gap-1 rounded-lg border border-line-default bg-surface-card p-1">
                   {(['open', 'all', 'done'] as const).map((filter) => (
-                    <button key={filter} onClick={() => setPersonalFilter(filter)} className={'px-3 py-1.5 rounded-md text-[11px] font-semibold transition-colors ' + (personalFilter === filter ? 'bg-[#303030] text-white' : 'text-neutral-500 hover:text-white')}>
+                    <button key={filter} onClick={() => setPersonalFilter(filter)} className={'px-3 py-1.5 rounded-md text-[11px] font-semibold transition-colors ' + (personalFilter === filter ? 'bg-surface-overlay text-white' : 'text-neutral-500 hover:text-white')}>
                       {filter === 'open' ? 'Pendentes' : filter === 'all' ? 'Todas' : 'Concluídas'}
                     </button>
                   ))}
@@ -1449,28 +1449,28 @@ export const DevTaskList: React.FC = () => {
                   <Loader2 className="w-4 h-4 animate-spin" /> Carregando seu To-do pessoal…
                 </div>
               ) : filteredPersonalTasks.length ? (
-                <div className="divide-y divide-[#2e2e2e] rounded-xl border border-[#303030] bg-[#191919] overflow-hidden">
+                <div className="divide-y divide-[#2e2e2e] rounded-xl border border-line-default bg-surface-card overflow-hidden">
                   {filteredPersonalTasks.map((task) => (
-                    <div key={task.id} className="flex items-center gap-3 px-4 py-3.5 hover:bg-[#202020] transition-colors">
+                    <div key={task.id} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-raised transition-colors">
                       <input
                         type="checkbox"
                         checked={task.status === 'done'}
                         onChange={() => void moveTask(task, task.status === 'done' ? 'todo' : 'done')}
                         aria-label={task.status === 'done' ? 'Marcar tarefa como pendente' : 'Concluir tarefa'}
-                        className="h-[18px] w-[18px] shrink-0 cursor-pointer rounded border-[#555555] bg-[#111111] accent-[#08572D] focus:ring-2 focus:ring-[#3ECF8E]/30"
+                        className="h-[18px] w-[18px] shrink-0 cursor-pointer rounded border-line-strong bg-surface-low accent-[#08572D] focus:ring-2 focus:ring-[#3ECF8E]/30"
                       />
                       <button onClick={() => openTaskEditor(task)} className="min-w-0 flex-1 text-left">
                         <span className={'block text-sm font-medium truncate ' + (task.status === 'done' ? 'text-neutral-500 line-through' : 'text-neutral-100')}>{task.title}</span>
                         {task.description && <span className="block text-[11px] text-neutral-600 truncate mt-1">{task.description}</span>}
                       </button>
-                      <span className={'text-[10px] font-semibold px-2 py-1 rounded-md ' + (task.priority === 'high' ? 'bg-rose-500/10 text-rose-300' : task.priority === 'medium' ? 'bg-amber-500/10 text-amber-300' : 'bg-[#303030] text-neutral-400')}>{PRIORITY_LABELS[task.priority]}</span>
+                      <span className={'text-[10px] font-semibold px-2 py-1 rounded-md ' + (task.priority === 'high' ? 'bg-rose-500/10 text-rose-300' : task.priority === 'medium' ? 'bg-amber-500/10 text-amber-300' : 'bg-surface-overlay text-neutral-400')}>{PRIORITY_LABELS[task.priority]}</span>
                       <button onClick={() => openTaskEditor(task)} className="p-1.5 text-neutral-600 hover:text-white" title="Editar tarefa"><Pencil className="w-3.5 h-3.5" /></button>
                       <button onClick={() => void deleteTask(task.id)} className="p-1.5 text-neutral-600 hover:text-rose-400" title="Excluir tarefa"><Trash2 className="w-3.5 h-3.5" /></button>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed border-[#353535] py-14 text-center">
+                <div className="rounded-xl border border-dashed border-line-default py-14 text-center">
                   <ListTodo className="w-7 h-7 text-neutral-600 mx-auto" />
                   <p className="text-sm font-medium text-neutral-300 mt-3">{personalFilter === 'done' ? 'Nenhuma tarefa concluída' : 'Sua lista está vazia'}</p>
                   <p className="text-xs text-neutral-600 mt-1">Adicione uma tarefa para organizar seu dia.</p>
@@ -1495,7 +1495,7 @@ export const DevTaskList: React.FC = () => {
 
             <>
               {!canEdit && (
-                <div className="flex items-center gap-2 rounded-lg border border-[#363636] bg-[#1b1b1b] px-4 py-3 text-xs text-neutral-400">
+                <div className="flex items-center gap-2 rounded-lg border border-line-default bg-surface-raised px-4 py-3 text-xs text-neutral-400">
                   <Eye className="w-4 h-4" /> Você está neste quadro como visualizador. As alterações estão desativadas.
                 </div>
               )}
@@ -1509,22 +1509,22 @@ export const DevTaskList: React.FC = () => {
                         key={column.id}
                         onDragOver={(event) => handleColumnDragOver(event, column.id)}
                         onDrop={(event) => handleColumnDrop(event, column.id)}
-                        className={'rounded-2xl border bg-[#141414] p-3.5 min-w-0 transition-colors duration-200 ' + (
+                        className={'rounded-2xl border bg-surface-card p-3.5 min-w-0 transition-colors duration-200 ' + (
                           dropTarget?.columnId === column.id
-                            ? 'border-[#555] shadow-[inset_0_4px_18px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.025)]'
-                            : 'border-[#303030] shadow-[inset_0_4px_18px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.025)]'
+                            ? 'border-line-strong shadow-[inset_0_4px_18px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.025)]'
+                            : 'border-line-default shadow-[inset_0_4px_18px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.025)]'
                         )}
                       >
-                        <div className="flex items-center justify-between px-1 pb-3 border-b border-[#303030]">
+                        <div className="flex items-center justify-between px-1 pb-3 border-b border-line-default">
                           <div>
                             <div className="flex items-center gap-2">
                               <span className={'w-2 h-2 rounded-full ' + (column.id === 'todo' ? 'bg-neutral-400' : column.id === 'in_progress' ? 'bg-amber-400' : 'bg-[#00e676]')} />
                               <h2 className="text-sm font-bold text-white">{column.title}</h2>
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#292929] text-neutral-400">{columnTasks.length}</span>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-overlay text-neutral-400">{columnTasks.length}</span>
                             </div>
                             <p className="text-[10px] text-neutral-600 mt-1 ml-4">{column.subtitle}</p>
                           </div>
-                          {canEdit && <button onClick={() => openTaskCreation(column.id)} className="w-7 h-7 flex items-center justify-center rounded-lg text-neutral-500 hover:text-[#3ECF8E] hover:bg-[#252525]" title="Adicionar tarefa"><Plus className="w-4 h-4" /></button>}
+                          {canEdit && <button onClick={() => openTaskCreation(column.id)} className="w-7 h-7 flex items-center justify-center rounded-lg text-neutral-500 hover:text-[#3ECF8E] hover:bg-surface-raised" title="Adicionar tarefa"><Plus className="w-4 h-4" /></button>}
                         </div>
 
                         <div className="space-y-2.5 py-3 min-h-[100px]">
@@ -1537,7 +1537,7 @@ export const DevTaskList: React.FC = () => {
                                 draggable={canEdit}
                                 onDragStart={(event) => handleTaskDragStart(event, task)}
                                 onDragEnd={() => { setDraggedTask(null); setDropTarget(null); }}
-                                className={'group rounded-xl border border-[#303030] bg-[#191919] shadow-[inset_0_2px_9px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.025)] hover:bg-[#1d1d1d] hover:border-[#454545] p-3.5 transition-all duration-200 ease-out ' + (
+                                className={'group rounded-xl border border-line-default bg-surface-card shadow-[inset_0_2px_9px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.025)] hover:bg-surface-raised hover:border-line-default p-3.5 transition-all duration-200 ease-out ' + (
                                   draggedTask?.id === task.id ? 'opacity-35 scale-[0.985] cursor-grabbing' : canEdit ? 'cursor-grab' : ''
                                 )}
                               >
@@ -1549,8 +1549,8 @@ export const DevTaskList: React.FC = () => {
                                 </button>
                                 {canEdit && <button onClick={() => openTaskEditor(task)} title="Editar cartão" className="opacity-0 group-hover:opacity-100 text-neutral-600 hover:text-white transition-all"><Pencil className="w-3.5 h-3.5" /></button>}
                               </div>
-                              <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-[#353535]">
-                                <span className={'text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded ' + (task.priority === 'high' ? 'bg-rose-500/10 text-rose-300' : task.priority === 'medium' ? 'bg-amber-500/10 text-amber-300' : 'bg-[#303030] text-neutral-400')}>{PRIORITY_LABELS[task.priority]}</span>
+                              <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-line-default">
+                                <span className={'text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded ' + (task.priority === 'high' ? 'bg-rose-500/10 text-rose-300' : task.priority === 'medium' ? 'bg-amber-500/10 text-amber-300' : 'bg-surface-overlay text-neutral-400')}>{PRIORITY_LABELS[task.priority]}</span>
                                 <div className="flex items-center gap-1">
                                   {canEdit && column.id !== 'todo' && <button onClick={() => void moveTask(task, column.id === 'done' ? 'in_progress' : 'todo')} className="text-neutral-600 hover:text-neutral-200 p-1" title="Mover para trás"><ArrowLeft className="w-3.5 h-3.5" /></button>}
                                   {canEdit && column.id !== 'done' && <button onClick={() => void moveTask(task, column.id === 'todo' ? 'in_progress' : 'done')} className="text-neutral-600 hover:text-[#3ECF8E] p-1" title="Avançar"><ArrowRight className="w-3.5 h-3.5" /></button>}
@@ -1561,11 +1561,11 @@ export const DevTaskList: React.FC = () => {
                             </React.Fragment>
                           ))}
                           {renderDropPlaceholder(column.id, columnTasks.length)}
-                          {columnTasks.length === 0 && !(draggedTask && dropTarget?.columnId === column.id) && <div className="rounded-xl border border-dashed border-[#383838] p-6 text-center text-[11px] text-neutral-600">Nenhum cartão nesta coluna</div>}
+                          {columnTasks.length === 0 && !(draggedTask && dropTarget?.columnId === column.id) && <div className="rounded-xl border border-dashed border-line-default p-6 text-center text-[11px] text-neutral-600">Nenhum cartão nesta coluna</div>}
                         </div>
 
                         {canEdit && (
-                          <button onClick={() => openTaskCreation(column.id)} className="w-full mt-2 inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-[#3d3d3d] px-3 py-2.5 text-xs font-medium text-neutral-500 hover:text-[#3ECF8E] hover:border-[#3ECF8E]/50 hover:bg-[#1d1d1d] transition-colors">
+                          <button onClick={() => openTaskCreation(column.id)} className="w-full mt-2 inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-line-default px-3 py-2.5 text-xs font-medium text-neutral-500 hover:text-[#3ECF8E] hover:border-[#3ECF8E]/50 hover:bg-surface-raised transition-colors">
                             <Plus className="w-3.5 h-3.5" /> Adicionar tarefa
                           </button>
                         )}
@@ -1574,17 +1574,17 @@ export const DevTaskList: React.FC = () => {
                   })}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-[#303030] bg-[#191919] overflow-hidden">
-                  <div className="grid grid-cols-[minmax(0,1fr)_130px_100px_70px] gap-3 px-4 py-3 bg-[#222222] text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                <div className="rounded-2xl border border-line-default bg-surface-card overflow-hidden">
+                  <div className="grid grid-cols-[minmax(0,1fr)_130px_100px_70px] gap-3 px-4 py-3 bg-surface-raised text-[10px] font-bold uppercase tracking-wider text-neutral-500">
                     <span>Cartão</span><span>Status</span><span>Prioridade</span><span className="text-right">Ação</span>
                   </div>
                   {filteredTasks.map((task) => (
-                    <div key={task.id} className="grid grid-cols-[minmax(0,1fr)_130px_100px_70px] gap-3 items-center px-4 py-3 border-t border-[#2d2d2d] hover:bg-[#202020]">
+                    <div key={task.id} className="grid grid-cols-[minmax(0,1fr)_130px_100px_70px] gap-3 items-center px-4 py-3 border-t border-line-default hover:bg-surface-raised">
                       <button onClick={() => openTaskEditor(task)} className="min-w-0 text-left">
                         <span className={'block text-xs font-semibold truncate ' + (task.status === 'done' ? 'line-through text-neutral-500' : 'text-neutral-200')}>{task.title}</span>
                         {task.description && <span className="block text-[10px] text-neutral-600 truncate mt-1">{task.description}</span>}
                       </button>
-                      <select disabled={!canEdit} value={task.status} onChange={(event) => void moveTask(task, event.target.value as TaskStatus)} className="bg-[#111111] border border-[#363636] rounded-md px-2 py-1.5 text-[10px] text-neutral-300 disabled:opacity-50">
+                      <select disabled={!canEdit} value={task.status} onChange={(event) => void moveTask(task, event.target.value as TaskStatus)} className="bg-surface-low border border-line-default rounded-md px-2 py-1.5 text-[10px] text-neutral-300 disabled:opacity-50">
                         <option value="todo">A fazer</option><option value="in_progress">Em andamento</option><option value="done">Concluído</option>
                       </select>
                       <span className={'text-[10px] font-semibold ' + (task.priority === 'high' ? 'text-rose-300' : task.priority === 'medium' ? 'text-amber-300' : 'text-neutral-500')}>{PRIORITY_LABELS[task.priority]}</span>
@@ -1618,13 +1618,13 @@ export const DevTaskList: React.FC = () => {
 
       {showCreateBoard && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-[#1b1b1b] border border-[#383838] p-5">
+          <div className="w-full max-w-md rounded-2xl bg-surface-raised border border-line-default p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">Novo quadro</h2>
               <button onClick={() => setShowCreateBoard(false)} className="text-neutral-400 hover:text-white"><X className="w-5 h-5" /></button>
             </div>
             <p className="text-xs text-neutral-500 mt-1">Você pode criar até {LIMITS.ownedBoards} quadros próprios.</p>
-            <input autoFocus value={newBoardName} onChange={(event) => setNewBoardName(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && void createBoard()} maxLength={80} placeholder="Ex.: Site da empresa" className="mt-5 w-full rounded-xl bg-[#111111] border border-[#363636] px-4 py-3 text-sm text-white placeholder:text-neutral-600 outline-none focus:border-[#777777]" />
+            <input autoFocus value={newBoardName} onChange={(event) => setNewBoardName(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && void createBoard()} maxLength={80} placeholder="Ex.: Site da empresa" className="mt-5 w-full rounded-xl bg-surface-low border border-line-default px-4 py-3 text-sm text-white placeholder:text-neutral-600 outline-none focus:border-line-strong" />
             <div className="flex justify-end gap-2 mt-5">
               <button onClick={() => setShowCreateBoard(false)} className="px-4 py-2 rounded-lg text-sm text-neutral-400 hover:text-white">Cancelar</button>
               <button onClick={() => void createBoard()} disabled={!newBoardName.trim()} className="px-4 py-2 rounded-lg text-sm font-bold bg-[#08572D] text-white disabled:opacity-40">Criar quadro</button>
@@ -1635,8 +1635,8 @@ export const DevTaskList: React.FC = () => {
 
       {showShare && activeBoard && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onMouseDown={(event) => event.target === event.currentTarget && setShowShare(false)}>
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-[#1b1b1b] border border-[#383838] shadow-2xl">
-            <div className="flex items-center justify-between p-5 border-b border-[#303030]">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-raised border border-line-default shadow-2xl">
+            <div className="flex items-center justify-between p-5 border-b border-line-default">
               <div>
                 <div className="flex items-center gap-2 text-[#3ECF8E] text-[10px] font-bold uppercase tracking-[0.2em]"><Users className="w-3.5 h-3.5" /> Equipe do quadro</div>
                 <h2 className="text-lg font-bold text-white mt-1">Compartilhar projeto</h2>
@@ -1644,7 +1644,7 @@ export const DevTaskList: React.FC = () => {
               <button onClick={() => setShowShare(false)} className="text-neutral-500 hover:text-white"><X className="w-5 h-5" /></button>
             </div>
             <div className="p-5 space-y-5">
-              <div className="rounded-xl border border-[#333333] bg-[#151515] p-4">
+              <div className="rounded-xl border border-line-default bg-surface-card p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-white">Link de convite</p>
@@ -1655,7 +1655,7 @@ export const DevTaskList: React.FC = () => {
                 {isOwner ? (
                   <>
                     <div className="mt-4 flex flex-col sm:flex-row gap-2">
-                      <select value={shareRole} onChange={(event) => setShareRole(event.target.value as 'editor' | 'viewer')} className="flex-1 rounded-lg bg-[#111111] border border-[#353535] text-xs text-neutral-300 px-3 py-2.5 outline-none">
+                      <select value={shareRole} onChange={(event) => setShareRole(event.target.value as 'editor' | 'viewer')} className="flex-1 rounded-lg bg-surface-low border border-line-default text-xs text-neutral-300 px-3 py-2.5 outline-none">
                         <option value="editor">Visualizar e editar</option>
                         <option value="viewer">Somente visualizar</option>
                       </select>
@@ -1666,7 +1666,7 @@ export const DevTaskList: React.FC = () => {
                     {activeBoard.share?.active && shareUrl && (
                       <>
                         <div className="flex gap-2 mt-4">
-                          <input readOnly value={shareUrl} className="min-w-0 flex-1 rounded-lg bg-[#101010] border border-[#353535] px-3 py-2.5 text-[10px] text-neutral-300 outline-none" />
+                          <input readOnly value={shareUrl} className="min-w-0 flex-1 rounded-lg bg-surface-low border border-line-default px-3 py-2.5 text-[10px] text-neutral-300 outline-none" />
                           <button onClick={() => void copyShareLink()} className="shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 bg-[#08572D] text-white text-xs font-bold"><Copy className="w-3.5 h-3.5" /> Copiar</button>
                         </div>
                         <p className="text-[10px] text-neutral-500 mt-2">
@@ -1677,7 +1677,7 @@ export const DevTaskList: React.FC = () => {
                     )}
                   </>
                 ) : (
-                  <p className="mt-4 rounded-lg border border-[#303030] bg-[#101010] p-3 text-[11px] leading-relaxed text-neutral-500">
+                  <p className="mt-4 rounded-lg border border-line-default bg-surface-low p-3 text-[11px] leading-relaxed text-neutral-500">
                     Apenas o proprietário pode criar convites. Você está neste projeto como {currentRole === 'editor' ? 'editor' : 'visualizador'}.
                   </p>
                 )}
@@ -1691,8 +1691,8 @@ export const DevTaskList: React.FC = () => {
                 </div>
                 <div className="space-y-2">
                   {Object.values(activeBoard.members || {}).map((member) => (
-                    <div key={member.uid} className="flex items-center gap-3 rounded-xl border border-[#303030] bg-[#171717] px-3 py-2.5">
-                      <div className="w-8 h-8 rounded-full bg-[#292929] border border-[#3d3d3d] flex items-center justify-center text-xs font-bold text-neutral-300">{(member.name || member.email || 'M').slice(0, 1).toUpperCase()}</div>
+                    <div key={member.uid} className="flex items-center gap-3 rounded-xl border border-line-default bg-surface-card px-3 py-2.5">
+                      <div className="w-8 h-8 rounded-full bg-surface-overlay border border-line-default flex items-center justify-center text-xs font-bold text-neutral-300">{(member.name || member.email || 'M').slice(0, 1).toUpperCase()}</div>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-semibold text-neutral-200 truncate">{member.name || 'Membro'} {member.uid === user.uid && <span className="text-neutral-600">(você)</span>}</p>
                         <p className="text-[10px] text-neutral-600 truncate">{member.email || member.uid}</p>
@@ -1701,7 +1701,7 @@ export const DevTaskList: React.FC = () => {
                         <select
                           value={member.role === 'viewer' ? 'viewer' : 'editor'}
                           onChange={(event) => void changeMemberRole(member.uid, event.target.value as 'editor' | 'viewer')}
-                          className="rounded-lg bg-[#101010] border border-[#353535] px-2 py-1.5 text-[10px] text-neutral-300 outline-none"
+                          className="rounded-lg bg-surface-low border border-line-default px-2 py-1.5 text-[10px] text-neutral-300 outline-none"
                           aria-label={'Permissão de ' + (member.name || 'membro')}
                         >
                           <option value="viewer">Só visualizar</option>
@@ -1723,14 +1723,14 @@ export const DevTaskList: React.FC = () => {
 
       {showCreateTask && (
         <div className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" onMouseDown={(event) => event.target === event.currentTarget && setShowCreateTask(false)}>
-          <div className="w-full max-w-md rounded-2xl border border-[#3b3b3b] bg-[#1b1b1b] p-5 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl border border-line-default bg-surface-raised p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.18em] font-bold text-[#3ECF8E]">{showPersonalTodo ? 'To-do pessoal' : 'Projeto'}</p>
                 <h2 className="mt-1 text-lg font-bold text-white">{showPersonalTodo ? 'Nova tarefa pessoal' : 'Novo cartão'}</h2>
                 <p className="mt-1 text-xs text-neutral-500">{showPersonalTodo ? 'Só você poderá ver esta tarefa.' : 'Adicione uma tarefa a esta coluna.'}</p>
               </div>
-              <button onClick={() => setShowCreateTask(false)} className="rounded-lg p-1.5 text-neutral-500 hover:bg-[#292929] hover:text-white"><X className="w-4 h-4" /></button>
+              <button onClick={() => setShowCreateTask(false)} className="rounded-lg p-1.5 text-neutral-500 hover:bg-surface-overlay hover:text-white"><X className="w-4 h-4" /></button>
             </div>
 
             <label className="block mt-5 mb-1.5 text-xs font-semibold text-neutral-300">O que precisa ser feito?</label>
@@ -1741,7 +1741,7 @@ export const DevTaskList: React.FC = () => {
               onKeyDown={(event) => event.key === 'Enter' && createTaskTitle.trim() && void addTask(createTaskStatus)}
               maxLength={LIMITS.taskTitle}
               placeholder="Ex.: Revisar a página inicial"
-              className="w-full rounded-lg border border-[#3b3b3b] bg-[#111111] px-3.5 py-3 text-sm text-white placeholder:text-neutral-600 outline-none focus:border-[#777777]"
+              className="w-full rounded-lg border border-line-default bg-surface-low px-3.5 py-3 text-sm text-white placeholder:text-neutral-600 outline-none focus:border-line-strong"
             />
 
             <label className="block mt-4 mb-1.5 text-xs font-semibold text-neutral-300">Descrição <span className="font-normal text-neutral-600">(opcional)</span></label>
@@ -1751,13 +1751,13 @@ export const DevTaskList: React.FC = () => {
               value={createTaskDescription}
               onChange={(event) => setCreateTaskDescription(event.target.value)}
               placeholder="Um pouco mais de contexto…"
-              className="w-full resize-none rounded-lg border border-[#3b3b3b] bg-[#111111] px-3.5 py-2.5 text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#777777]"
+              className="w-full resize-none rounded-lg border border-line-default bg-surface-low px-3.5 py-2.5 text-xs text-white placeholder:text-neutral-600 outline-none focus:border-line-strong"
             />
 
             {!showPersonalTodo && (
               <>
                 <label className="block mt-4 mb-1.5 text-xs font-semibold text-neutral-300">Coluna</label>
-                <select value={createTaskStatus} onChange={(event) => setCreateTaskStatus(event.target.value as TaskStatus)} className="w-full rounded-lg border border-[#3b3b3b] bg-[#111111] px-3 py-2.5 text-xs text-neutral-200 outline-none">
+                <select value={createTaskStatus} onChange={(event) => setCreateTaskStatus(event.target.value as TaskStatus)} className="w-full rounded-lg border border-line-default bg-surface-low px-3 py-2.5 text-xs text-neutral-200 outline-none">
                   <option value="todo">A fazer</option>
                   <option value="in_progress">Em andamento</option>
                   <option value="done">Concluído</option>
@@ -1783,8 +1783,8 @@ export const DevTaskList: React.FC = () => {
                           ? 'border-rose-400/60 bg-rose-500/10 text-rose-200'
                           : priority.value === 'medium'
                             ? 'border-amber-400/60 bg-amber-500/10 text-amber-200'
-                            : 'border-[#8a8a8a] bg-[#303030] text-white'
-                        : 'border-[#373737] bg-[#141414] text-neutral-400 hover:border-[#5b5b5b]'
+                            : 'border-line-strong bg-surface-overlay text-white'
+                        : 'border-line-default bg-surface-card text-neutral-400 hover:border-line-strong'
                     )}
                   >
                     <span className="block text-xs font-bold">{priority.label}</span>
@@ -1807,7 +1807,7 @@ export const DevTaskList: React.FC = () => {
 
       {editingTask && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-[#1b1b1b] border border-[#383838] p-5">
+          <div className="w-full max-w-md rounded-2xl bg-surface-raised border border-line-default p-5">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.2em] text-[#3ECF8E] font-bold">Cartão</p>
@@ -1816,11 +1816,11 @@ export const DevTaskList: React.FC = () => {
               <button onClick={() => setEditingTask(null)} className="text-neutral-500 hover:text-white"><X className="w-5 h-5" /></button>
             </div>
             <label className="block text-[11px] text-neutral-400 mt-5 mb-1.5">Título</label>
-            <input autoFocus maxLength={LIMITS.taskTitle} value={editTitle} onChange={(event) => setEditTitle(event.target.value)} className="w-full rounded-lg bg-[#111111] border border-[#353535] px-3 py-2.5 text-sm text-white outline-none focus:border-[#777777]" />
+            <input autoFocus maxLength={LIMITS.taskTitle} value={editTitle} onChange={(event) => setEditTitle(event.target.value)} className="w-full rounded-lg bg-surface-low border border-line-default px-3 py-2.5 text-sm text-white outline-none focus:border-line-strong" />
             <label className="block text-[11px] text-neutral-400 mt-4 mb-1.5">Descrição (opcional)</label>
-            <textarea maxLength={LIMITS.taskDescription} rows={4} value={editDescription} onChange={(event) => setEditDescription(event.target.value)} placeholder="Detalhes desta tarefa…" className="w-full resize-none rounded-lg bg-[#111111] border border-[#353535] px-3 py-2.5 text-xs text-white placeholder:text-neutral-600 outline-none focus:border-[#777777]" />
+            <textarea maxLength={LIMITS.taskDescription} rows={4} value={editDescription} onChange={(event) => setEditDescription(event.target.value)} placeholder="Detalhes desta tarefa…" className="w-full resize-none rounded-lg bg-surface-low border border-line-default px-3 py-2.5 text-xs text-white placeholder:text-neutral-600 outline-none focus:border-line-strong" />
             <label className="block text-[11px] text-neutral-400 mt-4 mb-1.5">Prioridade</label>
-            <select value={editPriority} onChange={(event) => setEditPriority(event.target.value as TaskPriority)} className="w-full rounded-lg bg-[#111111] border border-[#353535] px-3 py-2.5 text-xs text-neutral-200 outline-none">
+            <select value={editPriority} onChange={(event) => setEditPriority(event.target.value as TaskPriority)} className="w-full rounded-lg bg-surface-low border border-line-default px-3 py-2.5 text-xs text-neutral-200 outline-none">
               <option value="low">Baixa</option><option value="medium">Média</option><option value="high">Alta</option>
             </select>
             <div className="flex justify-end gap-2 mt-5">

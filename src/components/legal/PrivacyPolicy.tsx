@@ -8,7 +8,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 );
 
 export const PrivacyPolicy: React.FC = () => (
-  <article className="mx-auto max-w-4xl space-y-8 rounded-2xl border border-white/10 bg-[#151815] p-5 sm:p-8">
+  <article className="mx-auto max-w-4xl space-y-8 rounded-2xl border border-white/10 bg-surface-card p-5 sm:p-8">
     <header className="space-y-2 border-b border-white/10 pb-6">
       <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#3ECF8E]">ForgeDevWorks · Privacidade</p>
       <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">Política de Privacidade e Termos de Uso</h1>

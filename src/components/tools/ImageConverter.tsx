@@ -263,7 +263,7 @@ export const ImageConverter: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-800/60 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line-default pb-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
             Conversor de Imagens
@@ -278,7 +278,7 @@ export const ImageConverter: React.FC = () => {
       {items.length === 0 ? (
         <div
           onClick={() => fileInputRef.current?.click()}
-          className="cursor-pointer flex flex-col items-center justify-center p-10 border-2 border-dashed border-neutral-800/80 rounded-2xl bg-neutral-900/30 hover:border-neutral-700 hover:bg-neutral-900/50 transition-all text-center"
+          className="cursor-pointer flex flex-col items-center justify-center p-10 border-2 border-dashed border-line-default rounded-2xl bg-surface-card hover:border-line-strong hover:bg-surface-card transition-all text-center"
         >
           <input
             ref={fileInputRef}
@@ -288,7 +288,7 @@ export const ImageConverter: React.FC = () => {
             className="hidden"
             onChange={(e) => e.target.files && handleFilesSelected(e.target.files)}
           />
-          <div className="h-12 w-12 rounded-full bg-neutral-800 text-[#3ECF8E] flex items-center justify-center mb-3 border border-neutral-700/60">
+          <div className="h-12 w-12 rounded-full bg-surface-raised text-[#3ECF8E] flex items-center justify-center mb-3 border border-line-strong">
             <UploadCloud className="h-6 w-6" />
           </div>
           <h3 className="text-base font-semibold text-white">
@@ -313,7 +313,7 @@ export const ImageConverter: React.FC = () => {
       ) : (
         <div className="space-y-6">
           {/* Advanced Options Bar */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-5 rounded-xl bg-neutral-900/60 border border-neutral-800">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-5 rounded-xl bg-surface-card border border-line-default">
             {/* Format Selector */}
             <div className="space-y-1.5">
               <label className="block text-xs font-medium text-neutral-300">
@@ -327,7 +327,7 @@ export const ImageConverter: React.FC = () => {
                     className={`py-1.5 text-xs font-semibold rounded-lg uppercase transition-colors ${
                       targetFormat === f.id
                         ? 'bg-[#08572D] text-white'
-                        : 'bg-neutral-950 text-neutral-400 border border-neutral-800 hover:text-white'
+                        : 'bg-surface-low text-neutral-400 border border-line-default hover:text-white'
                     }`}
                   >
                     {f.name}
@@ -344,7 +344,7 @@ export const ImageConverter: React.FC = () => {
               <select
                 value={dimensionPreset}
                 onChange={(e) => setDimensionPreset(e.target.value as any)}
-                className="w-full px-3 py-2 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-white focus:outline-none focus:border-[#3ECF8E]"
+                className="w-full px-3 py-2 text-xs bg-surface-low border border-line-default rounded-lg text-white focus:outline-none focus:border-[#3ECF8E]"
               >
                 <option value="original">Original (Preservar)</option>
                 <option value="favicon">Favicon (32x32 px)</option>
@@ -363,7 +363,7 @@ export const ImageConverter: React.FC = () => {
               <select
                 value={colorFilter}
                 onChange={(e) => setColorFilter(e.target.value as any)}
-                className="w-full px-3 py-2 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-white focus:outline-none focus:border-[#3ECF8E]"
+                className="w-full px-3 py-2 text-xs bg-surface-low border border-line-default rounded-lg text-white focus:outline-none focus:border-[#3ECF8E]"
               >
                 <option value="none">Normal (Sem Filtro)</option>
                 <option value="grayscale">Preto e Branco (Grayscale)</option>
@@ -405,14 +405,14 @@ export const ImageConverter: React.FC = () => {
           </div>
 
           {/* List of Files */}
-          <div className="rounded-xl border border-neutral-800 bg-neutral-900/30 overflow-hidden divide-y divide-neutral-800/60">
+          <div className="rounded-xl border border-line-default bg-surface-card overflow-hidden divide-y divide-neutral-800/60">
             {items.map((item) => (
               <div
                 key={item.id}
-                className="p-4 flex flex-col sm:flex-row items-center justify-between gap-4 hover:bg-neutral-900/50 transition-colors"
+                className="p-4 flex flex-col sm:flex-row items-center justify-between gap-4 hover:bg-surface-card transition-colors"
               >
                 <div className="flex items-center gap-3 w-full sm:w-auto">
-                  <div className="h-12 w-14 rounded bg-neutral-950 border border-neutral-800 overflow-hidden flex items-center justify-center shrink-0">
+                  <div className="h-12 w-14 rounded bg-surface-low border border-line-default overflow-hidden flex items-center justify-center shrink-0">
                     <img
                       src={item.convertedUrl || item.previewUrl}
                       alt={item.originalName}

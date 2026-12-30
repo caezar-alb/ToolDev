@@ -6,7 +6,7 @@ interface FooterProps {
 }
 
 export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => (
-  <footer className="mt-20 border-t border-[#222222] bg-[#111111] py-8 text-xs text-neutral-400">
+  <footer className="mt-20 border-t border-line-subtle bg-surface-canvas py-8 text-xs text-neutral-400">
     <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-8">
       <a href="/" onClick={(event) => { event.preventDefault(); onSelectTab('dashboard'); }} className="flex items-center gap-3 transition-opacity hover:opacity-80" title="ForgeDevWorks">
         <img src="/assets/aistudio/ForgeDrv-removebg-preview_7252c80d.png" alt="ForgeDevWorks" draggable={false} className="h-9 w-auto object-contain sm:h-11" />

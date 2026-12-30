@@ -89,7 +89,7 @@ export const ImageCompressor: React.FC = () => {
       {!file ? (
         <div
           onClick={() => fileInputRef.current?.click()}
-          className="cursor-pointer flex flex-col items-center justify-center p-12 border-2 border-dashed border-neutral-800 rounded-xl bg-neutral-900/40 hover:border-neutral-700 hover:bg-neutral-900/60 transition-all text-center"
+          className="cursor-pointer flex flex-col items-center justify-center p-12 border-2 border-dashed border-line-default rounded-xl bg-surface-card hover:border-line-strong hover:bg-surface-card transition-all text-center"
         >
           <input
             ref={fileInputRef}
@@ -98,7 +98,7 @@ export const ImageCompressor: React.FC = () => {
             className="hidden"
             onChange={(e) => e.target.files?.[0] && handleFileChange(e.target.files[0])}
           />
-          <div className="h-12 w-12 rounded-full bg-neutral-800 flex items-center justify-center text-[#3ECF8E] mb-3">
+          <div className="h-12 w-12 rounded-full bg-surface-raised flex items-center justify-center text-[#3ECF8E] mb-3">
             <UploadCloud className="h-6 w-6" />
           </div>
           <h3 className="text-sm font-semibold text-white">
@@ -123,7 +123,7 @@ export const ImageCompressor: React.FC = () => {
       ) : (
         <div className="space-y-6">
           {/* Controls Bar */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-5 rounded-xl bg-neutral-900/50 border border-neutral-800">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-5 rounded-xl bg-surface-card border border-line-default">
             <div>
               <div className="flex justify-between text-xs mb-1.5">
                 <span className="font-medium text-neutral-300">Qualidade de compressão</span>
@@ -156,7 +156,7 @@ export const ImageCompressor: React.FC = () => {
                 value={maxWidth}
                 onChange={(e) => setMaxWidth(parseInt(e.target.value) || 0)}
                 placeholder="Ex: 1920"
-                className="w-full px-3 py-1.5 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-white font-mono focus:outline-none focus:border-[#3ECF8E]"
+                className="w-full px-3 py-1.5 text-xs bg-surface-low border border-line-default rounded-lg text-white font-mono focus:outline-none focus:border-[#3ECF8E]"
               />
               <div className="flex items-center gap-2 mt-1.5">
                 <label className="flex items-center gap-1.5 text-[11px] text-neutral-400 cursor-pointer">
@@ -164,7 +164,7 @@ export const ImageCompressor: React.FC = () => {
                     type="checkbox"
                     checked={maintainAspect}
                     onChange={(e) => setMaintainAspect(e.target.checked)}
-                    className="rounded border-neutral-800 bg-neutral-950 text-[#3ECF8E] focus:ring-0"
+                    className="rounded border-line-default bg-surface-low text-[#3ECF8E] focus:ring-0"
                   />
                   <span>Travar proporção (Aspect Ratio)</span>
                 </label>
@@ -217,12 +217,12 @@ export const ImageCompressor: React.FC = () => {
 
           {/* Visual Preview */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="p-4 rounded-xl bg-neutral-900/30 border border-neutral-800 space-y-2">
+            <div className="p-4 rounded-xl bg-surface-card border border-line-default space-y-2">
               <div className="flex items-center justify-between text-xs text-neutral-300">
                 <span className="font-semibold">Original</span>
                 <span className="font-mono text-neutral-400">{formatBytes(file.size)}</span>
               </div>
-              <div className="aspect-video w-full rounded-lg bg-neutral-950 border border-neutral-800 overflow-hidden flex items-center justify-center">
+              <div className="aspect-video w-full rounded-lg bg-surface-low border border-line-default overflow-hidden flex items-center justify-center">
                 {previewUrl && <img src={previewUrl} alt="Original" className="max-h-full max-w-full object-contain" />}
               </div>
               <div className="text-[11px] text-neutral-500 font-mono flex justify-between">
@@ -231,12 +231,12 @@ export const ImageCompressor: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-neutral-900/30 border border-neutral-800 space-y-2">
+            <div className="p-4 rounded-xl bg-surface-card border border-line-default space-y-2">
               <div className="flex items-center justify-between text-xs text-emerald-400">
                 <span className="font-semibold">Comprimida (WebP)</span>
                 {compressedBlob && <span className="font-mono font-semibold">{formatBytes(compressedBlob.size)}</span>}
               </div>
-              <div className="aspect-video w-full rounded-lg bg-neutral-950 border border-neutral-800 overflow-hidden flex items-center justify-center">
+              <div className="aspect-video w-full rounded-lg bg-surface-low border border-line-default overflow-hidden flex items-center justify-center">
                 {compressedUrl ? (
                   <img src={compressedUrl} alt="Comprimida" className="max-h-full max-w-full object-contain" />
                 ) : (

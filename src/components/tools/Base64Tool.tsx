@@ -27,7 +27,7 @@ export const Base64Tool: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4 rounded-xl border border-neutral-800 bg-neutral-900/40 p-5">
+    <div className="space-y-4 rounded-xl border border-line-default bg-surface-card p-5">
       <div>
         <h3 className="text-sm font-semibold text-white flex items-center gap-2">
           <FileCode className="h-4 w-4 text-[#3ECF8E]" />
@@ -41,7 +41,7 @@ export const Base64Tool: React.FC = () => {
       {!dataUri ? (
         <div
           onClick={() => fileInputRef.current?.click()}
-          className="cursor-pointer flex flex-col items-center justify-center p-8 border border-dashed border-neutral-800 rounded-lg bg-neutral-950/60 hover:border-neutral-700 text-center"
+          className="cursor-pointer flex flex-col items-center justify-center p-8 border border-dashed border-line-default rounded-lg bg-surface-low hover:border-line-strong text-center"
         >
           <input
             ref={fileInputRef}
@@ -80,7 +80,7 @@ export const Base64Tool: React.FC = () => {
               readOnly
               value={dataUri}
               rows={4}
-              className="w-full p-3 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-neutral-300 font-mono resize-none"
+              className="w-full p-3 text-xs bg-surface-low border border-line-default rounded-lg text-neutral-300 font-mono resize-none"
             />
             <button
               onClick={handleCopy}

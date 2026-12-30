@@ -50,16 +50,16 @@ export const AIKeyHelp: React.FC = () => (
 
     <div className="grid gap-4 md:grid-cols-2">
       {guides.map((guide, index) => (
-        <section key={guide.id} className="rounded-2xl border border-[#2b332e] bg-[#181b19] p-5 sm:p-6">
-          <div className="flex items-center gap-3"><div className={'flex h-11 w-11 items-center justify-center rounded-xl border border-[#343c36] bg-[#111412] text-2xl ' + guide.color}><img src={PROVIDER_LOGOS[guide.id]} alt={guide.name + " logo"} className="h-6 w-6 object-contain" loading="lazy" /></div><div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#3ECF8E]">Provedor 0{index + 1}</p><h2 className="text-base font-black text-white">{guide.name}</h2></div></div>
-          <ol className="mt-5 space-y-3">{guide.steps.map((step, i) => <li key={i} className="flex gap-3 text-xs leading-5 text-neutral-300"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#252c27] text-[10px] font-bold text-[#3ECF8E]">{i + 1}</span><span>{step}</span></li>)}</ol>
-          <p className="mt-4 rounded-xl border border-[#343a36] bg-[#111412] p-3 text-[11px] leading-5 text-neutral-400">{guide.note}</p>
+        <section key={guide.id} className="rounded-2xl border border-line-default bg-surface-raised p-5 sm:p-6">
+          <div className="flex items-center gap-3"><div className={'flex h-11 w-11 items-center justify-center rounded-xl border border-line-default bg-surface-card text-2xl ' + guide.color}><img src={PROVIDER_LOGOS[guide.id]} alt={guide.name + " logo"} className="h-6 w-6 object-contain" loading="lazy" /></div><div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#3ECF8E]">Provedor 0{index + 1}</p><h2 className="text-base font-black text-white">{guide.name}</h2></div></div>
+          <ol className="mt-5 space-y-3">{guide.steps.map((step, i) => <li key={i} className="flex gap-3 text-xs leading-5 text-neutral-300"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface-overlay text-[10px] font-bold text-[#3ECF8E]">{i + 1}</span><span>{step}</span></li>)}</ol>
+          <p className="mt-4 rounded-xl border border-line-default bg-surface-card p-3 text-[11px] leading-5 text-neutral-400">{guide.note}</p>
           <a href={guide.url} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-[#3ECF8E] transition hover:text-white">{guide.label}<ExternalLink className="h-3.5 w-3.5" /></a>
         </section>
       ))}
     </div>
 
-    <section className="rounded-2xl border border-[#2b332e] bg-[#181b19] p-5 sm:p-6">
+    <section className="rounded-2xl border border-line-default bg-surface-raised p-5 sm:p-6">
       <div className="flex items-center gap-3"><ShieldCheck className="h-5 w-5 text-[#3ECF8E]" /><h2 className="text-base font-black text-white">Cuidados com sua chave</h2></div>
       <ul className="mt-4 grid gap-3 text-xs leading-5 text-neutral-400 sm:grid-cols-2">
         <li className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#00e676]" /> Nunca compartilhe sua chave em mensagens, prints, repositórios ou códigos públicos.</li>

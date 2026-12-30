@@ -76,7 +76,7 @@ export const JsonFormatter: React.FC = () => {
       </div>
 
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-neutral-900/60 border border-neutral-800">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-card border border-line-default">
         <div className="flex items-center gap-2">
           <button
             onClick={handleFormat}
@@ -87,19 +87,19 @@ export const JsonFormatter: React.FC = () => {
           </button>
           <button
             onClick={handleMinify}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-neutral-800 hover:bg-neutral-700 rounded-lg transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-300 bg-surface-raised hover:bg-surface-overlay rounded-lg transition-colors"
           >
             <Minimize2 className="h-3.5 w-3.5" />
             <span>Minificar</span>
           </button>
-          <div className="h-4 w-px bg-neutral-800 mx-1" />
+          <div className="h-4 w-px bg-surface-raised mx-1" />
           <select
             value={indent}
             onChange={(e) => {
               setIndent(parseInt(e.target.value));
               setTimeout(handleFormat, 0);
             }}
-            className="px-2.5 py-1.5 text-xs bg-neutral-950 border border-neutral-800 rounded-lg text-neutral-300 focus:outline-none"
+            className="px-2.5 py-1.5 text-xs bg-surface-low border border-line-default rounded-lg text-neutral-300 focus:outline-none"
           >
             <option value={2}>2 espaços</option>
             <option value={4}>4 espaços</option>
@@ -120,7 +120,7 @@ export const JsonFormatter: React.FC = () => {
           </button>
           <button
             onClick={handleCopy}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-200 bg-neutral-800 hover:bg-neutral-700 rounded-lg transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-200 bg-surface-raised hover:bg-surface-overlay rounded-lg transition-colors"
           >
             {copied ? (
               <>
@@ -148,8 +148,8 @@ export const JsonFormatter: React.FC = () => {
       )}
 
       {/* Editor Area */}
-      <div className="rounded-xl border border-neutral-800 bg-neutral-950 overflow-hidden shadow-sm">
-        <div className="flex items-center justify-between border-b border-neutral-800/80 px-4 py-2 bg-neutral-900/40 text-xs text-neutral-400">
+      <div className="rounded-xl border border-line-default bg-surface-low overflow-hidden shadow-sm">
+        <div className="flex items-center justify-between border-b border-line-default px-4 py-2 bg-surface-card text-xs text-neutral-400">
           <div className="flex items-center gap-2">
             <FileCode className="h-3.5 w-3.5 text-[#3ECF8E]" />
             <span className="font-mono">payload.json</span>

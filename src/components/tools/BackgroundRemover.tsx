@@ -211,20 +211,18 @@ export const BackgroundRemover: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12 text-neutral-100">
-      <section className="rounded-3xl border border-[#26372d] bg-gradient-to-br from-[#14251c] to-[#111] p-7 sm:p-9">
+      <section>
         <div className="flex items-center gap-3 text-[#3ECF8E]">
           <Sparkles className="h-5 w-5" />
           <span className="text-xs font-bold uppercase tracking-[.16em]">Processamento local</span>
         </div>
-        <h1 className="mt-4 text-3xl font-black text-white sm:text-4xl">Removedor de fundo</h1>
+        <h1 className="mt-3 text-3xl font-black text-white sm:text-4xl">Removedor de fundo</h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-400">
-          Remova o fundo com um modelo ISNet quantizado INT8 de aproximadamente 42 MiB.
-          A imagem é reduzida para até 1024 px durante a análise, e o resultado mantém
-          a resolução original. Na primeira vez, o modelo é baixado e armazenado em cache.
+          Remova o fundo no próprio dispositivo. O modelo é baixado na primeira utilização.
         </p>
       </section>
 
-      <section className="rounded-2xl border border-[#292f2b] bg-[#181a19] p-5 sm:p-7">
+      <section className="rounded-2xl border border-line-default bg-surface-card p-5 sm:p-7">
         <input
           type="file"
           accept="image/png,image/jpeg,image/webp"
@@ -235,7 +233,7 @@ export const BackgroundRemover: React.FC = () => {
         {!sourceUrl ? (
           <label
             htmlFor="bg-remover-input"
-            className="flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#3b4c40] bg-[#111413] text-center hover:border-[#3ECF8E]/60"
+            className="flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-line-default bg-surface-card text-center hover:border-[#3ECF8E]/60"
           >
             <ImagePlus className="h-9 w-9 text-[#3ECF8E]" />
             <span className="mt-4 text-sm font-bold text-white">Escolha uma imagem</span>
@@ -243,8 +241,8 @@ export const BackgroundRemover: React.FC = () => {
           </label>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="overflow-hidden rounded-xl border border-[#303833] bg-[#101311]">
-              <div className="flex items-center justify-between border-b border-[#303833] px-3 py-2">
+            <div className="overflow-hidden rounded-xl border border-line-default bg-surface-card">
+              <div className="flex items-center justify-between border-b border-line-default px-3 py-2">
                 <span className="text-xs font-bold">Original</span>
                 <button
                   onClick={() => {
@@ -261,8 +259,8 @@ export const BackgroundRemover: React.FC = () => {
               </div>
               <img src={sourceUrl} alt="Imagem original" className="h-72 w-full object-contain" />
             </div>
-            <div className="overflow-hidden rounded-xl border border-[#303833] bg-[#101311]">
-              <div className="border-b border-[#303833] px-3 py-2 text-xs font-bold">Resultado transparente</div>
+            <div className="overflow-hidden rounded-xl border border-line-default bg-surface-card">
+              <div className="border-b border-line-default px-3 py-2 text-xs font-bold">Resultado transparente</div>
               {resultUrl ? (
                 <img
                   src={resultUrl}
@@ -306,7 +304,7 @@ export const BackgroundRemover: React.FC = () => {
         )}
       </section>
 
-      <div className="flex items-start gap-3 rounded-xl border border-[#303833] bg-[#141816] p-4 text-[11px] leading-5 text-neutral-400">
+      <div className="flex items-start gap-3 rounded-xl border border-line-default bg-surface-card p-4 text-[11px] leading-5 text-neutral-400">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#3ECF8E]" />
         <p>
           A imagem é processada no seu dispositivo e não é enviada ao servidor. O modelo é INT8

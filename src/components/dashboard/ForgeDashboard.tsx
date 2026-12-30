@@ -96,12 +96,12 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
       key={tool.id}
       href={TOOL_ROUTES[tool.id]?.canonicalPath || '/'}
       onClick={(event) => { event.preventDefault(); onSelectTab(tool.id); }}
-      className={`group flex h-full min-h-[220px] flex-col items-start rounded-xl border border-[#2a2a2a] bg-[#1a1a1a] p-5 text-left text-[#f5f5f5] no-underline transition-colors duration-200 hover:border-[#414141] hover:bg-[#1d1d1d] sm:p-6 ${
+      className={`group flex h-full min-h-[220px] flex-col items-start rounded-xl border border-line-subtle bg-surface-raised p-5 text-left text-[#f5f5f5] no-underline transition-colors duration-200 hover:border-line-default hover:bg-surface-raised sm:p-6 ${
         featured ? 'sm:min-h-[250px] sm:p-7' : ''
       }`}
     >
       <div className="flex w-full items-center justify-between">
-        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#203027] text-[#3ECF8E] [&_svg]:h-[19px] [&_svg]:w-[19px]">{tool.icon}</span>
+        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-overlay text-[#3ECF8E] [&_svg]:h-[19px] [&_svg]:w-[19px]">{tool.icon}</span>
         {tool.badge && <span className="text-[10px] font-medium tracking-[0.12em] text-neutral-500">{tool.badge}</span>}
       </div>
       <div className="flex-1" />
@@ -129,13 +129,13 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
                   onChange={(event) => setSearchQuery(event.target.value)}
                   placeholder="Buscar ferramenta..."
                   aria-label="Buscar ferramenta"
-                  className="w-full rounded-lg border border-[#2a2a2a] bg-[#181818] py-3 pl-11 pr-16 text-sm text-white outline-none transition focus:border-[#414141]"
+                  className="w-full rounded-lg border border-line-subtle bg-surface-card py-3 pl-11 pr-16 text-sm text-white outline-none transition focus:border-line-default"
                 />
-                <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-[#333] px-1.5 py-0.5 text-[10px] text-neutral-500">⌘K</kbd>
+                <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-line-default px-1.5 py-0.5 text-[10px] text-neutral-500">⌘K</kbd>
               </label>
             </div>
 
-            <div className="mt-12 flex flex-col gap-4 border-b border-[#242424] pb-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-12 flex flex-col gap-4 border-b border-line-subtle pb-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-[10px] font-semibold tracking-[0.14em] text-neutral-500">
                 {filteredTools.length} {filteredTools.length === 1 ? 'FERRAMENTA' : 'FERRAMENTAS'}
               </p>
@@ -149,7 +149,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
                       onClick={() => setActiveFilter(filter.id)}
                       aria-pressed={active}
                       className={`rounded-md border px-3 py-1.5 text-xs transition ${
-                        active ? 'border-[#3a3a3a] bg-[#202020] text-white' : 'border-transparent text-neutral-500 hover:text-neutral-300'
+                        active ? 'border-line-default bg-surface-raised text-white' : 'border-transparent text-neutral-500 hover:text-neutral-300'
                       }`}
                     >
                       {filter.label}
@@ -197,7 +197,7 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
                 {recentTools.map((tool) => renderToolCard(tool))}
               </div>
             ) : (
-              <p className="mt-10 rounded-lg border border-[#2a2a2a] bg-[#1a1a1a] p-5 text-sm text-neutral-500">As ferramentas que você abrir aparecerão aqui.</p>
+              <p className="mt-10 rounded-lg border border-line-subtle bg-surface-raised p-5 text-sm text-neutral-500">As ferramentas que você abrir aparecerão aqui.</p>
             )}
           </section>
         )}
@@ -207,8 +207,8 @@ export const ForgeDashboard: React.FC<ForgeDashboardProps> = ({
             <p className="text-sm font-medium text-neutral-500">Personalize seu fluxo</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Integrações</h1>
             <p className="mt-3 text-sm text-neutral-400">Conecte seus provedores para usar suas próprias chaves de API.</p>
-            <div className="mt-10 max-w-2xl rounded-xl border border-[#2a2a2a] bg-[#1a1a1a] p-6 sm:p-8">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#203027] text-[#3ECF8E]"><WandSparkles className="h-5 w-5" /></div>
+            <div className="mt-10 max-w-2xl rounded-xl border border-line-subtle bg-surface-raised p-6 sm:p-8">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-overlay text-[#3ECF8E]"><WandSparkles className="h-5 w-5" /></div>
               <h2 className="mt-6 text-lg font-semibold text-white">Provedor de IA</h2>
               <p className="mt-2 max-w-lg text-sm leading-relaxed text-neutral-400">Conecte OpenAI, Grok, Gemini ou Claude. Sua chave fica protegida e pode ser removida quando quiser.</p>
               <UserAIConnect

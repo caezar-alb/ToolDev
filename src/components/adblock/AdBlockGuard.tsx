@@ -295,11 +295,11 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
     return (
       <div
         id="forgedev-adblock-enforcer"
-        className="fixed inset-0 z-[999999] flex items-center justify-center bg-[#0b0d0c] px-5"
+        className="fixed inset-0 z-[999999] flex items-center justify-center bg-surface-low px-5"
         role="status"
         aria-live="polite"
       >
-        <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-white/10 bg-[#141715] px-7 py-9 text-center shadow-2xl">
+        <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-white/10 bg-surface-card px-7 py-9 text-center shadow-2xl">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#3ECF8E]/20 bg-[#08572D]/10 text-[#3ECF8E]">
             <RefreshCw className="h-5 w-5 animate-spin" />
           </div>
@@ -328,11 +328,11 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
   return (
     <div
       id="forgedev-adblock-enforcer"
-      className="fixed inset-0 z-[999999] flex items-center justify-center overflow-y-auto bg-[#0b0d0c] px-4 py-6 sm:px-6"
+      className="fixed inset-0 z-[999999] flex items-center justify-center overflow-y-auto bg-surface-low px-4 py-6 sm:px-6"
       style={{ isolation: 'isolate' }}
     >
       <section
-        className="my-auto w-full max-w-xl rounded-2xl border border-white/10 bg-[#141715] p-5 text-neutral-100 shadow-2xl sm:p-7"
+        className="my-auto w-full max-w-xl rounded-2xl border border-white/10 bg-surface-card p-5 text-neutral-100 shadow-2xl sm:p-7"
         role="dialog"
         aria-modal="true"
         aria-labelledby="adblock-title"
@@ -387,7 +387,7 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
                 className={`rounded-lg border px-2.5 py-2.5 text-xs font-medium transition-colors ${
                   activeGuideTab === index
                     ? 'border-[#3ECF8E]/40 bg-[#08572D]/10 text-[#3ECF8E]'
-                    : 'border-white/10 bg-[#101311] text-neutral-400 hover:border-white/20 hover:text-neutral-200'
+                    : 'border-white/10 bg-surface-card text-neutral-400 hover:border-white/20 hover:text-neutral-200'
                 }`}
               >
                 {guide.name}
@@ -395,7 +395,7 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
             ))}
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-[#101311] px-4 py-4">
+          <div className="rounded-xl border border-white/10 bg-surface-card px-4 py-4">
             <ol className="list-decimal space-y-2.5 pl-4 text-xs leading-relaxed text-neutral-300 marker:font-semibold marker:text-[#3ECF8E]">
               {selectedGuide.steps.map((step, index) => (
                 <li key={index}>{step}</li>

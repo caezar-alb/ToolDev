@@ -221,7 +221,7 @@ export default function App() {
   return (
     <AuthProvider>
       <AdBlockGuard>
-        <div className="min-h-screen relative flex flex-col bg-[#111111] text-neutral-100 selection:bg-[#08572D]/20 selection:text-[#3ECF8E]">
+        <div className="min-h-screen relative flex flex-col bg-surface-canvas text-neutral-100 selection:bg-[#08572D]/20 selection:text-[#3ECF8E]">
           {/* Top Header with Sign In / Sign Up in top right */}
           <Header
             currentTab={currentTab}
@@ -238,7 +238,7 @@ export default function App() {
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[560px]"
               style={{
-                backgroundImage: 'linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)',
+                backgroundImage: 'linear-gradient(to right, rgba(255,255,255,0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.02) 1px, transparent 1px)',
                 backgroundSize: '48px 48px',
                 maskImage: 'linear-gradient(to bottom, black 0%, rgba(0,0,0,0.75) 38%, transparent 100%)',
                 WebkitMaskImage: 'linear-gradient(to bottom, black 0%, rgba(0,0,0,0.75) 38%, transparent 100%)',
@@ -306,15 +306,15 @@ export default function App() {
           <PrivacyAcceptanceGate />
           {exitConfirmationOpen && (
             <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4">
-              <section role="dialog" aria-modal="true" aria-labelledby="council-exit-title" aria-describedby="council-exit-message" className="w-full max-w-md rounded-2xl border border-[#343a36] bg-[#171917] p-6 shadow-2xl">
+              <section role="dialog" aria-modal="true" aria-labelledby="council-exit-title" aria-describedby="council-exit-message" className="w-full max-w-md rounded-2xl border border-line-default bg-surface-card p-6 shadow-2xl">
                 <h2 id="council-exit-title" className="text-xl font-semibold text-white">Sair do Salão do Júri?</h2>
                 <p id="council-exit-message" className="mt-3 text-sm leading-6 text-neutral-300">
                   Esta avaliação será perdida ao sair da ferramenta. Deseja baixar uma cópia antes de continuar?
                 </p>
                 {exitDownloadError && <p role="alert" className="mt-3 text-sm text-red-200">{exitDownloadError}</p>}
                 <div className="mt-6 flex flex-wrap justify-end gap-2">
-                  <button type="button" onClick={continuePendingNavigation} className="min-h-11 rounded-lg border border-[#343a36] px-4 py-2 text-sm font-semibold text-neutral-200 transition hover:bg-[#242824] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">OK</button>
-                  <button type="button" onClick={cancelExitConfirmation} autoFocus className="min-h-11 rounded-lg border border-[#343a36] px-4 py-2 text-sm font-semibold text-neutral-200 transition hover:bg-[#242824] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">Cancelar</button>
+                  <button type="button" onClick={continuePendingNavigation} className="min-h-11 rounded-lg border border-line-default px-4 py-2 text-sm font-semibold text-neutral-200 transition hover:bg-surface-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">OK</button>
+                  <button type="button" onClick={cancelExitConfirmation} autoFocus className="min-h-11 rounded-lg border border-line-default px-4 py-2 text-sm font-semibold text-neutral-200 transition hover:bg-surface-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E]">Cancelar</button>
                   <button type="button" onClick={() => void downloadAndContinue()} disabled={exitDownloadPending} className="min-h-11 rounded-lg bg-[#08572D] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#0B713A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3ECF8E] disabled:cursor-wait disabled:opacity-70">Fazer download</button>
                 </div>
               </section>
