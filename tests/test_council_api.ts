@@ -4,6 +4,7 @@ import { getBrasiliaDayBounds, onRequestPost } from "../functions/api/council";
 const originalFetch = globalThis.fetch;
 const FIREBASE_UID = "verified-council-user";
 const ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const VALID_PROJECT_DESCRIPTION = "Aplicativo para organizar tarefas. Equipes pequenas precisam de um sistema que reduz retrabalho e facilita o planejamento.";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -144,7 +145,10 @@ async function testDailyLimitReturns429WithBrasiliaRenewal() {
   };
   try {
     const response = await onRequestPost({
-      request: request({ descricao: "Projeto", tipo: null }),
+      request: request({
+        descricao: VALID_PROJECT_DESCRIPTION,
+        tipo: null,
+      }),
       env: { GROQ_API_KEY: "server-groq-key", FORGE_USAGE_DB: database },
     });
     const data = await response.json() as { error?: string; resetAt?: string; resetAtBrasilia?: string };
@@ -179,7 +183,7 @@ async function testSuccessfulResponseUsesGroqPromptAndLogsUsage() {
   };
   try {
     const response = await onRequestPost({
-      request: request({ descricao: "Aplicativo para organizar tarefas.", tipo: "software" }),
+      request: request({ descricao: VALID_PROJECT_DESCRIPTION, tipo: "software" }),
       env: { GROQ_API_KEY: "server-groq-key", FORGE_USAGE_DB: database },
     });
     const data = await response.json() as { resposta?: string };
@@ -209,7 +213,7 @@ async function testProvider429Returns503WithoutLogging() {
   };
   try {
     const response = await onRequestPost({
-      request: request({ descricao: "Projeto", tipo: "outro" }),
+      request: request({ descricao: VALID_PROJECT_DESCRIPTION, tipo: "outro" }),
       env: { GROQ_API_KEY: "server-groq-key", FORGE_USAGE_DB: database },
     });
     const data = await response.json() as { error?: string };
@@ -232,7 +236,7 @@ async function testUnformattedProviderResponseReturns502WithoutLogging() {
   };
   try {
     const response = await onRequestPost({
-      request: request({ descricao: "Projeto", tipo: null }),
+      request: request({ descricao: VALID_PROJECT_DESCRIPTION, tipo: null }),
       env: { GROQ_API_KEY: "server-groq-key", FORGE_USAGE_DB: database },
     });
     assert(response.status === 502, "A response without choices[0].message.content must return HTTP 502");
@@ -263,7 +267,7 @@ async function testPersonalGroqKeyBypassesDailyQuotaAndLog() {
   };
   try {
     const response = await onRequestPost({
-      request: request({ descricao: "Projeto com chave própria.", tipo: "tecnologia" }),
+      request: request({ descricao: VALID_PROJECT_DESCRIPTION, tipo: "tecnologia" }),
       env: { GROQ_API_KEY: "server-groq-key", FORGE_USAGE_DB: database, USER_AI_KEYS_ENCRYPTION_KEY: ENCRYPTION_KEY },
     });
     assert(response.status === 200, "A user-owned Groq key must allow a successful Council call");
