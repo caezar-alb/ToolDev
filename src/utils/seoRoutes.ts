@@ -214,7 +214,7 @@ export function updatePageSeo(route: ToolRouteConfig): void {
   // 1. Update Title
   document.title = route.title;
 
-  const currentOrigin = 'https://forgedevworks.com';
+  const currentOrigin = 'https://temperdevworks.com';
   const canonicalUrl = `${currentOrigin}${route.canonicalPath}`;
 
   // Helper to set or create meta tag
