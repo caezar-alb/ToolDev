@@ -154,9 +154,14 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   if (!database) return jsonResponse({ error: "O armazenamento de proteção de uso não está configurado." }, 503);
 
   // Protect the edge before token validation and request-body processing.
-  const ipResult = await reserveRateLimits(database, [{
-    scope: "ip", route: "ai-all", subject: getRateLimitClientIp(request), limit: 20, windowSeconds: 60,
-  }]);
+  let ipResult;
+  try {
+    ipResult = await reserveRateLimits(database, [{
+      scope: "ip", route: "ai-all", subject: getRateLimitClientIp(request), limit: 20, windowSeconds: 60,
+    }]);
+  } catch {
+    return jsonResponse({ error: "Não foi possível aplicar a proteção contra abuso." }, 503);
+  }
   if (!ipResult.allowed) {
     return jsonResponse(
       { error: "Muitas solicitações deste endereço. Aguarde antes de tentar novamente.", retryAfterSeconds: ipResult.retryAfterSeconds },
@@ -173,9 +178,14 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   }
   if (!uid) return jsonResponse({ error: "Entre na sua conta para usar o Salão do Júri." }, 401);
 
-  const userResult = await reserveRateLimits(database, [{
-    scope: "user", route: "council", subject: uid, limit: 2, windowSeconds: 60,
-  }]);
+  let userResult;
+  try {
+    userResult = await reserveRateLimits(database, [{
+      scope: "user", route: "council", subject: uid, limit: 2, windowSeconds: 60,
+    }]);
+  } catch {
+    return jsonResponse({ error: "Não foi possível aplicar a proteção contra abuso." }, 503);
+  }
   if (!userResult.allowed) {
     return jsonResponse(
       { error: "Você está enviando análises muito rapidamente. Aguarde antes de tentar novamente.", retryAfterSeconds: userResult.retryAfterSeconds },
@@ -269,21 +279,25 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
   }
 
-  let globalReservations: RateLimitReservation[] = [];
   if (!usingPersonalKey) {
-    const globalResult = await reserveRateLimits(database, [{
-      scope: "global", route: "groq-shared", subject: "platform-groq-key", limit: 8, windowSeconds: 60,
-    }]);
-    if (!globalResult.allowed) {
+    try {
+      const globalResult = await reserveRateLimits(database, [{
+        scope: "global", route: "groq-shared", subject: "platform-groq-key", limit: 8, windowSeconds: 60,
+      }]);
+      if (!globalResult.allowed) {
+        await releaseRateLimitReservations(database, dailyReservations);
+        await releaseRateLimitReservations(database, userReservations);
+        return jsonResponse(
+          { error: "A capacidade compartilhada de IA atingiu o limite temporário. Aguarde antes de tentar novamente.", retryAfterSeconds: globalResult.retryAfterSeconds },
+          429,
+          rateLimitHeaders(globalResult.retryAfterSeconds),
+        );
+      }
+    } catch {
       await releaseRateLimitReservations(database, dailyReservations);
       await releaseRateLimitReservations(database, userReservations);
-      return jsonResponse(
-        { error: "A capacidade compartilhada de IA atingiu o limite temporário. Aguarde antes de tentar novamente.", retryAfterSeconds: globalResult.retryAfterSeconds },
-        429,
-        rateLimitHeaders(globalResult.retryAfterSeconds),
-      );
+      return jsonResponse({ error: "Não foi possível aplicar o limite compartilhado da IA." }, 503);
     }
-    globalReservations = globalResult.reservations;
   }
 
   const releaseDaily = async () => releaseRateLimitReservations(database, dailyReservations);
