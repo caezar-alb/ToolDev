@@ -97,9 +97,11 @@ export async function onRequestGet({ request, env }: { request: Request; env: En
   } catch { return json({ error: 'Não foi possível validar os requisitos de segurança da conta agora.' }, 503); }
   const rateLimitResponse = await protectKeyManagementReadOrDelete(request, env, uid, 'read');
   if (rateLimitResponse) return rateLimitResponse;
+  const database = env.FORGE_USAGE_DB;
+  if (!database) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
   try {
-    await ensureTable(env.FORGE_USAGE_DB!);
-    const row = await env.FORGE_USAGE_DB.prepare('SELECT provider, updated_at FROM user_ai_keys WHERE user_id = ?').bind(uid).first<{ provider: Provider; updated_at: string }>();
+    await ensureTable(database);
+    const row = await database.prepare('SELECT provider, updated_at FROM user_ai_keys WHERE user_id = ?').bind(uid).first<{ provider: Provider; updated_at: string }>();
     return json({ connected: Boolean(row), provider: row?.provider, updatedAt: row?.updated_at });
   } catch {
     return json({ error: 'Não foi possível consultar sua conexão agora.' }, 503);
@@ -183,9 +185,11 @@ export async function onRequestDelete({ request, env }: { request: Request; env:
   } catch { return json({ error: 'Não foi possível validar os requisitos de segurança da conta agora.' }, 503); }
   const rateLimitResponse = await protectKeyManagementReadOrDelete(request, env, uid, 'delete');
   if (rateLimitResponse) return rateLimitResponse;
+  const database = env.FORGE_USAGE_DB;
+  if (!database) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
   try {
-    await ensureTable(env.FORGE_USAGE_DB!);
-    await env.FORGE_USAGE_DB!.prepare('DELETE FROM user_ai_keys WHERE user_id = ?').bind(uid).run();
+    await ensureTable(database);
+    await database.prepare('DELETE FROM user_ai_keys WHERE user_id = ?').bind(uid).run();
     return json({ connected: false });
   } catch {
     return json({ error: 'Não foi possível remover sua chave agora.' }, 503);
