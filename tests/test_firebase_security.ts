@@ -1,3 +1,4 @@
+import firebaseConfig from "../firebase-applet-config.json";
 import {
   PRIVACY_POLICY_VERSION,
   requireAppCheckWhenEnforced,
@@ -9,6 +10,39 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 const originalFetch = globalThis.fetch;
+
+function encodeBase64Url(value: Uint8Array | string): string {
+  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function createSignedAppCheckToken() {
+  const pair = await crypto.subtle.generateKey(
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true,
+    ["sign", "verify"],
+  );
+  const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey) as JsonWebKey & { kid?: string };
+  jwk.kid = "unit-test-app-check-key";
+  const now = Math.floor(Date.now() / 1000);
+  const header = encodeBase64Url(JSON.stringify({ alg: "RS256", typ: "JWT", kid: jwk.kid }));
+  const claims = encodeBase64Url(JSON.stringify({
+    iss: "https://firebaseappcheck.googleapis.com/" + firebaseConfig.messagingSenderId,
+    aud: ["projects/" + firebaseConfig.messagingSenderId],
+    sub: firebaseConfig.appId,
+    iat: now,
+    exp: now + 300,
+  }));
+  const signingInput = header + "." + claims;
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    pair.privateKey,
+    new TextEncoder().encode(signingInput),
+  );
+  return { token: signingInput + "." + encodeBase64Url(new Uint8Array(signature)), jwk };
+}
 
 async function run() {
   const plain = new Request("https://temperdevworks.com/api/ui-builder");
@@ -29,6 +63,20 @@ async function run() {
   assert(!(await verifyFirebaseAppCheckToken(plain)), "A missing App Check token must be rejected");
   assert(!(await verifyFirebaseAppCheckToken(malformed)), "A malformed App Check token must be rejected");
   assert(networkCalls === 0, "Malformed tokens must be rejected before JWKS lookup");
+
+  const signedToken = await createSignedAppCheckToken();
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [signedToken.jwk] }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+  const validTokenRequest = new Request("https://temperdevworks.com/api/ui-builder", {
+    headers: { "X-Firebase-AppCheck": signedToken.token },
+  });
+  assert(await verifyFirebaseAppCheckToken(validTokenRequest), "A correctly signed token for this Firebase web app must be accepted");
+  const tamperedToken = signedToken.token.replace(/.$/, signedToken.token.endsWith("a") ? "b" : "a");
+  assert(!(await verifyFirebaseAppCheckToken(new Request("https://temperdevworks.com", {
+    headers: { "X-Firebase-AppCheck": tamperedToken },
+  }))), "A token with a modified signature must be rejected");
 
   let requestedUrl = "";
   let authorization = "";
