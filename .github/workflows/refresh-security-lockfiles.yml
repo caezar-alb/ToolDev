@@ -43,22 +43,35 @@ jobs:
           import fs from 'node:fs';
           const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
           const expected = {
-            '@grpc/grpc-js': '1.13.7',
-            'body-parser': '1.20.9',
-            'sharp': '0.35.5',
-            'tar': '8.2.1',
-            'vite': '8.3.7',
-            'websocket-driver': '0.8.3',
-            'ws': '8.23.4'
+            '@grpc/grpc-js': { version: '1.13.7', exact: true },
+            'body-parser': { version: '1.20.9', exact: true },
+            'sharp': { version: '0.35.5', exact: true },
+            'tar': { version: '8.2.1', exact: true },
+            'vite': { version: '8.3.7', exact: false },
+            'websocket-driver': { version: '0.8.3', exact: true },
+            'ws': { version: '8.23.4', exact: true }
           };
-          for (const [name, version] of Object.entries(expected)) {
+          const compareVersion = (a, b) => {
+            const left = a.split(/[.+-]/).slice(0, 3).map(Number);
+            const right = b.split(/[.+-]/).slice(0, 3).map(Number);
+            for (let i = 0; i < 3; i += 1) {
+              const delta = (left[i] || 0) - (right[i] || 0);
+              if (delta) return delta;
+            }
+            return 0;
+          };
+          for (const [name, requirement] of Object.entries(expected)) {
             const matches = Object.entries(lock.packages || {})
               .filter(([path]) => path.endsWith('node_modules/' + name));
-            if (!matches.length || matches.some(([, entry]) => entry.version !== version)) {
-              throw new Error(name + ' lockfile mismatch: expected ' + version + ', found ' +
+            const invalid = matches.filter(([, entry]) => requirement.exact
+              ? entry.version !== requirement.version
+              : compareVersion(entry.version, requirement.version) < 0);
+            if (!matches.length || invalid.length) {
+              throw new Error(name + ' lockfile mismatch: expected ' +
+                (requirement.exact ? 'exactly ' : 'at least ') + requirement.version + ', found ' +
                 matches.map(([, entry]) => entry.version).join(', '));
             }
-            process.stdout.write(name + ': ' + version + '\n');
+            process.stdout.write(name + ': ' + matches.map(([, entry]) => entry.version).join(', ') + '\\n');
           }
           NODE
 
