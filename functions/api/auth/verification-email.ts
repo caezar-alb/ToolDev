@@ -9,7 +9,6 @@ import {
   releaseRateLimitReservations,
   reserveRateLimits,
   type RateLimitDatabase,
-  type RateLimitReservation,
 } from "../../_shared/rateLimit";
 import {
   requireAppCheckWhenEnforced,
