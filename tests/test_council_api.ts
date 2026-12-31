@@ -13,6 +13,7 @@ function assert(condition: unknown, message: string): asserts condition {
 function createFakeDb(options: { used?: number; storedKey?: Record<string, string> | null } = {}) {
   const queries: string[] = [];
   const inserts: Array<Array<string | number | null>> = [];
+  const rateRows = new Map<string, { used: number; windowStartedAt: number }>();
   return {
     queries,
     inserts,
@@ -27,6 +28,28 @@ function createFakeDb(options: { used?: number; storedKey?: Record<string, strin
         async first<T>() {
           if (query.includes("FROM user_ai_keys")) return (options.storedKey || null) as T | null;
           if (query.includes("COUNT(*)")) return ({ used: options.used || 0 }) as T;
+          if (query.includes("INSERT INTO api_rate_limits")) {
+            const key = String(values[0]);
+            const windowStartedAt = Number(values[4]);
+            const limit = Number(values[6]);
+            const current = rateRows.get(key);
+            if (current && current.windowStartedAt === windowStartedAt && current.used >= limit) return null;
+            const row = current && current.windowStartedAt === windowStartedAt
+              ? { used: current.used + 1, windowStartedAt }
+              : { used: 1, windowStartedAt };
+            rateRows.set(key, row);
+            return { used: row.used, window_started_at: row.windowStartedAt } as T;
+          }
+          if (query.includes("UPDATE api_rate_limits SET used = used - 1")) {
+            const key = String(values[0]);
+            const windowStartedAt = Number(values[1]);
+            const current = rateRows.get(key);
+            if (current && current.windowStartedAt === windowStartedAt && current.used > 0) {
+              current.used -= 1;
+              return { used: current.used } as T;
+            }
+            return null;
+          }
           return null;
         },
         async run() {
@@ -66,7 +89,7 @@ async function testMissingFirebaseTokenReturns401() {
     throw new Error("No fetch should occur without a token");
   };
   try {
-    const response = await onRequestPost({ request: request({ descricao: "Projeto" }, ""), env: {} });
+    const response = await onRequestPost({ request: request({ descricao: "Projeto" }, ""), env: { FORGE_USAGE_DB: createFakeDb() } });
     assert(response.status === 401, "A missing Firebase token must return HTTP 401");
     assert(fetchCalls === 0, "A missing Firebase token must not make external requests");
   } finally {
@@ -217,8 +240,9 @@ async function testProvider429Returns503WithoutLogging() {
       env: { GROQ_API_KEY: "server-groq-key", FORGE_USAGE_DB: database },
     });
     const data = await response.json() as { error?: string };
-    assert(response.status === 503, "Groq HTTP 429 must be mapped to HTTP 503");
+    assert(response.status === 429, "Groq HTTP 429 must remain HTTP 429");
     assert(data.error === "Salão do Júri ocupado, tente em instantes", "The Groq busy message must match the requested text");
+    assert(Number(response.headers.get("Retry-After")) >= 1, "Provider rate limits must expose Retry-After");
     assert(database.inserts.length === 0, "A provider rate limit must not write usage");
   } finally {
     globalThis.fetch = originalFetch;
