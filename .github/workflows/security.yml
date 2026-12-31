@@ -46,7 +46,8 @@ jobs:
           echo "Gitleaks findings: ${finding_count}"
           if [ "${finding_count}" -gt 0 ]; then
             echo "Only redacted metadata is printed; secret values are never included in the job log."
-            jq -r '.[] | [.RuleID, .File, .Commit, (.StartLine|tostring), .Description] | @tsv' "${RUNNER_TEMP}/gitleaks-summary.json"
+            jq -r 'if type == "array" and length > 0 then (.[0] | keys | join(",")) else "no-report-fields" end' "${RUNNER_TEMP}/gitleaks-summary.json"
+            jq -r '.[] | "rule=(.RuleID // .ruleID // .rule_id // "unknown") file=(.File // .file // "unknown") commit=(.Commit // .commit // "unknown") line=(.StartLine // .startLine // "unknown") description=(.Description // .description // "unknown")"' "${RUNNER_TEMP}/gitleaks-summary.json"
             exit 1
           fi
           echo "No findings in complete Git history or extracted backup."
