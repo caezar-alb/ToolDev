@@ -25,7 +25,7 @@ const app = initializeApp(firebaseConfig);
 // Firebase Console and provided as VITE_RECAPTCHA_ENTERPRISE_SITE_KEY (or in
 // firebase-applet-config.json). The server enforcement flag remains separate.
 const recaptchaEnterpriseSiteKey = String(
-  import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY || firebaseConfig.recaptchaSiteKey || ''
+  import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY || ''
 ).trim();
 export const appCheck: AppCheck | null = recaptchaEnterpriseSiteKey
   ? initializeAppCheck(app, {
