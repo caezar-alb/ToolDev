@@ -29,6 +29,18 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_VERSION: "8.24.3"
+      - name: Scan complete Git history and extracted AI Studio backup
+        env:
+          GITLEAKS_BIN: /tmp/gitleaks-8.24.3/gitleaks
+        run: |
+          set -euo pipefail
+          test -x "${GITLEAKS_BIN}"
+          "${GITLEAKS_BIN}" detect --source . --log-opts="--all" --redact --no-banner --exit-code 1
+          backup_dir="${RUNNER_TEMP}/tooldev-ai-studio-backup"
+          mkdir -p "${backup_dir}"
+          unzip -qq backups/ai-studio/tooldev-export-2026-10-16.zip -d "${backup_dir}"
+          "${GITLEAKS_BIN}" detect --no-git --source "${backup_dir}" --redact --no-banner --exit-code 1
 
   codeql:
     name: CodeQL — JavaScript and TypeScript
