@@ -243,7 +243,15 @@ export async function onRequestPost(context: {
     return jsonResponse({ error: "Origem não autorizada." }, 403);
   }
 
-  const account = await lookupCurrentAccount(request);
+  let account: FirebaseAccount | null;
+  try {
+    account = await lookupCurrentAccount(request);
+  } catch {
+    return jsonResponse({
+      code: "auth/session-check-failed",
+      error: "Não foi possível validar sua sessão agora. Tente novamente.",
+    }, 503);
+  }
   if (!account) {
     return jsonResponse({
       code: "auth/invalid-session",
