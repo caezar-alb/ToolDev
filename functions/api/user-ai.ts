@@ -1,13 +1,38 @@
 import { verifyFirebaseIdToken } from '../_shared/firebaseAuth';
 import { DEFAULT_MODELS, encryptUserApiKey } from '../_shared/userAI';
+import {
+  getRateLimitClientIp, rateLimitHeaders, reserveRateLimits,
+  type RateLimitDatabase,
+} from '../_shared/rateLimit';
 
 type Provider = 'openai' | 'grok' | 'groq' | 'gemini' | 'claude';
 type Statement = { bind(...values: unknown[]): Statement; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<unknown> };
-type DB = { prepare(sql: string): Statement };
+type DB = RateLimitDatabase & { prepare(sql: string): Statement };
 type Env = { FORGE_USAGE_DB?: DB; USER_AI_KEYS_ENCRYPTION_KEY?: string };
 
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+function json(body: unknown, status = 200, extraHeaders?: HeadersInit): Response {
+  const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  if (extraHeaders) new Headers(extraHeaders).forEach((value, key) => headers.set(key, value));
+  return new Response(JSON.stringify(body), { status, headers });
+}
+async function readTextLimited(request: Request, maxBytes: number): Promise<string> {
+  const declaredLength = Number(request.headers.get('Content-Length') || '0');
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) throw new Error('BODY_TOO_LARGE');
+  if (!request.body) throw new Error('INVALID_BODY');
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) { await reader.cancel(); throw new Error('BODY_TOO_LARGE'); }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
 async function ensureTable(db: DB) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS user_ai_keys (user_id TEXT PRIMARY KEY, provider TEXT NOT NULL CHECK (provider IN ('openai','grok','groq','gemini','claude')), model TEXT NOT NULL, encrypted_key TEXT NOT NULL, iv TEXT NOT NULL, updated_at TEXT NOT NULL)`).run();
@@ -50,15 +75,43 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
   const origin = request.headers.get('Origin');
   if (origin && origin !== new URL(request.url).origin) return json({ error: 'Origem não autorizada.' }, 403);
   if (!request.headers.get('Content-Type')?.toLowerCase().includes('application/json')) return json({ error: 'Envie os dados em JSON.' }, 415);
+  if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
+
+  let ipLimit;
+  try {
+    ipLimit = await reserveRateLimits(env.FORGE_USAGE_DB, [{
+      scope: 'ip', route: 'ai-management', subject: getRateLimitClientIp(request), limit: 10, windowSeconds: 60,
+    }]);
+  } catch {
+    return json({ error: 'Não foi possível aplicar a proteção contra abuso.' }, 503);
+  }
+  if (!ipLimit.allowed) {
+    return json({ error: 'Muitas tentativas de conexão de chave. Aguarde antes de tentar novamente.', retryAfterSeconds: ipLimit.retryAfterSeconds }, 429, rateLimitHeaders(ipLimit.retryAfterSeconds));
+  }
+
   let uid: string | null;
   try { uid = await verifyFirebaseIdToken(request); } catch { return json({ error: 'Não foi possível validar sua sessão. Tente novamente.' }, 503); }
   if (!uid) return json({ error: 'Entre na TemperDevWorks para conectar sua chave.' }, 401);
-  if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
+
+  let userLimit;
+  try {
+    userLimit = await reserveRateLimits(env.FORGE_USAGE_DB, [{
+      scope: 'user', route: 'user-ai-key-validation', subject: uid, limit: 3, windowSeconds: 60,
+    }]);
+  } catch {
+    return json({ error: 'Não foi possível aplicar a proteção contra abuso.' }, 503);
+  }
+  if (!userLimit.allowed) {
+    return json({ error: 'Você validou chaves muitas vezes em pouco tempo. Aguarde antes de tentar novamente.', retryAfterSeconds: userLimit.retryAfterSeconds }, 429, rateLimitHeaders(userLimit.retryAfterSeconds));
+  }
+
   if (!env.USER_AI_KEYS_ENCRYPTION_KEY) return json({ error: 'A proteção das chaves pessoais ainda não foi configurada no servidor.' }, 503);
 
   let rawBody: string;
-  try { rawBody = await request.text(); } catch { return json({ error: 'Dados inválidos.' }, 400); }
-  if (rawBody.length > 2048) return json({ error: 'A solicitação excede o limite permitido.' }, 413);
+  try { rawBody = await readTextLimited(request, 2048); }
+  catch (error) {
+    return json({ error: error instanceof Error && error.message === 'BODY_TOO_LARGE' ? 'A solicitação excede o limite permitido.' : 'Dados inválidos.' }, error instanceof Error && error.message === 'BODY_TOO_LARGE' ? 413 : 400);
+  }
   let body: any;
   try { body = JSON.parse(rawBody); } catch { return json({ error: 'Dados inválidos.' }, 400); }
   const provider = body?.provider as Provider;

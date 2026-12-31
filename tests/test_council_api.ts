@@ -13,6 +13,7 @@ function assert(condition: unknown, message: string): asserts condition {
 function createFakeDb(options: { used?: number; storedKey?: Record<string, string> | null } = {}) {
   const queries: string[] = [];
   const inserts: Array<Array<string | number | null>> = [];
+  const rateRows = new Map<string, { used: number; windowStartedAt: number }>();
   return {
     queries,
     inserts,
@@ -27,6 +28,28 @@ function createFakeDb(options: { used?: number; storedKey?: Record<string, strin
         async first<T>() {
           if (query.includes("FROM user_ai_keys")) return (options.storedKey || null) as T | null;
           if (query.includes("COUNT(*)")) return ({ used: options.used || 0 }) as T;
+          if (query.includes("INSERT INTO api_rate_limits")) {
+            const key = String(values[0]);
+            const windowStartedAt = Number(values[4]);
+            const limit = Number(values[6]);
+            const current = rateRows.get(key);
+            if (current && current.windowStartedAt === windowStartedAt && current.used >= limit) return null;
+            const row = current && current.windowStartedAt === windowStartedAt
+              ? { used: current.used + 1, windowStartedAt }
+              : { used: 1, windowStartedAt };
+            rateRows.set(key, row);
+            return { used: row.used, window_started_at: row.windowStartedAt } as T;
+          }
+          if (query.includes("UPDATE api_rate_limits SET used = used - 1")) {
+            const key = String(values[0]);
+            const windowStartedAt = Number(values[1]);
+            const current = rateRows.get(key);
+            if (current && current.windowStartedAt === windowStartedAt && current.used > 0) {
+              current.used -= 1;
+              return { used: current.used } as T;
+            }
+            return null;
+          }
           return null;
         },
         async run() {
@@ -66,7 +89,7 @@ async function testMissingFirebaseTokenReturns401() {
     throw new Error("No fetch should occur without a token");
   };
   try {
-    const response = await onRequestPost({ request: request({ descricao: "Projeto" }, ""), env: {} });
+    const response = await onRequestPost({ request: request({ descricao: "Projeto" }, ""), env: { FORGE_USAGE_DB: createFakeDb() } });
     assert(response.status === 401, "A missing Firebase token must return HTTP 401");
     assert(fetchCalls === 0, "A missing Firebase token must not make external requests");
   } finally {
@@ -113,7 +136,10 @@ async function testOffTopicDescriptionReturns400BeforeCouncilAndDatabase() {
       "Off-topic descriptions must return the exact guidance message"
     );
     assert(groqCalls === 0, "Off-topic descriptions must not call Groq");
-    assert(database.queries.length === 0, "Off-topic descriptions must not query or consume Council quota");
+    assert(
+      !database.queries.some((query) => query.includes("COUNT(*)") || query.includes("usage_log")),
+      "Off-topic descriptions must not read or consume the daily Council product quota",
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -157,6 +183,31 @@ async function testDailyLimitReturns429WithBrasiliaRenewal() {
     assert(Boolean(data.resetAt && data.resetAtBrasilia), "Daily limit response must include the renewal time");
     assert(groqCalls === 0, "A user at the daily limit must not call Groq");
     assert(database.inserts.length === 0, "A daily-limit response must not be logged");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+async function testConcurrentCouncilRequestsReserveOnlyOneDailyQuota() {
+  const database = createFakeDb();
+  let groqCalls = 0;
+  globalThis.fetch = async (input) => {
+    if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
+    groqCalls += 1;
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: "Análise concorrente concluída." } }],
+      usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 },
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    const [first, second] = await Promise.all([
+      onRequestPost({ request: request({ descricao: VALID_PROJECT_DESCRIPTION, tipo: "software" }), env: { GROQ_API_KEY: "server-groq-key", FORGE_USAGE_DB: database } }),
+      onRequestPost({ request: request({ descricao: VALID_PROJECT_DESCRIPTION, tipo: "software" }), env: { GROQ_API_KEY: "server-groq-key", FORGE_USAGE_DB: database } }),
+    ]);
+    const statuses = [first.status, second.status].sort((a, b) => a - b);
+    assert(statuses[0] === 200 && statuses[1] === 429, "Concurrent daily Council requests must allow only one request");
+    assert(groqCalls === 1, "The shared Groq key must only be called once for concurrent daily requests");
+    assert(database.inserts.length === 1, "Only the successful call should be written to usage_log");
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -217,8 +268,9 @@ async function testProvider429Returns503WithoutLogging() {
       env: { GROQ_API_KEY: "server-groq-key", FORGE_USAGE_DB: database },
     });
     const data = await response.json() as { error?: string };
-    assert(response.status === 503, "Groq HTTP 429 must be mapped to HTTP 503");
+    assert(response.status === 429, "Groq HTTP 429 must remain HTTP 429");
     assert(data.error === "Salão do Júri ocupado, tente em instantes", "The Groq busy message must match the requested text");
+    assert(Number(response.headers.get("Retry-After")) >= 1, "Provider rate limits must expose Retry-After");
     assert(database.inserts.length === 0, "A provider rate limit must not write usage");
   } finally {
     globalThis.fetch = originalFetch;
@@ -302,6 +354,7 @@ async function run() {
   await testOffTopicDescriptionReturns400BeforeCouncilAndDatabase();
   await testDescriptionLongerThanLimitReturns400();
   await testDailyLimitReturns429WithBrasiliaRenewal();
+  await testConcurrentCouncilRequestsReserveOnlyOneDailyQuota();
   await testBrasiliaCalendarDayBounds();
   await testSuccessfulResponseUsesGroqPromptAndLogsUsage();
   await testProvider429Returns503WithoutLogging();

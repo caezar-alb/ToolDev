@@ -2,13 +2,22 @@ import { getUserGroqApiKey } from "../_shared/userAI";
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
 import { PROMPT_JURI } from "../_shared/councilPrompt";
 import { INVALID_PROJECT_INPUT_MESSAGE, isValidProjectInput } from "../../shared/councilInput";
+import {
+  getRateLimitClientIp,
+  providerRetryAfterSeconds,
+  rateLimitHeaders,
+  releaseRateLimitReservations,
+  reserveRateLimits,
+  type RateLimitDatabase,
+  type RateLimitReservation,
+} from "../_shared/rateLimit";
 
 type D1Statement = {
   bind(...values: Array<string | number | null>): D1Statement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
   run(): Promise<{ success?: boolean }>;
 };
-type D1Database = { prepare(query: string): D1Statement };
+type D1Database = RateLimitDatabase & { prepare(query: string): D1Statement };
 type Env = {
   FORGE_USAGE_DB?: D1Database;
   GROQ_API_KEY?: string;
@@ -23,15 +32,14 @@ const PROJECT_TYPES = new Set(["software", "negocio", "tecnologia", "outro"]);
 const BRASILIA_TIME_ZONE = "America/Sao_Paulo";
 const MAX_BODY_BYTES = 12 * 1024;
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
+function jsonResponse(body: unknown, status = 200, extraHeaders?: HeadersInit): Response {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
   });
+  if (extraHeaders) new Headers(extraHeaders).forEach((value, key) => headers.set(key, value));
+  return new Response(JSON.stringify(body), { status, headers });
 }
 
 function isObject(value: unknown): value is JsonObject {
@@ -142,6 +150,26 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return jsonResponse({ error: "Origem não autorizada." }, 403);
   }
 
+  const database = env.FORGE_USAGE_DB;
+  if (!database) return jsonResponse({ error: "O armazenamento de proteção de uso não está configurado." }, 503);
+
+  // Protect the edge before token validation and request-body processing.
+  let ipResult;
+  try {
+    ipResult = await reserveRateLimits(database, [{
+      scope: "ip", route: "ai-all", subject: getRateLimitClientIp(request), limit: 20, windowSeconds: 60,
+    }]);
+  } catch {
+    return jsonResponse({ error: "Não foi possível aplicar a proteção contra abuso." }, 503);
+  }
+  if (!ipResult.allowed) {
+    return jsonResponse(
+      { error: "Muitas solicitações deste endereço. Aguarde antes de tentar novamente.", retryAfterSeconds: ipResult.retryAfterSeconds },
+      429,
+      rateLimitHeaders(ipResult.retryAfterSeconds),
+    );
+  }
+
   let uid: string | null;
   try {
     uid = await verifyFirebaseIdToken(request);
@@ -150,7 +178,25 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   }
   if (!uid) return jsonResponse({ error: "Entre na sua conta para usar o Salão do Júri." }, 401);
 
+  let userResult;
+  try {
+    userResult = await reserveRateLimits(database, [{
+      scope: "user", route: "council", subject: uid, limit: 2, windowSeconds: 60,
+    }]);
+  } catch {
+    return jsonResponse({ error: "Não foi possível aplicar a proteção contra abuso." }, 503);
+  }
+  if (!userResult.allowed) {
+    return jsonResponse(
+      { error: "Você está enviando análises muito rapidamente. Aguarde antes de tentar novamente.", retryAfterSeconds: userResult.retryAfterSeconds },
+      429,
+      rateLimitHeaders(userResult.retryAfterSeconds),
+    );
+  }
+  const userReservations = userResult.reservations;
+
   if (!request.headers.get("Content-Type")?.toLowerCase().includes("application/json")) {
+    await releaseRateLimitReservations(database, userReservations);
     return jsonResponse({ error: "Envie os dados no formato JSON." }, 415);
   }
 
@@ -189,13 +235,9 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   const apiKey = personalGroqKey || env.GROQ_API_KEY?.trim();
   if (!apiKey) return jsonResponse({ error: "A chave Groq do servidor não está configurada." }, 503);
 
-  const database = env.FORGE_USAGE_DB;
-  if (!usingPersonalKey && !database) {
-    return jsonResponse({ error: "O armazenamento de uso do Salão do Júri não está configurado." }, 503);
-  }
-
   let resetAt: string | null = null;
-  if (!usingPersonalKey && database) {
+  let dailyReservations: RateLimitReservation[] = [];
+  if (!usingPersonalKey) {
     const day = getBrasiliaDayBounds();
     resetAt = day.end;
     try {
@@ -205,17 +247,60 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const used = Number(row?.used);
       if (!Number.isSafeInteger(used) || used < 0) throw new Error("INVALID_USAGE_COUNT");
       if (used >= 1) {
+        await releaseRateLimitReservations(database, userReservations);
         return jsonResponse({
           error: DAILY_LIMIT_MESSAGE,
           resetAt,
           resetAtBrasilia: formatBrasiliaTime(resetAt),
         }, 429);
       }
+
+      const dayStartSeconds = Math.floor(Date.parse(day.start) / 1000);
+      const dailyResult = await reserveRateLimits(database, [{
+        scope: "product",
+        route: "council-daily",
+        subject: uid,
+        limit: 1,
+        windowSeconds: 24 * 60 * 60,
+        windowStartedAt: dayStartSeconds,
+      }]);
+      if (!dailyResult.allowed) {
+        await releaseRateLimitReservations(database, userReservations);
+        return jsonResponse({
+          error: DAILY_LIMIT_MESSAGE,
+          resetAt,
+          resetAtBrasilia: formatBrasiliaTime(resetAt),
+        }, 429);
+      }
+      dailyReservations = dailyResult.reservations;
     } catch {
-      return jsonResponse({ error: "Não foi possível consultar o limite diário do Salão do Júri." }, 503);
+      await releaseRateLimitReservations(database, userReservations);
+      return jsonResponse({ error: "Não foi possível consultar ou reservar o limite diário do Salão do Júri." }, 503);
     }
   }
 
+  if (!usingPersonalKey) {
+    try {
+      const globalResult = await reserveRateLimits(database, [{
+        scope: "global", route: "groq-shared", subject: "platform-groq-key", limit: 8, windowSeconds: 60,
+      }]);
+      if (!globalResult.allowed) {
+        await releaseRateLimitReservations(database, dailyReservations);
+        await releaseRateLimitReservations(database, userReservations);
+        return jsonResponse(
+          { error: "A capacidade compartilhada de IA atingiu o limite temporário. Aguarde antes de tentar novamente.", retryAfterSeconds: globalResult.retryAfterSeconds },
+          429,
+          rateLimitHeaders(globalResult.retryAfterSeconds),
+        );
+      }
+    } catch {
+      await releaseRateLimitReservations(database, dailyReservations);
+      await releaseRateLimitReservations(database, userReservations);
+      return jsonResponse({ error: "Não foi possível aplicar o limite compartilhado da IA." }, 503);
+    }
+  }
+
+  const releaseDaily = async () => releaseRateLimitReservations(database, dailyReservations);
   const description = descriptionCharacters.slice(0, 1000).join("");
   const userMessage = (tipo ? `Tipo informado: ${tipo}\n\n` : "") + description;
   let groqResponse: Response;
@@ -237,13 +322,21 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       }),
     });
   } catch {
+    await releaseDaily();
     return jsonResponse({ error: "Não foi possível conectar ao Salão do Júri agora." }, 502);
   }
 
   if (groqResponse.status === 429) {
-    return jsonResponse({ error: "Salão do Júri ocupado, tente em instantes" }, 503);
+    await releaseDaily();
+    const retryAfterSeconds = providerRetryAfterSeconds(groqResponse.headers);
+    return jsonResponse(
+      { error: "Salão do Júri ocupado, tente em instantes", retryAfterSeconds },
+      429,
+      rateLimitHeaders(retryAfterSeconds),
+    );
   }
   if (!groqResponse.ok) {
+    await releaseDaily();
     return jsonResponse({ error: "O provedor do Salão do Júri recusou a solicitação." }, 502);
   }
 
@@ -251,23 +344,32 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   try {
     result = await groqResponse.json();
   } catch {
+    await releaseDaily();
     return jsonResponse({ error: "O provedor do Salão do Júri retornou uma resposta inválida." }, 502);
   }
   const choices = isObject(result) && Array.isArray(result.choices) ? result.choices : [];
   const firstChoice = choices[0];
   const message = isObject(firstChoice) && isObject(firstChoice.message) ? firstChoice.message : null;
   const resposta = typeof message?.content === "string" ? message.content.trim() : "";
-  if (!resposta) return jsonResponse({ error: "O Salão do Júri não retornou uma resposta utilizável." }, 502);
+  if (!resposta) {
+    await releaseDaily();
+    return jsonResponse({ error: "O Salão do Júri não retornou uma resposta utilizável." }, 502);
+  }
 
   if (!usingPersonalKey && database) {
     const usage = getTokenUsage(result);
-    if (!usage) return jsonResponse({ error: "A resposta do Salão do Júri veio sem dados de consumo válidos." }, 502);
+    if (!usage) {
+      await releaseDaily();
+      return jsonResponse({ error: "A resposta do Salão do Júri veio sem dados de consumo válidos." }, 502);
+    }
     try {
       const insert = await database.prepare(
         "INSERT INTO usage_log (uid, ferramenta, data, prompt_tokens, completion_tokens, total_tokens) VALUES (?, ?, ?, ?, ?, ?)"
-      ).bind(uid, "council", new Date().toISOString(), usage.prompt, usage.completion, usage.total).run();
+      ).bind(uid, "council", new Date().toISOString(), usage.prompt, usage.completion, usage.total).run() as { success?: boolean };
       if (insert.success === false) throw new Error("USAGE_LOG_INSERT_FAILED");
     } catch {
+      // The provider already generated a billable response; keep the reserved
+      // daily quota even if the audit-log write fails.
       return jsonResponse({ error: "A resposta foi gerada, mas não foi possível registrar o uso do Salão do Júri." }, 503);
     }
   }

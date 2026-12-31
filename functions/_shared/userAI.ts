@@ -57,6 +57,23 @@ export async function getUserGroqApiKey(uid: string, env: AIEnv): Promise<string
   return stored?.provider === 'groq' ? stored.apiKey : null;
 }
 
+export async function getStoredUserAIProvider(uid: string, env: AIEnv): Promise<Provider | null> {
+  if (!env.FORGE_USAGE_DB) return null;
+  try {
+    const row = await env.FORGE_USAGE_DB
+      .prepare('SELECT provider FROM user_ai_keys WHERE user_id = ?')
+      .bind(uid)
+      .first<{ provider: Provider }>();
+    return row && ['openai', 'grok', 'groq', 'gemini', 'claude'].includes(row.provider)
+      ? row.provider
+      : null;
+  } catch {
+    // The normal AI resolver falls back to the platform key when no usable
+    // personal key can be read; callers therefore apply the shared-key cap.
+    return null;
+  }
+}
+
 function openAIContentToParts(content: unknown): { text?: string; inlineData?: { mimeType: string; data: string } }[] {
   if (typeof content === 'string') return [{ text: content }];
   if (!Array.isArray(content)) return [{ text: String(content ?? '') }];
