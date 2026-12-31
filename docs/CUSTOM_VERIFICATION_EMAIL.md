@@ -17,7 +17,7 @@ Não adicione valores reais ao repositório, a arquivos versionados ou ao fronte
 2. Copie os registros DNS exibidos pelo Resend.
 3. Adicione-os no Cloudflare, em DNS → Records, exatamente como fornecidos.
 4. Aguarde o Resend mostrar o domínio como verificado.
-5. Crie uma API key com permissão de envio e salve-a como `RESEND_API_KEY`.
+5. Crie uma API key do tipo **Sending access**, restrita ao domínio `temperdevworks.com`, e salve-a como `RESEND_API_KEY`. Essa chave só precisa enviar mensagens; não use Full access.
 
 O remetente utilizado pelo código é `Temperdev <noreply@temperdevworks.com>`. O domínio precisa estar verificado no Resend antes do envio em produção.
 
