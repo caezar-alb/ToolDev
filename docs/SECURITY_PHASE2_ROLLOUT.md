@@ -14,12 +14,12 @@ Enforcement is deliberately opt-in. Do not set `APP_CHECK_ENFORCE=true` until al
 
 1. In Firebase Console, open **App Check** for project `forgedevworks-192f8`.
 2. Register the Web app using the **reCAPTCHA Enterprise** provider and create/use a score-based Enterprise key for `temperdevworks.com`.
-3. Add the public site key as Cloudflare Pages build variable `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` during the Pages build.
+3. Add the public site key as Cloudflare Pages build variable `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY` (or populate `recaptchaSiteKey` in the Firebase web config).
 4. Deploy the client bundle and verify valid App Check tokens are sent.
 5. Monitor App Check metrics and confirm legitimate traffic is attested.
 6. Only then set the Cloudflare Pages runtime variable `APP_CHECK_ENFORCE=true` and redeploy.
 
-If the enforcement flag is absent or false, App Check remains in compatibility mode and does not block requests. The custom endpoint does not publish App Check metrics in this mode. This avoids locking out users before the Console setup is complete.
+If the enforcement flag is absent or false, App Check remains in monitor/compatibility mode and does not block requests. This avoids locking out users before the Console setup is complete.
 
 ## Server-side privacy acceptance
 
