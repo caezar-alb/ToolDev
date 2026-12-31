@@ -18,6 +18,7 @@ interface RateLimitRow {
 interface RateLimitStatement {
   bind(...values: Array<string | number | null>): RateLimitStatement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
+  run(): Promise<unknown>;
 }
 
 export interface RateLimitDatabase {
