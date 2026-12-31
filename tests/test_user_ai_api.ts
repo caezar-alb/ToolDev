@@ -44,7 +44,7 @@ function createBlockedDb() {
 }
 
 function authenticatedRequest(method: "GET" | "DELETE", origin = "https://temperdevworks.com") {
-  return new Request(origin + "/api/user-ai", {
+  return new Request("https://temperdevworks.com/api/user-ai", {
     method,
     headers: {
       Origin: origin,
