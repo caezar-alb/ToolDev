@@ -18,7 +18,7 @@ const uiBuilderSource = readFileSync(
 );
 assert.match(
   uiBuilderSource,
-  /<h1\\b[^>]*>[\\s\\S]*?Gerador de Interfaces a partir de Imagem[\\s\\S]*?<\\/h1>/,
+  /<h1\b[^>]*>[\s\S]*?Gerador de Interfaces a partir de Imagem[\s\S]*?<\/h1>/,
 );
 
 for (const route of Object.values(TOOL_ROUTES)) {
