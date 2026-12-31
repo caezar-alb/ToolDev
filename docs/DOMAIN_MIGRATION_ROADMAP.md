@@ -14,7 +14,7 @@ Atualizar os endereços públicos de SEO e preparar a descoberta das páginas p�
 
 ## Decisões de inclusão no sitemap
 
-Foram incluídas as rotas canônicas do dashboard, Gerador de UI, Salão do Júri, Gerador de QR Code, Conversor de Imagens, Removedor de Fundo, ProofLoop, Ajuda de API de IA, Privacidade e Utilitários Dev.
+Foram incluídas as rotas canônicas do dashboard, Gerador de UI, Salão do Júri, Gerador de QR Code, Conversor de Imagens, Removedor de Fundo, Ajuda de API de IA, Privacidade e Utilitários Dev.
 
 Aliases foram excluídos para evitar duplicidade. A rota do Kanban foi deixada de fora nesta primeira versão porque seu conteúdo operacional depende de autenticação e não há uma landing pública independente confirmada. Rotas de API, parâmetros de convite e estados de autenticação também não entram no sitemap.
 
@@ -40,6 +40,6 @@ Aliases foram excluídos para evitar duplicidade. A rota do Kanban foi deixada d
    - canonicals das rotas listadas.
 8. Enviar `https://temperdevworks.com/sitemap.xml` no Google Search Console e acompanhar o processamento.
 
-## Validação pendente
+## Validação da estrutura de rotas
 
-A criação dos arquivos e as alterações de SEO estão registradas nesta branch. O build, a suíte de testes, a publicação no Cloudflare, a validação HTTP no domínio e o processamento do sitemap pelo Google ainda precisam ser executados/confirmados. Não considerar a migração completa até essas verificações terminarem.
+As páginas canônicas são publicadas como arquivos HTML (`/rota.html`) para que o Cloudflare Pages as sirva nas URLs sem barra final já adotadas pelos canonicals e pelo sitemap. Os aliases e as variantes com barra final são tratados pelo arquivo `_redirects`. A validação HTTP das URLs publicadas e o reprocessamento do sitemap no Google Search Console devem ser confirmados após cada publicação relevante.

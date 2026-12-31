@@ -203,6 +203,15 @@ export function getRouteById(toolId: string): ToolRouteConfig {
   return TOOL_ROUTES[toolId] || TOOL_ROUTES.dashboard;
 }
 
+export function getStaticHtmlOutputPath(routePath: string): string {
+  const segments = routePath.trim().split('/').filter(Boolean);
+  if (segments.length === 0) return 'index.html';
+  if (segments.some((segment) => segment === '.' || segment === '..')) {
+    throw new Error('Invalid route path for static HTML output.');
+  }
+  return `${segments.join('/')}.html`;
+}
+
 export function createSitemapXml(): string {
   const urls = Object.values(TOOL_ROUTES)
     .filter((route) => route.indexable)

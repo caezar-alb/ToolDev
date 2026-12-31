@@ -5,6 +5,7 @@ import {
   createRobotsTxt,
   createSitemapXml,
   getPageSeoMetadata,
+  getStaticHtmlOutputPath,
   SITE_BRAND,
   TOOL_ROUTES,
 } from '../src/utils/seoRoutes.ts';
@@ -59,19 +60,17 @@ function createRouteHtml(route: (typeof TOOL_ROUTES)[string]): string {
 }
 
 async function writeRoutePage(routePath: string, html: string): Promise<void> {
-  const routeDirectory = routePath === '/'
-    ? outputDirectory
-    : path.join(outputDirectory, ...routePath.slice(1).split('/'));
-  await mkdir(routeDirectory, { recursive: true });
-  await writeFile(path.join(routeDirectory, 'index.html'), html);
+  // Cloudflare Pages treats /route/index.html as /route/ and redirects
+  // /route to that trailing-slash URL. A sibling route.html file is served
+  // at /route, preserving the site's existing no-trailing-slash canonicals.
+  const relativeFilePath = getStaticHtmlOutputPath(routePath);
+  const outputFile = path.join(outputDirectory, ...relativeFilePath.split('/'));
+  await mkdir(path.dirname(outputFile), { recursive: true });
+  await writeFile(outputFile, html);
 }
 
 for (const route of Object.values(TOOL_ROUTES)) {
-  const html = createRouteHtml(route);
-  await writeRoutePage(route.canonicalPath, html);
-  for (const alias of route.aliases) {
-    await writeRoutePage(alias, html);
-  }
+  await writeRoutePage(route.canonicalPath, createRouteHtml(route));
 }
 
 await writeFile(path.join(outputDirectory, 'sitemap.xml'), createSitemapXml());

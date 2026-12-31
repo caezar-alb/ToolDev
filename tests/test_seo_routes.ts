@@ -5,6 +5,7 @@ import {
   createSitemapXml,
   getPageSeoMetadata,
   getRouteByPath,
+  getStaticHtmlOutputPath,
   SITE_ORIGIN,
   SOCIAL_IMAGE,
   TOOL_ROUTES,
@@ -17,6 +18,12 @@ for (const route of Object.values(TOOL_ROUTES)) {
   assert.equal(metadata.socialImage, SOCIAL_IMAGE);
   assert.equal(metadata.robots, route.indexable ? 'index, follow' : 'noindex, follow');
 }
+
+assert.equal(getStaticHtmlOutputPath('/'), 'index.html');
+assert.equal(getStaticHtmlOutputPath('/gerador-de-ui'), 'gerador-de-ui.html');
+assert.equal(getStaticHtmlOutputPath('/gerador-de-ui/'), 'gerador-de-ui.html');
+assert.equal(getStaticHtmlOutputPath('/nested/tool'), 'nested/tool.html');
+assert.throws(() => getStaticHtmlOutputPath('/../outside'), /Invalid route path/);
 
 assert.equal(getRouteByPath('/gerador-de-ui/'), TOOL_ROUTES['ui-builder']);
 assert.equal(getRouteByPath('/ui-builder'), TOOL_ROUTES['ui-builder']);
