@@ -312,7 +312,6 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }, 429);
   }
 
-  let globalReservations: RateLimitReservation[] = [];
   if (!storedProvider) {
     try {
       const globalResult = await reserveRateLimits(database, [{
@@ -334,7 +333,6 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
           rateLimitHeaders(globalResult.retryAfterSeconds),
         );
       }
-      globalReservations = globalResult.reservations;
     } catch {
       const windowStartedAt = quota.usage.resetAt
         ? Math.floor(Date.parse(quota.usage.resetAt) / 1000) - AI_USAGE_WINDOW_SECONDS
