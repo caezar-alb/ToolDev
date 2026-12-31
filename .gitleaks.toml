@@ -1,0 +1,29 @@
+title = "TemperDevWorks Gitleaks configuration"
+
+[extend]
+useDefault = true
+
+# The Firebase Web API key is public client configuration by design. It only
+# identifies the Firebase project; authorization is enforced by Rules and App Check.
+# This exception is restricted to the apiKey line in this one client config file.
+[[rules]]
+id = "gcp-api-key"
+
+  [[rules.allowlists]]
+  description = "Firebase Web client API key (public project identifier, not a server credential)."
+  condition = "AND"
+  paths = ['''(^|/)firebase-applet-config\.json$''']
+  regexTarget = "line"
+  regexes = ['''"apiKey"\s*:\s*"AIza[0-9A-Za-z_-]{35}"''']
+
+# A deterministic AES-256 key is used only by the Council API test fake. It is
+# not a service credential and is never deployed. The finding is restricted to
+# the one test file and the commit that originally introduced the test fixture.
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "Test-only deterministic AES-GCM fixture in Council API tests; not a provider or production key."
+  condition = "AND"
+  commits = ["b76d3a608f1120b04746244c8df2f19754538028"]
+  paths = ['''(^|/)tests/test_council_api\.ts$''']
