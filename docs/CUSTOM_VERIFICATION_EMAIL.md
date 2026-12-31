@@ -25,7 +25,7 @@ O remetente utilizado pelo código é `Temperdev <noreply@temperdevworks.com>`. 
 
 1. Abra o Google Cloud Console no projeto `forgedevworks-192f8`.
 2. Entre em IAM & Admin → Service Accounts e crie uma conta de serviço exclusiva para o envio de links de verificação.
-3. Conceda a ela o papel **Firebase Authentication Admin** (`roles/firebaseauth.admin`), que inclui a permissão `firebaseauth.users.sendEmail`.
+3. Crie um papel personalizado de privilégio mínimo contendo somente a permissão `firebaseauth.users.sendEmail` e atribua-o a essa conta de serviço. A documentação do Google identifica essa permissão como necessária para gerar links de ação de e-mail.
 4. Gere uma chave JSON para essa conta de serviço e guarde-a em local seguro.
 5. Cadastre o conteúdo integral do JSON no Secret `FIREBASE_SERVICE_ACCOUNT_JSON` do Cloudflare Pages.
 
