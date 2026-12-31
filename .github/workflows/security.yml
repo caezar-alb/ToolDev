@@ -30,7 +30,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: "false"
           GITLEAKS_VERSION: "8.24.3"
-          GITLEAKS_CONFIG: ".gitleaks.toml"
       - name: Scan complete Git history and extracted AI Studio backup
         env:
           GITLEAKS_BIN: /tmp/gitleaks-8.24.3/gitleaks
@@ -40,15 +39,15 @@ jobs:
           backup_dir="${RUNNER_TEMP}/tooldev-ai-studio-backup"
           mkdir -p "${backup_dir}"
           unzip -qq backups/ai-studio/tooldev-export-2026-10-16.zip -d "${backup_dir}"
-          "${GITLEAKS_BIN}" detect --config .gitleaks.toml --source . --log-opts="--all" --redact --no-banner --report-format json --report-path "${RUNNER_TEMP}/gitleaks-history.json" --exit-code 0
-          "${GITLEAKS_BIN}" detect --config .gitleaks.toml --no-git --source "${backup_dir}" --redact --no-banner --report-format json --report-path "${RUNNER_TEMP}/gitleaks-backup.json" --exit-code 0
+          "${GITLEAKS_BIN}" detect --source . --log-opts="--all" --redact --no-banner --report-format json --report-path "${RUNNER_TEMP}/gitleaks-history.json" --exit-code 0
+          "${GITLEAKS_BIN}" detect --no-git --source "${backup_dir}" --redact --no-banner --report-format json --report-path "${RUNNER_TEMP}/gitleaks-backup.json" --exit-code 0
           jq -s 'add' "${RUNNER_TEMP}/gitleaks-history.json" "${RUNNER_TEMP}/gitleaks-backup.json" > "${RUNNER_TEMP}/gitleaks-summary.json"
           finding_count="$(jq 'length' "${RUNNER_TEMP}/gitleaks-summary.json")"
           echo "Gitleaks findings: ${finding_count}"
           if [ "${finding_count}" -gt 0 ]; then
             echo "Only redacted metadata is printed; secret values are never included in the job log."
             jq -r 'if type == "array" and length > 0 then (.[0] | keys | join(",")) else "no-report-fields" end' "${RUNNER_TEMP}/gitleaks-summary.json"
-            jq -r '.[] | [(.RuleID // "unknown"), (.File // "unknown"), (.Commit // "unknown"), ((.StartLine // 0) | tostring), (.Description // "unknown")] | @tsv' "${RUNNER_TEMP}/gitleaks-summary.json"
+            jq -r '.[] | [(.Fingerprint // "unknown"), (.RuleID // "unknown"), (.File // "unknown"), (.Commit // "unknown"), ((.StartLine // 0) | tostring), (.Description // "unknown")] | @tsv' "${RUNNER_TEMP}/gitleaks-summary.json"
             exit 1
           fi
           echo "No findings in complete Git history or extracted backup."
