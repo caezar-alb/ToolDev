@@ -14,6 +14,9 @@ async function run() {
   const plain = new Request("https://temperdevworks.com/api/ui-builder");
   assert(await requireAppCheckWhenEnforced(plain, "false"), "App Check must remain optional until explicitly enforced");
   assert(await requireAppCheckWhenEnforced(plain, undefined), "An unset flag must preserve monitor mode");
+  const { requirePrivacyAcceptanceWhenEnforced } = await import("../functions/_shared/firebaseAuth");
+  assert(await requirePrivacyAcceptanceWhenEnforced(plain, "user-123", "false"), "Privacy acceptance enforcement must remain off until Firestore rules are deployed");
+  assert(await requirePrivacyAcceptanceWhenEnforced(plain, "user-123", undefined), "An unset privacy flag must not block existing users");
 
   let networkCalls = 0;
   globalThis.fetch = async () => {
