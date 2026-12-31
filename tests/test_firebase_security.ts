@@ -73,10 +73,12 @@ async function run() {
     headers: { "X-Firebase-AppCheck": signedToken.token },
   });
   assert(await verifyFirebaseAppCheckToken(validTokenRequest), "A correctly signed token for this Firebase web app must be accepted");
-  const tamperedToken = signedToken.token.replace(/.$/, signedToken.token.endsWith("a") ? "b" : "a");
+  const tokenParts = signedToken.token.split(".");
+  tokenParts[1] = (tokenParts[1][0] === "a" ? "b" : "a") + tokenParts[1].slice(1);
+  const tamperedToken = tokenParts.join(".");
   assert(!(await verifyFirebaseAppCheckToken(new Request("https://temperdevworks.com", {
     headers: { "X-Firebase-AppCheck": tamperedToken },
-  }))), "A token with a modified signature must be rejected");
+  }))), "A token with a modified payload must be rejected by signature verification");
 
   let requestedUrl = "";
   let authorization = "";
