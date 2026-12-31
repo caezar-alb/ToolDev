@@ -69,6 +69,15 @@ function firebaseLookup() {
   });
 }
 
+function privacyLookup() {
+  return new Response(JSON.stringify({
+    fields: {
+      privacyPolicyVersion: { stringValue: "2026-11-13-local-rewriter" },
+      privacyPolicyAcceptedAt: { timestampValue: "2026-12-31T12:00:00.000Z" },
+    },
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+}
+
 function request(body: unknown, token = "valid-firebase-token"): Request {
   const headers = new Headers({
     Origin: "https://tooldev.example",
@@ -101,6 +110,7 @@ async function testEmptyDescriptionReturns400() {
   let groqCalls = 0;
   globalThis.fetch = async (input) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
+    if (String(input).includes("firestore.googleapis.com")) return privacyLookup();
     groqCalls += 1;
     throw new Error("Groq must not be called for an empty description");
   };
