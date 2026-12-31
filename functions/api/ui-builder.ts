@@ -1,8 +1,17 @@
 import { consumeUsage, createUsageUserKeyFromDeviceId, readUsage, refundUsage, AI_USAGE_WINDOW_SECONDS, type D1DatabaseLike } from "../_shared/usage";
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
-import { callAI } from "../_shared/userAI";
+import { callAI, getStoredUserAIProvider } from "../_shared/userAI";
+import {
+  getRateLimitClientIp,
+  providerRetryAfterSeconds,
+  rateLimitHeaders,
+  releaseRateLimitReservations,
+  reserveRateLimits,
+  type RateLimitDatabase,
+  type RateLimitReservation,
+} from "../_shared/rateLimit";
 
-type Env = { GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike };
+type Env = { GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike & RateLimitDatabase };
 type Obj = Record<string, unknown>;
 type GeneratedCode = { summary: string; html: string; css: string; js: string; assetNotes: string[] };
 
@@ -31,15 +40,14 @@ async function readJsonLimited(request: Request, maxBytes: number): Promise<unkn
   catch { throw new Error("INVALID_JSON"); }
 }
 
-function reply(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
+function reply(body: unknown, status = 200, extraHeaders?: HeadersInit): Response {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
   });
+  if (extraHeaders) new Headers(extraHeaders).forEach((value, key) => headers.set(key, value));
+  return new Response(JSON.stringify(body), { status, headers });
 }
 
 function isObj(value: unknown): value is Obj {
@@ -186,6 +194,30 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   if (!request.headers.get("Content-Type")?.toLowerCase().includes("application/json")) {
     return reply({ error: "Envie os dados no formato JSON." }, 415);
   }
+  const database = env.FORGE_USAGE_DB;
+  if (!database) return reply({ error: "O armazenamento de proteção de uso não está configurado." }, 503);
+
+  // Apply an IP guard before parsing the image body or validating Firebase.
+  let ipReservations: RateLimitReservation[] = [];
+  try {
+    const ipResult = await reserveRateLimits(database, [{
+      scope: "ip",
+      route: "ai-all",
+      subject: getRateLimitClientIp(request),
+      limit: 20,
+      windowSeconds: 60,
+    }]);
+    if (!ipResult.allowed) {
+      return reply(
+        { error: "Muitas solicitações deste endereço. Aguarde antes de tentar novamente.", retryAfterSeconds: ipResult.retryAfterSeconds },
+        429,
+        rateLimitHeaders(ipResult.retryAfterSeconds),
+      );
+    }
+    ipReservations = ipResult.reservations;
+  } catch {
+    return reply({ error: "Não foi possível aplicar a proteção de uso. Nenhuma chamada à IA foi feita." }, 503);
+  }
 
   // Base64 expands image payloads; allow up to 12 MiB total, but enforce
   // the cap while streaming so a missing/falsified Content-Length cannot bypass it.
@@ -219,17 +251,46 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return reply({ error: "Para refinar, envie o código atual e descreva a alteração desejada." }, 400);
   }
 
-  if (!env.FORGE_USAGE_DB) {
-    return reply({ error: "O limite de uso ainda não está configurado no servidor. Nenhuma chamada à IA foi feita." }, 503);
-  }
-
   let firebaseUid: string | null;
   try {
     firebaseUid = await verifyFirebaseIdToken(request);
   } catch {
     return reply({ error: "Não foi possível validar sua sessão Firebase agora. Tente novamente." }, 503);
   }
-  if (!firebaseUid) return reply({ error: "Entre na sua conta para enviar uma solicitação à IA." }, 401);
+  if (!firebaseUid) {
+    await releaseRateLimitReservations(database, ipReservations);
+    return reply({ error: "Entre na sua conta para enviar uma solicitação à IA." }, 401);
+  }
+
+  let userReservations: RateLimitReservation[] = [];
+  let storedProvider: string | null;
+  try {
+    const userResult = await reserveRateLimits(database, [{
+      scope: "user",
+      route: "ui-builder",
+      subject: firebaseUid,
+      limit: 2,
+      windowSeconds: 60,
+    }]);
+    if (!userResult.allowed) {
+      return reply(
+        { error: "Você está enviando solicitações muito rapidamente. Aguarde antes de gerar novamente.", retryAfterSeconds: userResult.retryAfterSeconds },
+        429,
+        rateLimitHeaders(userResult.retryAfterSeconds),
+      );
+    }
+    userReservations = userResult.reservations;
+    storedProvider = await getStoredUserAIProvider(firebaseUid, env);
+  } catch {
+    await releaseRateLimitReservations(database, ipReservations);
+    return reply({ error: "Não foi possível aplicar a proteção de uso. Nenhuma chamada à IA foi feita." }, 503);
+  }
+
+  if (!storedProvider && !env.GROQ_API_KEY?.trim()) {
+    await releaseRateLimitReservations(database, userReservations);
+    await releaseRateLimitReservations(database, ipReservations);
+    return reply({ error: "A IA padrão da TemperDevWorks não está configurada e nenhuma chave pessoal foi conectada." }, 503);
+  }
 
   const userKey = await createUsageUserKeyFromDeviceId(firebaseUid);
 
@@ -237,14 +298,51 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   try {
     quota = await consumeUsage(env.FORGE_USAGE_DB, userKey, "ui-builder");
   } catch {
+    await releaseRateLimitReservations(database, userReservations);
+    await releaseRateLimitReservations(database, ipReservations);
     return reply({ error: "Não foi possível reservar uma solicitação agora. Nenhuma chamada à IA foi feita." }, 503);
   }
 
   if (!quota.allowed) {
+    await releaseRateLimitReservations(database, userReservations);
+    await releaseRateLimitReservations(database, ipReservations);
     return reply({
       error: "Você usou suas 2 solicitações do Gerador de Interface neste período. Seu limite será renovado após 24 horas.",
       usage: quota.usage,
     }, 429);
+  }
+
+  let globalReservations: RateLimitReservation[] = [];
+  if (!storedProvider) {
+    try {
+      const globalResult = await reserveRateLimits(database, [{
+        scope: "global",
+        route: "groq-shared",
+        subject: "platform-groq-key",
+        limit: 8,
+        windowSeconds: 60,
+      }]);
+      if (!globalResult.allowed) {
+        const windowStartedAt = quota.usage.resetAt
+          ? Math.floor(Date.parse(quota.usage.resetAt) / 1000) - AI_USAGE_WINDOW_SECONDS
+          : null;
+        if (windowStartedAt !== null) await refundUsage(database, userKey, "ui-builder", windowStartedAt);
+        await releaseRateLimitReservations(database, userReservations);
+        return reply(
+          { error: "A capacidade compartilhada de IA atingiu o limite temporário. Aguarde antes de tentar novamente.", retryAfterSeconds: globalResult.retryAfterSeconds },
+          429,
+          rateLimitHeaders(globalResult.retryAfterSeconds),
+        );
+      }
+      globalReservations = globalResult.reservations;
+    } catch {
+      const windowStartedAt = quota.usage.resetAt
+        ? Math.floor(Date.parse(quota.usage.resetAt) / 1000) - AI_USAGE_WINDOW_SECONDS
+        : null;
+      if (windowStartedAt !== null) await refundUsage(database, userKey, "ui-builder", windowStartedAt);
+      await releaseRateLimitReservations(database, userReservations);
+      return reply({ error: "Não foi possível aplicar o limite compartilhado da IA." }, 503);
+    }
   }
 
   // A failed provider request must not burn a UI Builder request. Derive the
@@ -317,9 +415,17 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const message = detail
         ? baseMessage + " HTTP " + response.status + ": " + detail
         : baseMessage + " HTTP " + response.status + ".";
+      if (response.status === 429) {
+        const retryAfterSeconds = providerRetryAfterSeconds(response.headers);
+        return reply(
+          { error: message, providerStatus: response.status, retryAfterSeconds, usage: usageAfterRefund },
+          429,
+          rateLimitHeaders(retryAfterSeconds),
+        );
+      }
       return reply(
         { error: message, providerStatus: response.status, usage: usageAfterRefund },
-        response.status === 429 ? 429 : response.status === 503 ? 503 : 502
+        response.status === 503 ? 503 : 502
       );
     }
 
