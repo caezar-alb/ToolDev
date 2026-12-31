@@ -1,10 +1,16 @@
+import { getAppCheckHeaders } from "../lib/firebase";
+
 export type AiToolId = "ui-builder";
 export interface AiUsageSnapshot { limit:number; used:number; remaining:number; resetAt:string|null; }
 export async function getToolUsage(tool:AiToolId,idToken?:string):Promise<AiUsageSnapshot>{
   const query=new URLSearchParams({tool});
+  const headers:Record<string,string>={
+    ...(await getAppCheckHeaders()),
+  };
+  if(idToken)headers.Authorization="Bearer "+idToken;
   const response=await fetch("/api/usage?"+query.toString(),{
     method:"GET",cache:"no-store",credentials:"same-origin",
-    headers:idToken?{Authorization:"Bearer "+idToken}:undefined,
+    headers,
   });
   const data=(await response.json()) as {usage?:AiUsageSnapshot;error?:string};
   if(!response.ok||!data.usage)throw new Error(data.error||"Não foi possível consultar seus usos restantes.");
