@@ -365,7 +365,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     try {
       const insert = await database.prepare(
         "INSERT INTO usage_log (uid, ferramenta, data, prompt_tokens, completion_tokens, total_tokens) VALUES (?, ?, ?, ?, ?, ?)"
-      ).bind(uid, "council", new Date().toISOString(), usage.prompt, usage.completion, usage.total).run();
+      ).bind(uid, "council", new Date().toISOString(), usage.prompt, usage.completion, usage.total).run() as { success?: boolean };
       if (insert.success === false) throw new Error("USAGE_LOG_INSERT_FAILED");
     } catch {
       // The provider already generated a billable response; keep the reserved
