@@ -1,5 +1,9 @@
 import { consumeUsage, createUsageUserKeyFromDeviceId, readUsage, refundUsage, AI_USAGE_WINDOW_SECONDS, type D1DatabaseLike } from "../_shared/usage";
-import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
+import {
+  requireAppCheckWhenEnforced,
+  verifyFirebaseIdToken,
+  verifyPrivacyPolicyAcceptance,
+} from "../_shared/firebaseAuth";
 import { callAI, getStoredUserAIProvider } from "../_shared/userAI";
 import {
   getRateLimitClientIp,
@@ -11,7 +15,12 @@ import {
   type RateLimitReservation,
 } from "../_shared/rateLimit";
 
-type Env = { GROQ_API_KEY?: string; USER_AI_KEYS_ENCRYPTION_KEY?: string; FORGE_USAGE_DB?: D1DatabaseLike & RateLimitDatabase };
+type Env = {
+  GROQ_API_KEY?: string;
+  USER_AI_KEYS_ENCRYPTION_KEY?: string;
+  APP_CHECK_ENFORCE?: string;
+  FORGE_USAGE_DB?: D1DatabaseLike & RateLimitDatabase;
+};
 type Obj = Record<string, unknown>;
 type GeneratedCode = { summary: string; html: string; css: string; js: string; assetNotes: string[] };
 
@@ -260,6 +269,20 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   if (!firebaseUid) {
     await releaseRateLimitReservations(database, ipReservations);
     return reply({ error: "Entre na sua conta para enviar uma solicitação à IA." }, 401);
+  }
+
+  try {
+    if (!(await requireAppCheckWhenEnforced(request, env.APP_CHECK_ENFORCE))) {
+      await releaseRateLimitReservations(database, ipReservations);
+      return reply({ error: "Não foi possível validar a integridade desta sessão. Atualize a página e tente novamente." }, 403);
+    }
+    if (!(await verifyPrivacyPolicyAcceptance(request, firebaseUid))) {
+      await releaseRateLimitReservations(database, ipReservations);
+      return reply({ error: "Aceite a versão atual dos Termos de Uso e da Política de Privacidade para utilizar esta ferramenta." }, 403);
+    }
+  } catch {
+    await releaseRateLimitReservations(database, ipReservations);
+    return reply({ error: "Não foi possível validar os requisitos de segurança da conta agora." }, 503);
   }
 
   let userReservations: RateLimitReservation[] = [];
