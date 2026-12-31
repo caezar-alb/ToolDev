@@ -36,11 +36,20 @@ jobs:
         run: |
           set -euo pipefail
           test -x "${GITLEAKS_BIN}"
-          "${GITLEAKS_BIN}" detect --source . --log-opts="--all" --redact --no-banner --exit-code 1
           backup_dir="${RUNNER_TEMP}/tooldev-ai-studio-backup"
           mkdir -p "${backup_dir}"
           unzip -qq backups/ai-studio/tooldev-export-2026-10-16.zip -d "${backup_dir}"
-          "${GITLEAKS_BIN}" detect --no-git --source "${backup_dir}" --redact --no-banner --exit-code 1
+          "${GITLEAKS_BIN}" detect --source . --log-opts="--all" --redact --no-banner --report-format json --report-path "${RUNNER_TEMP}/gitleaks-history.json" --exit-code 0
+          "${GITLEAKS_BIN}" detect --no-git --source "${backup_dir}" --redact --no-banner --report-format json --report-path "${RUNNER_TEMP}/gitleaks-backup.json" --exit-code 0
+          jq -s 'add' "${RUNNER_TEMP}/gitleaks-history.json" "${RUNNER_TEMP}/gitleaks-backup.json" > "${RUNNER_TEMP}/gitleaks-summary.json"
+          finding_count="$(jq 'length' "${RUNNER_TEMP}/gitleaks-summary.json")"
+          echo "Gitleaks findings: ${finding_count}"
+          if [ "${finding_count}" -gt 0 ]; then
+            echo "Only redacted metadata is printed; secret values are never included in the job log."
+            jq -r '.[] | [.RuleID, .File, .Commit, (.StartLine|tostring), .Description] | @tsv' "${RUNNER_TEMP}/gitleaks-summary.json"
+            exit 1
+          fi
+          echo "No findings in complete Git history or extracted backup."
 
   codeql:
     name: CodeQL — JavaScript and TypeScript
