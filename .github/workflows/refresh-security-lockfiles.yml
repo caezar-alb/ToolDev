@@ -46,7 +46,7 @@ jobs:
             '@grpc/grpc-js': { version: '1.13.7', exact: true },
             'body-parser': { version: '1.20.9', exact: true },
             'sharp': { version: '0.35.5', exact: true },
-            'tar': { version: '8.2.1', exact: true },
+            'tar': { version: '8.2.2', exact: true },
             'vite': { version: '8.3.7', exact: false },
             'websocket-driver': { version: '0.8.3', exact: true },
             'ws': { version: '8.23.4', exact: true }
