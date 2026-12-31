@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, Check, Copy, Download, Gavel, Lightbulb, LoaderCircle, Microscope, Scale, Send, ShieldAlert, SkipForward, Users, Wrench } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { getAppCheckHeaders } from '../../lib/firebase';
 import {
   getVisibleCouncilCards,
   parseCouncilResponse,
@@ -282,6 +283,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
         headers: {
           Authorization: 'Bearer ' + token,
           'Content-Type': 'application/json',
+          ...(await getAppCheckHeaders()),
         },
         credentials: 'same-origin',
         cache: 'no-store',
