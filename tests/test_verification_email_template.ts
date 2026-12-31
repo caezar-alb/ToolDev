@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   renderVerificationEmailHtml,
   renderVerificationEmailText,
@@ -15,5 +16,12 @@ assert.doesNotMatch(html, /<script>alert/);
 assert.match(html, /href="https:\/\/forgedevworks-192f8\.firebaseapp\.com/);
 assert.match(text, /Temperdev/);
 assert.match(text, /https:\/\/forgedevworks-192f8\.firebaseapp\.com/);
+
+const authContext = readFileSync(new URL("../src/context/AuthContext.tsx", import.meta.url), "utf8");
+const verificationEndpoint = readFileSync(new URL("../functions/api/auth/verification-email.ts", import.meta.url), "utf8");
+assert.doesNotMatch(authContext, /sendEmailVerification\s*\(/);
+assert.match(authContext, /\/api\/auth\/verification-email/);
+assert.match(verificationEndpoint, /returnOobLink:\s*true/);
+assert.match(verificationEndpoint, /Temperdev <noreply@temperdevworks\.com>/);
 
 console.log("Verification email template tests passed.");
