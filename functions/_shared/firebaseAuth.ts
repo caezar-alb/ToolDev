@@ -186,3 +186,13 @@ export async function verifyPrivacyPolicyAcceptance(request: Request, uid: strin
     && typeof acceptedAt === "string"
     && Number.isFinite(Date.parse(acceptedAt));
 }
+
+/** Keep privacy enforcement gated until the matching Firestore rules are deployed. */
+export async function requirePrivacyAcceptanceWhenEnforced(
+  request: Request,
+  uid: string,
+  enforce: string | undefined,
+): Promise<boolean> {
+  if (String(enforce || "").toLowerCase() !== "true") return true;
+  return verifyPrivacyPolicyAcceptance(request, uid);
+}
