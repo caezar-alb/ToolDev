@@ -10,7 +10,7 @@
     "preview": "NODE_ENV=production node server/index.js",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx tests/test_seo_routes.ts && tsx tests/test_ui_builder_api.ts && tsx tests/test_rate_limits.ts && tsx tests/test_firebase_security.ts && tsx tests/test_verification_email_api.ts && tsx tests/test_proofloop_static_scan.ts && tsx tests/test_council_input.ts && tsx tests/test_council_api.ts && tsx tests/test_council_response.ts && tsx tests/test_council_pdf.ts && tsx tests/test_verification_email_template.ts",
+    "test": "tsx tests/test_seo_routes.ts && tsx tests/test_ui_builder_api.ts && tsx tests/test_rate_limits.ts && tsx tests/test_user_ai_api.ts && tsx tests/test_firebase_security.ts && tsx tests/test_verification_email_api.ts && tsx tests/test_proofloop_static_scan.ts && tsx tests/test_council_input.ts && tsx tests/test_council_api.ts && tsx tests/test_council_response.ts && tsx tests/test_council_pdf.ts && tsx tests/test_verification_email_template.ts",
     "deploy:firestore-rules": "npx -y firebase-tools@latest deploy --only firestore:ai-studio-tooldevferrament-9e61d051-49ae-4375-87b8-e8c0459527ce --project forgedevworks-192f8"
   },
   "dependencies": {
