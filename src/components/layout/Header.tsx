@@ -63,8 +63,8 @@ export function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-line-subtle bg-transparent">
-        <div className="mx-auto grid h-[84px] max-w-7xl grid-cols-[minmax(0,1fr)_auto] grid-rows-[44px_40px] items-center gap-x-2 px-3 sm:h-14 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:grid-rows-1 sm:gap-x-1 sm:px-6">
+      <header className="sticky top-0 z-50 border-b border-line-subtle bg-[#1a1a1a]">
+        <div className="mx-auto grid h-[104px] max-w-7xl grid-cols-[minmax(0,1fr)_auto] grid-rows-[56px_48px] items-center gap-x-2 px-3 sm:h-20 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:grid-rows-1 sm:gap-x-1 sm:px-6">
           <a
             href="/"
             aria-label="TemperDevWorks - início"
@@ -75,11 +75,11 @@ export function Header({
               src={animatedLogo}
               alt="TemperDevWorks"
               draggable={false}
-              className="h-11 max-w-[170px] object-contain object-left sm:h-14 sm:max-w-[220px]"
+              className="h-14 max-w-[190px] object-contain object-left sm:h-16 sm:max-w-[260px]"
             />
           </a>
 
-          <nav aria-label="Navegação principal" className="col-span-2 row-start-2 flex h-full items-center justify-center gap-2 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:gap-5">
+          <nav aria-label="Navegação principal" className="col-span-2 row-start-2 flex h-full items-center justify-center gap-3 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:gap-5">
             {sections.map((section) => {
               const active = selectedSection === section.id;
               return (
@@ -88,7 +88,7 @@ export function Header({
                   type="button"
                   onClick={() => onSelectSection(section.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative h-full whitespace-nowrap px-1 text-[10px] transition-colors sm:px-1.5 sm:text-xs ${
+                  className={`relative h-full whitespace-nowrap px-1 text-[11px] transition-colors sm:px-1.5 sm:text-xs ${
                     active ? 'text-white' : 'text-neutral-500 hover:text-neutral-300'
                   }`}
                 >
