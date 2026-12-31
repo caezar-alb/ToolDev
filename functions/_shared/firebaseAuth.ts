@@ -117,10 +117,13 @@ export async function verifyFirebaseAppCheckToken(request: Request): Promise<boo
       false,
       ["verify"],
     );
+    const signatureBytes = decodeBase64Url(parts[2]);
+    const signatureBuffer = new ArrayBuffer(signatureBytes.byteLength);
+    new Uint8Array(signatureBuffer).set(signatureBytes);
     return await crypto.subtle.verify(
       "RSASSA-PKCS1-v1_5",
       publicKey,
-      decodeBase64Url(parts[2]),
+      signatureBuffer,
       new TextEncoder().encode(parts[0] + "." + parts[1]),
     );
   } catch {
