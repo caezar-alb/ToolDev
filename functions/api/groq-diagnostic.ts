@@ -1,6 +1,6 @@
 import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
 import {
-  getRateLimitClientIp, rateLimitHeaders, reserveRateLimits,
+  getRateLimitClientIp, providerRetryAfterSeconds, rateLimitHeaders, reserveRateLimits,
   type RateLimitDatabase,
 } from "../_shared/rateLimit";
 
@@ -57,9 +57,14 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
   }
   if (!firebaseUid) return reply({ error: "Entre na sua conta para executar o diagnóstico." }, 401);
 
-  const userLimit = await reserveRateLimits(env.FORGE_USAGE_DB, [{
-    scope: "user", route: "groq-diagnostic", subject: firebaseUid, limit: 3, windowSeconds: 60,
-  }]);
+  let userLimit;
+  try {
+    userLimit = await reserveRateLimits(env.FORGE_USAGE_DB, [{
+      scope: "user", route: "groq-diagnostic", subject: firebaseUid, limit: 3, windowSeconds: 60,
+    }]);
+  } catch {
+    return reply({ error: "Não foi possível aplicar a proteção contra abuso." }, 503);
+  }
   if (!userLimit.allowed) {
     return reply(
       { error: "Você executou diagnósticos muitas vezes em pouco tempo. Aguarde antes de tentar novamente.", retryAfterSeconds: userLimit.retryAfterSeconds },
@@ -87,6 +92,14 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
   }
 
   const data = await response.json().catch(() => null) as { data?: Obj[] } | null;
+  if (response.status === 429) {
+    const retryAfterSeconds = providerRetryAfterSeconds(response.headers);
+    return reply(
+      { ok: false, code: "PROVIDER_RATE_LIMITED", providerStatus: 429, modelAvailable: null, retryAfterSeconds },
+      429,
+      rateLimitHeaders(retryAfterSeconds),
+    );
+  }
   if (!response.ok) {
     return reply({ ok: false, code: "PROVIDER_REJECTED", providerStatus: response.status, modelAvailable: null });
   }
