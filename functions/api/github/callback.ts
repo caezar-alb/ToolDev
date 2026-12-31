@@ -37,6 +37,7 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
     const returnUrl = new URL(pending.returnUrl);
     if (returnUrl.protocol !== "https:" || !(
       returnUrl.hostname === "ai.studio" ||
+      returnUrl.hostname === "temperdevworks.com" ||
       returnUrl.hostname === "tooldev-35l.pages.dev" ||
       /^ais-dev-[a-z0-9-]+\.us-east1\.run\.app$/i.test(returnUrl.hostname) ||
       returnUrl.hostname.endsWith(".aistudio.google.com") ||
