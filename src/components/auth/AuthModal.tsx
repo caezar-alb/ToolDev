@@ -38,6 +38,12 @@ export const AuthModal: React.FC = () => {
       case 'auth/invalid-credential': return 'E-mail ou senha incorretos. Verifique suas credenciais.';
       case 'privacy/not-accepted': return 'Leia e aceite os Termos de Uso e a Política de Privacidade para criar sua conta.';
       case 'auth/email-not-verified': return 'Confirme seu endereço pelo link enviado. Depois, clique em “Já confirmei”.';
+      case 'email/verification-not-configured':
+  return 'O envio personalizado de confirmação ainda não foi configurado. Tente novamente mais tarde.';
+case 'email/verification-send-failed':
+  return err?.message || 'Não foi possível enviar a confirmação agora. Tente novamente.';
+case 'auth/invalid-session':
+  return 'Sua sessão expirou. Entre novamente para solicitar a confirmação.';
       case 'auth/too-many-requests': return 'Muitas tentativas. Aguarde alguns instantes antes de tentar novamente.';
       case 'auth/popup-closed-by-user':
       case 'auth/cancelled-popup-request': return '';
