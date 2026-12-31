@@ -296,7 +296,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
 
   let quota;
   try {
-    quota = await consumeUsage(env.FORGE_USAGE_DB, userKey, "ui-builder");
+    quota = await consumeUsage(database, userKey, "ui-builder");
   } catch {
     await releaseRateLimitReservations(database, userReservations);
     await releaseRateLimitReservations(database, ipReservations);
@@ -350,8 +350,8 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     if (!quota.usage.resetAt) return quota.usage;
     const windowStartedAt = Math.floor(Date.parse(quota.usage.resetAt) / 1000) - AI_USAGE_WINDOW_SECONDS;
     try {
-      await refundUsage(env.FORGE_USAGE_DB!, userKey, "ui-builder", windowStartedAt);
-      return await readUsage(env.FORGE_USAGE_DB!, userKey, "ui-builder");
+      await refundUsage(database, userKey, "ui-builder", windowStartedAt);
+      return await readUsage(database, userKey, "ui-builder");
     } catch {
       return quota.usage;
     }
