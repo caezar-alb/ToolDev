@@ -12,7 +12,12 @@ import {
 type Provider = 'openai' | 'grok' | 'groq' | 'gemini' | 'claude';
 type Statement = { bind(...values: unknown[]): Statement; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<unknown> };
 type DB = RateLimitDatabase & { prepare(sql: string): Statement };
-type Env = { FORGE_USAGE_DB?: DB; USER_AI_KEYS_ENCRYPTION_KEY?: string; APP_CHECK_ENFORCE?: string };
+type Env = {
+  FORGE_USAGE_DB?: DB;
+  USER_AI_KEYS_ENCRYPTION_KEY?: string;
+  APP_CHECK_ENFORCE?: string;
+  PRIVACY_ACCEPTANCE_ENFORCE?: string;
+};
 
 function json(body: unknown, status = 200, extraHeaders?: HeadersInit): Response {
   const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
