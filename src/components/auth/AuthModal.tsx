@@ -38,6 +38,9 @@ export const AuthModal: React.FC = () => {
       case 'auth/invalid-credential': return 'E-mail ou senha incorretos. Verifique suas credenciais.';
       case 'privacy/not-accepted': return 'Leia e aceite os Termos de Uso e a Política de Privacidade para criar sua conta.';
       case 'auth/email-not-verified': return 'Confirme seu endereço pelo link enviado. Depois, clique em “Já confirmei”.';
+      case 'email/verification-not-configured': return 'O envio personalizado de confirmação ainda não foi configurado. Tente novamente mais tarde.';
+      case 'email/verification-send-failed': return err?.message || 'Não foi possível enviar a confirmação agora. Tente novamente.';
+      case 'auth/invalid-session': return 'Sua sessão expirou. Entre novamente para solicitar a confirmação.';
       case 'auth/too-many-requests': return 'Muitas tentativas. Aguarde alguns instantes antes de tentar novamente.';
       case 'auth/popup-closed-by-user':
       case 'auth/cancelled-popup-request': return '';
@@ -62,7 +65,7 @@ export const AuthModal: React.FC = () => {
     try {
       if (isSignUp) {
         await signUpWithEmail(email, password, displayName, acceptedPrivacyPolicy);
-        setInfoMessage('Enviamos um link de confirmação para seu e-mail. Abra a mensagem e confirme o endereço antes de entrar no ForgeDevWorks.');
+        setInfoMessage('Enviamos um link de confirmação para seu e-mail. Abra a mensagem e confirme o endereço antes de entrar no Temperdev.');
         setPassword('');
       } else {
         await signInWithEmail(email, password);
