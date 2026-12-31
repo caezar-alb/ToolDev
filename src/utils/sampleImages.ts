@@ -59,7 +59,7 @@ export function generateTreeSample(): File {
   drawBranch(300, 160, 360, 90, 7);
 
   // 3. Hundreds of individual leaves with holes of sky between them!
-  const leafColors = ['#15803d', '#16a34a', '#22c55e', '#14532d', '#4ade80', '#65a30d'];
+  const leafColors = ['#00703a', '#00703a', '#00703a', '#00703a', '#00703a', '#00703a'];
 
   // Seeded random for consistent realistic clusters
   let seed = 42;

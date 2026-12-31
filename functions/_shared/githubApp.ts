@@ -137,7 +137,7 @@ export async function createInstallationToken(env: GithubEnv, installationId: st
   const jwt = await createAppJwt(env);
   const response = await fetch(`https://api.github.com/app/installations/${encodeURIComponent(installationId)}/access_tokens`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${jwt}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json", "User-Agent": "ForgeDev-ProofLoop" },
+    headers: { Authorization: `Bearer ${jwt}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json", "User-Agent": "TemperDevWorks-ProofLoop" },
     body: "{}",
   });
   if (!response.ok) throw new Error(response.status === 404 ? "Instalação GitHub não encontrada. Verifique se o aplicativo foi instalado." : "O GitHub recusou a autenticação da instalação.");
@@ -155,7 +155,7 @@ export async function createInstallationToken(env: GithubEnv, installationId: st
 
 export async function githubFetch(path: string, token: string): Promise<any> {
   const response = await fetch("https://api.github.com" + path, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ForgeDev-ProofLoop" },
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "TemperDevWorks-ProofLoop" },
   });
   if (!response.ok) {
     if (response.status === 404) throw new Error("Recurso não encontrado ou sem acesso. Confira os repositórios selecionados na instalação do GitHub App.");

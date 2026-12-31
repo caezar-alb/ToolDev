@@ -1,4 +1,5 @@
 import express from "express";
+import { existsSync, readFileSync } from "node:fs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServer as createHttpServer } from "node:http";
 import path from "node:path";
@@ -98,7 +99,7 @@ async function relayToCloudflare(req, res, pathname, method) {
     return res.status(timedOut ? 504 : 502).json({
       error: timedOut
         ? "O serviço de processamento demorou demais para responder. Tente novamente."
-        : "Não foi possível conectar ao serviço de processamento do ToolDev.",
+        : "Não foi possível conectar ao serviço de processamento da TemperDevWorks.",
     });
   } finally {
     clearTimeout(timeout);
@@ -211,9 +212,43 @@ const isProduction = process.env.NODE_ENV === "production";
 
 if (isProduction) {
   const distDirectory = path.join(projectRoot, "dist");
-  app.use(express.static(distDirectory, { index: false }));
+  const redirectRules = readFileSync(path.join(distDirectory, "_redirects"), "utf8");
+  const routeRedirects = new Map(
+    redirectRules.split(/\r?\n/).filter(Boolean).map((rule) => {
+      const [source, destination] = rule.trim().split(/\s+/);
+      return [source.toLowerCase(), destination];
+    })
+  );
+  app.use((req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      next();
+      return;
+    }
+
+    const redirectTarget = routeRedirects.get(req.path.toLowerCase());
+    if (redirectTarget) {
+      const queryIndex = req.url.indexOf("?");
+      const queryString = queryIndex >= 0 ? req.url.slice(queryIndex) : "";
+      res.redirect(301, redirectTarget + queryString);
+      return;
+    }
+
+    const relativePath = req.path.replace(/^\/+|\/+$/g, "");
+    if (relativePath) {
+      const routeIndex = path.resolve(distDirectory, relativePath, "index.html");
+      if (
+        routeIndex.startsWith(path.resolve(distDirectory) + path.sep) &&
+        existsSync(routeIndex)
+      ) {
+        res.sendFile(routeIndex);
+        return;
+      }
+    }
+    next();
+  });
+  app.use(express.static(distDirectory));
   app.get("*", (_req, res) => {
-    res.sendFile(path.join(distDirectory, "index.html"));
+    res.status(404).sendFile(path.join(distDirectory, "404.html"));
   });
 } else {
   const { createServer: createViteServer } = await import("vite");
@@ -237,12 +272,26 @@ if (isProduction) {
   if (disableHmr) {
     console.log("Vite HMR/WebSocket disabled for hosted preview.");
   }
+  const { getRouteByPath } = await vite.ssrLoadModule("/src/utils/seoRoutes.ts");
+  app.use((req, res, next) => {
+    if (
+      req.method !== "GET" ||
+      getRouteByPath(req.path) ||
+      req.path.startsWith("/@") ||
+      req.path.startsWith("/src/") ||
+      /\.[a-z0-9]+$/i.test(req.path)
+    ) {
+      next();
+      return;
+    }
+    res.status(404).sendFile(path.join(projectRoot, "public", "404.html"));
+  });
   app.use(vite.middlewares);
 }
 
 const port = Number(process.env.PORT || 3000);
 httpServer.listen(port, "0.0.0.0", () => {
-  console.log("ToolDev server listening on port " + port);
+  console.log("TemperDevWorks server listening on port " + port);
 });
 
 function shutdown() {

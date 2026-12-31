@@ -300,7 +300,7 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
         aria-live="polite"
       >
         <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-white/10 bg-surface-card px-7 py-9 text-center shadow-2xl">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#3ECF8E]/20 bg-[#08572D]/10 text-[#3ECF8E]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#00703a]/20 bg-[#00703a]/10 text-[#00703a]">
             <RefreshCw className="h-5 w-5 animate-spin" />
           </div>
           <div className="space-y-1.5">
@@ -358,7 +358,7 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
               id="adblock-description"
               className="mt-2 text-sm leading-relaxed text-neutral-400"
             >
-              O ForgeDevWorks é gratuito. Para continuar, o navegador precisa permitir o carregamento dos recursos de anúncios neste domínio.
+              O TemperDevWorks é gratuito. Para continuar, o navegador precisa permitir o carregamento dos recursos de anúncios neste domínio.
             </p>
           </div>
         </div>
@@ -371,7 +371,7 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
 
         <div className="mt-5 space-y-3">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-[#00e676]" />
+            <CheckCircle2 className="h-4 w-4 text-[#00703a]" />
             <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-200">
               Como liberar neste navegador
             </h2>
@@ -386,7 +386,7 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
                 aria-pressed={activeGuideTab === index}
                 className={`rounded-lg border px-2.5 py-2.5 text-xs font-medium transition-colors ${
                   activeGuideTab === index
-                    ? 'border-[#3ECF8E]/40 bg-[#08572D]/10 text-[#3ECF8E]'
+                    ? 'border-[#00703a]/40 bg-[#00703a]/10 text-[#00703a]'
                     : 'border-white/10 bg-surface-card text-neutral-400 hover:border-white/20 hover:text-neutral-200'
                 }`}
               >
@@ -396,7 +396,7 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
           </div>
 
           <div className="rounded-xl border border-white/10 bg-surface-card px-4 py-4">
-            <ol className="list-decimal space-y-2.5 pl-4 text-xs leading-relaxed text-neutral-300 marker:font-semibold marker:text-[#3ECF8E]">
+            <ol className="list-decimal space-y-2.5 pl-4 text-xs leading-relaxed text-neutral-300 marker:font-semibold marker:text-[#00703a]">
               {selectedGuide.steps.map((step, index) => (
                 <li key={index}>{step}</li>
               ))}
@@ -409,7 +409,7 @@ const ActiveAdBlockGuard: React.FC<AdBlockGuardProps> = ({ children }) => {
             type="button"
             onClick={() => void performCheck()}
             disabled={isChecking}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#08572D] px-5 py-3.5 text-sm font-bold text-white transition-colors hover:bg-[#0B713A] disabled:cursor-wait disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00703a] px-5 py-3.5 text-sm font-bold text-white transition-colors hover:bg-[#00703a] disabled:cursor-wait disabled:opacity-60"
           >
             {isChecking ? (
               <RefreshCw className="h-4 w-4 animate-spin" />

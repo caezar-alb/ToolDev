@@ -110,7 +110,7 @@ export async function callAI(
 ): Promise<Response> {
   const stored = await readStoredKey(uid, env);
   if (!stored) {
-    if (!env.GROQ_API_KEY?.trim()) return new Response(JSON.stringify({ error: { message: 'A IA padrão da ForgeDev não está configurada e nenhuma chave pessoal foi conectada.' } }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+    if (!env.GROQ_API_KEY?.trim()) return new Response(JSON.stringify({ error: { message: 'A IA padrão da TemperDevWorks não está configurada e nenhuma chave pessoal foi conectada.' } }), { status: 503, headers: { 'Content-Type': 'application/json' } });
     const body = { ...requestBody, model: fallbackModel, messages };
     return fetch(FALLBACK_ENDPOINT, { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   }

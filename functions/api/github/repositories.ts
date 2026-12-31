@@ -9,7 +9,7 @@ export function onRequestOptions({ request }: Context): Response { return option
 export async function onRequestGet({ request, env }: Context): Promise<Response> {
   try {
     const uid = await verifyFirebaseIdToken(request);
-    if (!uid) return apiJson(request, { error: "Sessão ForgeDev inválida. Entre novamente." }, 401);
+    if (!uid) return apiJson(request, { error: "Sessão TemperDevWorks inválida. Entre novamente." }, 401);
     const secret = String(env.GITHUB_CLIENT_SECRET || "").trim();
     const connection = request.headers.get("X-ProofLoop-Connection") || "";
     const payload = await verifyPayload<{ uid: string; installationId: string; exp: number }>(connection, secret);

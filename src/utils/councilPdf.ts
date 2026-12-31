@@ -48,7 +48,7 @@ export function createCouncilPdf(data: CouncilPdfData): jsPDF {
     document.setTextColor(...BRAND_GREEN);
     document.setFont('helvetica', 'bold');
     document.setFontSize(9);
-    document.text('FORGEDEV', LEFT, 12);
+    document.text('TemperDevWorks', LEFT, 12);
     document.setTextColor(95, 105, 99);
     document.setFont('helvetica', 'normal');
     document.text('SALÃO DO JÚRI', PAGE_WIDTH - RIGHT, 12, { align: 'right' });
@@ -183,7 +183,7 @@ export function createCouncilPdf(data: CouncilPdfData): jsPDF {
     document.setFont('helvetica', 'normal');
     document.setFontSize(8);
     document.setTextColor(115, 122, 117);
-    document.text('ForgeDev · Salão do Júri', LEFT, PAGE_HEIGHT - 9);
+    document.text('TemperDevWorks · Salão do Júri', LEFT, PAGE_HEIGHT - 9);
     document.text(`Página ${page} de ${pageCount}`, PAGE_WIDTH - RIGHT, PAGE_HEIGHT - 9, { align: 'right' });
   }
 

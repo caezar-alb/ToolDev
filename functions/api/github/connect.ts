@@ -9,7 +9,7 @@ export function onRequestOptions({ request }: Context): Response { return option
 export async function onRequestPost({ request, env }: Context): Promise<Response> {
   try {
     const uid = await verifyFirebaseIdToken(request);
-    if (!uid) return apiJson(request, { error: "Entre na ForgeDev com uma conta verificada para conectar o GitHub." }, 401);
+    if (!uid) return apiJson(request, { error: "Entre na TemperDevWorks com uma conta verificada para conectar o GitHub." }, 401);
     const secret = String(env.GITHUB_CLIENT_SECRET || "").trim();
     const slug = String(env.GITHUB_APP_SLUG || "forgedevsworks").trim();
     if (!secret || !env.GITHUB_APP_ID || !env.GITHUB_PRIVATE_KEY) {

@@ -1,6 +1,6 @@
 # Removedor de fundo: processamento local
 
-O removedor do ToolDev executa a inferência no navegador do visitante. O conteúdo da imagem não é enviado a uma API, ao Cloudflare, ao servidor Node ou ao serviço Python.
+O removedor do TemperDevWorks executa a inferência no navegador do visitante. O conteúdo da imagem não é enviado a uma API, ao Cloudflare, ao servidor Node ou ao serviço Python.
 
 ## Tecnologias
 

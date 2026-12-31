@@ -88,7 +88,7 @@ export function onRequestOptions({ request }: Context): Response { return option
 export async function onRequestPost({ request, env }: Context): Promise<Response> {
   try {
     const uid = await verifyFirebaseIdToken(request);
-    if (!uid) return apiJson(request, { error: "Entre na ForgeDev para iniciar uma análise." }, 401);
+    if (!uid) return apiJson(request, { error: "Entre na TemperDevWorks para iniciar uma análise." }, 401);
 
     const secret = String(env.GITHUB_CLIENT_SECRET || "").trim();
     const connection = request.headers.get("X-ProofLoop-Connection") || "";
@@ -102,7 +102,7 @@ export async function onRequestPost({ request, env }: Context): Promise<Response
     const repository = safeRepository(body.repository);
     const branch = safeBranch(body.branch);
 
-    if (!env.FORGE_USAGE_DB) return apiJson(request, { error: "O banco de limites do ForgeDev não está disponível neste ambiente." }, 503);
+    if (!env.FORGE_USAGE_DB) return apiJson(request, { error: "O banco de limites do TemperDevWorks não está disponível neste ambiente." }, 503);
 
     const installationToken = await createInstallationToken(env, connectionPayload.installationId);
     const installationRepos = await githubFetch("/installation/repositories?per_page=100", installationToken);

@@ -23,7 +23,7 @@ Em **Settings → Developer settings → GitHub Apps → forgedevsworks → Gene
    `https://tooldev-35l.pages.dev/api/github/callback`
 3. Ao habilitar essa opção, o GitHub desativa o campo **Setup URL**. Isso é esperado; não configure Setup URL neste fluxo.
 4. Deixe **Redirect on update** desativado, se a opção estiver disponível.
-5. **Where can this GitHub App be installed?** deve permitir instalação em qualquer conta, para que outros usuários ForgeDev também possam conectar suas contas.
+5. **Where can this GitHub App be installed?** deve permitir instalação em qualquer conta, para que outros usuários TemperDevWorks também possam conectar suas contas.
 
 Em **Permissions & events → Repository permissions**:
 
@@ -38,7 +38,7 @@ Em **Permissions & events → Repository permissions**:
 3. O usuário instala a GitHub App e escolhe os repositórios na tela do próprio GitHub.
 4. Com **Request user authorization (OAuth) during installation** habilitado, o GitHub solicita a autorização do usuário e redireciona para o Callback URL com um código OAuth e o state.
 5. O backend troca o código por um user access token temporário e consulta `GET /user/installations` para confirmar que a instalação pertence à conta GitHub que autorizou o app.
-6. O backend confirma a instalação da própria App, emite uma credencial de conexão assinada e vinculada ao UID do usuário ForgeDev. O token OAuth temporário é descartado.
+6. O backend confirma a instalação da própria App, emite uma credencial de conexão assinada e vinculada ao UID do usuário TemperDevWorks. O token OAuth temporário é descartado.
 7. O backend gera tokens de instalação de curta duração e lista somente os repositórios e branches autorizados.
 
 ## Endpoints
@@ -48,7 +48,7 @@ Em **Permissions & events → Repository permissions**:
 - `GET /api/github/repositories`
 - `GET /api/github/branches?repository=owner/name`
 
-O frontend do Google AI Studio usa a API hospedada no Cloudflare Pages. O retorno do GitHub volta à URL do frontend que iniciou a conexão, inclusive quando o ForgeDev está aberto no preview do Google AI Studio.
+O frontend do Google AI Studio usa a API hospedada no Cloudflare Pages. O retorno do GitHub volta à URL do frontend que iniciou a conexão, inclusive quando o TemperDevWorks está aberto no preview do Google AI Studio.
 
 ## Limites atuais
 

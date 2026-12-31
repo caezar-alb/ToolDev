@@ -7,9 +7,9 @@
   --color-surface-raised: #141414;
   --color-surface-overlay: #1b1b1b;
   --color-surface-control: #222222;
-  --color-line-subtle: #181818;
-  --color-line-default: #242424;
-  --color-line-strong: #303030;
+  --color-line-subtle: #303030;
+  --color-line-default: #414141;
+  --color-line-strong: #525252;
 }
 
 @layer base {
@@ -80,6 +80,13 @@
   }
 }
 
+.forge-app {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
 @keyframes driftGlow {
   0%   { transform: translate(-22%, -18%) scale(1); }
   33%  { transform: translate(24%, -10%) scale(1.12); }
@@ -103,7 +110,7 @@
   display: none;
   inset: -45%;
   background:
-    radial-gradient(circle at 40% 40%, rgba(8, 87, 45, 0.32) 0%, transparent 45%),
+    radial-gradient(circle at 40% 40%, rgba(0, 112, 58, 0.32) 0%, transparent 45%),
     radial-gradient(circle at 68% 62%, rgba(0, 41, 24, 0.72) 0%, transparent 55%),
     radial-gradient(circle at 25% 75%, rgba(0, 10, 7, 0.82) 0%, transparent 55%);
   opacity: 0.5;
@@ -147,11 +154,11 @@
   border-radius: inherit;
   background: conic-gradient(
     from var(--angle),
-    #000a07 0deg,
-    #002918 75deg,
-    #3ECF8E 145deg,
-    #002918 215deg,
-    #000a07 300deg
+    #00703a 0deg,
+    #00703a 75deg,
+    #00703a 145deg,
+    #00703a 215deg,
+    #00703a 300deg
   );
   animation: spinFade 9s linear infinite;
   z-index: -1;
@@ -193,6 +200,48 @@
   .scroll-to-latest {
     animation: none;
   }
+}
+
+.border {
+  border-width: 2px !important;
+}
+
+.border-t {
+  border-top-width: 2px !important;
+}
+
+.border-r {
+  border-right-width: 2px !important;
+}
+
+.border-b {
+  border-bottom-width: 2px !important;
+}
+
+.border-l {
+  border-left-width: 2px !important;
+}
+
+.border-x {
+  border-right-width: 2px !important;
+  border-left-width: 2px !important;
+}
+
+.border-y {
+  border-top-width: 2px !important;
+  border-bottom-width: 2px !important;
+}
+
+.divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-top-width: 2px !important;
+}
+
+.divide-x > :not([hidden]) ~ :not([hidden]) {
+  border-left-width: 2px !important;
+}
+
+svg {
+  color: #FFFFFF !important;
 }
 
 /* Custom scrollbars */

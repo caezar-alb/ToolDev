@@ -50,7 +50,7 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
     tokenUrl.searchParams.set("redirect_uri", "https://tooldev-35l.pages.dev/api/github/callback");
     const tokenResponse = await fetch(tokenUrl.toString(), {
       method: "POST",
-      headers: { Accept: "application/json", "User-Agent": "ForgeDev-ProofLoop" },
+      headers: { Accept: "application/json", "User-Agent": "TemperDevWorks-ProofLoop" },
     });
     const tokenData = await readGithubJson<{ access_token?: string }>(tokenResponse, "A troca do código OAuth no GitHub");
     if (!tokenResponse.ok || !tokenData.access_token) {
@@ -62,7 +62,7 @@ export async function onRequestGet({ request, env }: Context): Promise<Response>
         Authorization: `Bearer ${tokenData.access_token}`,
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "ForgeDev-ProofLoop",
+        "User-Agent": "TemperDevWorks-ProofLoop",
       },
     });
     if (!installationsResponse.ok) return apiJson(request, { error: "Não foi possível confirmar as instalações na conta GitHub autorizada." }, 403);

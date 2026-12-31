@@ -84,7 +84,7 @@ function buildExportHtml(): string {
     "<!doctype html>\n<html lang=\"pt-BR\">\n<head>\n" +
     "  <meta charset=\"UTF-8\">\n" +
     "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n" +
-    "  <title>Interface gerada pelo ForgeDevWorks</title>\n" +
+    "  <title>Interface gerada pelo TemperDevWorks</title>\n" +
     "  <link rel=\"stylesheet\" href=\"style.css\">\n" +
     "</head>\n<body>\n" +
     "{{HTML}}\n" +
@@ -365,7 +365,7 @@ export const ImageToCodeBuilder: React.FC = () => {
 
     zip.file(
       "README.txt",
-      "PROJETO GERADO PELO FORGEDEV\n\n" +
+      "PROJETO GERADO PELO TemperDevWorks\n\n" +
         generatedCode.summary +
         "\n\nCOMO EXECUTAR\n1. Extraia os arquivos na mesma pasta.\n2. Abra index.html no navegador.\n3. Recursos externos podem exigir conexão com a internet.\n\nOBSERVAÇÕES\n" +
         notes +
@@ -390,7 +390,7 @@ export const ImageToCodeBuilder: React.FC = () => {
           <section className="rounded-2xl border border-line-default bg-surface-card p-5 shadow-[0_12px_40px_rgba(0,0,0,0.16)]">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#3ECF8E]">Etapa 01</div>
+                <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#00703a]">Etapa 01</div>
                 <h2 className="mt-1 text-sm font-bold text-white">Imagem de referência</h2>
               </div>
               <span className="rounded-lg border border-line-default bg-surface-card px-2.5 py-1.5 text-[9px] font-mono text-neutral-500">
@@ -431,7 +431,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="font-semibold text-[#7af9aa] transition hover:text-white"
+                    className="font-semibold text-[#00703a] transition hover:text-white"
                   >
                     Trocar imagem
                   </button>
@@ -461,17 +461,17 @@ export const ImageToCodeBuilder: React.FC = () => {
                 className={
                   "flex min-h-[250px] w-full flex-col items-center justify-center rounded-xl border border-dashed px-5 text-center transition " +
                   (isDragging
-                    ? "border-[#3ECF8E] bg-[#08572D]/10"
-                    : "border-line-default bg-surface-card hover:border-[#3ECF8E]/65 hover:bg-surface-raised")
+                    ? "border-[#00703a] bg-[#00703a]/10"
+                    : "border-line-default bg-surface-card hover:border-[#00703a]/65 hover:bg-surface-raised")
                 }
               >
-                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#3ECF8E]/20 bg-[#08572D]/10 text-[#3ECF8E]">
+                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#00703a]/20 bg-[#00703a]/10 text-[#00703a]">
                   <ImagePlus className="h-7 w-7" />
                 </div>
                 <span className="text-sm font-bold text-neutral-100">Arraste sua imagem até aqui</span>
                 <span className="mt-2 text-xs text-neutral-500">ou clique para procurar no computador</span>
                 <span className="mt-5 inline-flex items-center gap-2 rounded-lg border border-line-default bg-surface-raised px-3 py-2 text-[10px] font-bold text-neutral-300">
-                  <Upload className="h-3.5 w-3.5 text-[#3ECF8E]" />
+                  <Upload className="h-3.5 w-3.5 text-[#00703a]" />
                   Selecionar arquivo
                 </span>
                 <span className="mt-3 text-[9px] font-mono tracking-wider text-neutral-600">PNG · JPG · WEBP</span>
@@ -481,7 +481,7 @@ export const ImageToCodeBuilder: React.FC = () => {
 
           <section className="rounded-2xl border border-line-default bg-surface-card p-5 shadow-[0_12px_40px_rgba(0,0,0,0.16)]">
             <div className="mb-4">
-              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#3ECF8E]">Etapa 02</div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#00703a]">Etapa 02</div>
               <h2 className="mt-1 text-sm font-bold text-white">Como deseja reconstruir?</h2>
               <p className="mt-1 text-xs leading-5 text-neutral-500">Escolha o quanto a IA pode modificar a referência.</p>
             </div>
@@ -494,15 +494,15 @@ export const ImageToCodeBuilder: React.FC = () => {
                 className={
                   "rounded-xl border p-3.5 text-left transition " +
                   (mode === "faithful"
-                    ? "border-[#3ECF8E]/70 bg-[#08572D]/[0.07] shadow-[inset_0_0_0_1px_rgba(8,87,45,0.08)]"
+                    ? "border-[#00703a]/70 bg-[#00703a]/[0.07] shadow-[inset_0_0_0_1px_rgba(0,112,58,0.08)]"
                     : "border-line-default bg-surface-card hover:border-line-strong")
                 }
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className={"flex h-9 w-9 items-center justify-center rounded-lg " + (mode === "faithful" ? "bg-[#08572D]/15 text-[#3ECF8E]" : "bg-surface-overlay text-neutral-400")}>
+                  <span className={"flex h-9 w-9 items-center justify-center rounded-lg " + (mode === "faithful" ? "bg-[#00703a]/15 text-[#00703a]" : "bg-surface-overlay text-neutral-400")}>
                     <Eye className="h-4 w-4" />
                   </span>
-                  {mode === "faithful" && <Check className="h-4 w-4 text-[#3ECF8E]" />}
+                  {mode === "faithful" && <Check className="h-4 w-4 text-[#00703a]" />}
                 </div>
                 <div className="mt-3 text-xs font-bold text-white">Fiel à referência</div>
                 <p className="mt-1 text-[10px] leading-4 text-neutral-500">
@@ -517,15 +517,15 @@ export const ImageToCodeBuilder: React.FC = () => {
                 className={
                   "rounded-xl border p-3.5 text-left transition " +
                   (mode === "custom"
-                    ? "border-[#3ECF8E]/70 bg-[#08572D]/[0.07] shadow-[inset_0_0_0_1px_rgba(8,87,45,0.08)]"
+                    ? "border-[#00703a]/70 bg-[#00703a]/[0.07] shadow-[inset_0_0_0_1px_rgba(0,112,58,0.08)]"
                     : "border-line-default bg-surface-card hover:border-line-strong")
                 }
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className={"flex h-9 w-9 items-center justify-center rounded-lg " + (mode === "custom" ? "bg-[#08572D]/15 text-[#3ECF8E]" : "bg-surface-overlay text-neutral-400")}>
+                  <span className={"flex h-9 w-9 items-center justify-center rounded-lg " + (mode === "custom" ? "bg-[#00703a]/15 text-[#00703a]" : "bg-surface-overlay text-neutral-400")}>
                     <WandSparkles className="h-4 w-4" />
                   </span>
-                  {mode === "custom" && <Check className="h-4 w-4 text-[#3ECF8E]" />}
+                  {mode === "custom" && <Check className="h-4 w-4 text-[#00703a]" />}
                 </div>
                 <div className="mt-3 text-xs font-bold text-white">Personalizar</div>
                 <p className="mt-1 text-[10px] leading-4 text-neutral-500">
@@ -547,7 +547,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                   maxLength={3000}
                   disabled={isGenerating}
                   placeholder="Ex.: mantenha o layout e adicione uma mulher robótica 3D animada à direita, com iluminação azul. Não altere o cabeçalho nem os cards..."
-                  className="w-full resize-y rounded-xl border border-line-default bg-surface-card p-3.5 text-xs leading-5 text-neutral-200 outline-none transition placeholder:text-neutral-600 focus:border-[#3ECF8E]/60 focus:ring-2 focus:ring-[#3ECF8E]/10"
+                  className="w-full resize-y rounded-xl border border-line-default bg-surface-card p-3.5 text-xs leading-5 text-neutral-200 outline-none transition placeholder:text-neutral-600 focus:border-[#00703a]/60 focus:ring-2 focus:ring-[#00703a]/10"
                 />
                 <p className="mt-2 text-[10px] leading-4 text-neutral-600">
                   A IA deve preservar tudo que não estiver incluído no seu pedido.
@@ -557,7 +557,7 @@ export const ImageToCodeBuilder: React.FC = () => {
 
             {mode === "faithful" && (
               <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-line-default bg-surface-card p-3">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#3ECF8E]" />
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#00703a]" />
                 <p className="text-[10px] leading-5 text-neutral-500">
                   O modo fiel prioriza a reprodução visual. Nenhuma alteração será solicitada além do necessário para tornar a interface funcional.
                 </p>
@@ -576,7 +576,7 @@ export const ImageToCodeBuilder: React.FC = () => {
             </div>
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-overlay">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#08572D] to-[#3ECF8E] transition-all"
+                className="h-full rounded-full bg-gradient-to-r from-[#00703a] to-[#00703a] transition-all"
                 style={{ width: quotaPercent + "%" }}
               />
             </div>
@@ -591,7 +591,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                 type="button"
                 onClick={() => void checkGroqConnection()}
                 disabled={isCheckingGroq}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface-card px-4 py-2.5 text-[10px] font-bold text-neutral-200 transition hover:border-[#3ECF8E]/50 hover:text-[#7bdba9] disabled:cursor-wait disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface-card px-4 py-2.5 text-[10px] font-bold text-neutral-200 transition hover:border-[#00703a]/50 hover:text-[#00703a] disabled:cursor-wait disabled:opacity-60"
               >
                 {isCheckingGroq ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
                 {isCheckingGroq ? "Verificando conexão..." : "Verificar conexão com o Groq"}
@@ -602,7 +602,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                   className={
                     "mt-2 rounded-lg border px-3 py-2 text-[10px] leading-5 " +
                     (groqDiagnostic.kind === "success"
-                      ? "border-[#3ECF8E]/20 bg-emerald-500/[0.06] text-emerald-200"
+                      ? "border-[#00703a]/20 bg-[#00703a]/[0.06] text-[#00703a]"
                       : groqDiagnostic.kind === "warning"
                         ? "border-amber-500/20 bg-amber-500/[0.06] text-amber-200"
                         : "border-red-500/20 bg-red-500/[0.06] text-red-200")
@@ -620,7 +620,7 @@ export const ImageToCodeBuilder: React.FC = () => {
               type="button"
               onClick={() => void runGeneration("generate")}
               disabled={!imageFile || isGenerating || (mode === "custom" && !prompt.trim())}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#08572D] px-4 py-3.5 text-xs font-black uppercase tracking-[0.08em] text-white shadow-[0_0_25px_rgba(8,87,45,0.13)] transition hover:bg-[#3ECF8E] disabled:cursor-not-allowed disabled:opacity-35"
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#00703a] px-4 py-3.5 text-xs font-black uppercase tracking-[0.08em] text-white shadow-[0_0_25px_rgba(0,112,58,0.13)] transition hover:bg-[#00703a] disabled:cursor-not-allowed disabled:opacity-35"
             >
               {isGenerating ? (
                 <>
@@ -651,7 +651,7 @@ export const ImageToCodeBuilder: React.FC = () => {
           <section className="overflow-hidden rounded-2xl border border-line-default bg-surface-card shadow-[0_12px_40px_rgba(0,0,0,0.16)]">
             <div className="flex flex-col gap-3 border-b border-line-default px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#3ECF8E]">Resultado</div>
+                <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#00703a]">Resultado</div>
                 <h2 className="mt-1 text-sm font-bold text-white">Sua interface</h2>
               </div>
               {generatedCode && !isGenerating && (
@@ -661,7 +661,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                       type="button"
                       onClick={() => setPreviewSize("desktop")}
                       aria-label="Visualização desktop"
-                      className={"rounded-md p-2 transition " + (previewSize === "desktop" ? "bg-surface-overlay text-[#3ECF8E]" : "text-neutral-500 hover:text-white")}
+                      className={"rounded-md p-2 transition " + (previewSize === "desktop" ? "bg-surface-overlay text-[#00703a]" : "text-neutral-500 hover:text-white")}
                     >
                       <Monitor className="h-3.5 w-3.5" />
                     </button>
@@ -669,7 +669,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                       type="button"
                       onClick={() => setPreviewSize("mobile")}
                       aria-label="Visualização mobile"
-                      className={"rounded-md p-2 transition " + (previewSize === "mobile" ? "bg-surface-overlay text-[#3ECF8E]" : "text-neutral-500 hover:text-white")}
+                      className={"rounded-md p-2 transition " + (previewSize === "mobile" ? "bg-surface-overlay text-[#00703a]" : "text-neutral-500 hover:text-white")}
                     >
                       <Smartphone className="h-3.5 w-3.5" />
                     </button>
@@ -677,7 +677,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                   <button
                     type="button"
                     onClick={downloadProject}
-                    className="inline-flex items-center gap-2 rounded-lg border border-[#3ECF8E]/30 bg-[#08572D]/10 px-3 py-2 text-[10px] font-bold text-[#8affbf] transition hover:bg-[#08572D]/20"
+                    className="inline-flex items-center gap-2 rounded-lg border border-[#00703a]/30 bg-[#00703a]/10 px-3 py-2 text-[10px] font-bold text-[#00703a] transition hover:bg-[#00703a]/20"
                   >
                     <Download className="h-3.5 w-3.5" />
                     Exportar ZIP
@@ -688,8 +688,8 @@ export const ImageToCodeBuilder: React.FC = () => {
 
             {isGenerating ? (
               <div className="flex min-h-[520px] flex-col items-center justify-center bg-surface-card px-6 text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#3ECF8E]/20 bg-[#08572D]/10">
-                  <Loader2 className="h-8 w-8 animate-spin text-[#3ECF8E]" />
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#00703a]/20 bg-[#00703a]/10">
+                  <Loader2 className="h-8 w-8 animate-spin text-[#00703a]" />
                 </div>
                 <h3 className="mt-5 text-base font-bold text-white">Dando forma à sua interface</h3>
                 <p className="mt-2 max-w-sm text-xs leading-5 text-neutral-500">
@@ -703,7 +703,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setResultTab("preview")}
-                      className={"inline-flex items-center gap-2 rounded-md px-3 py-2 text-[10px] font-bold transition " + (resultTab === "preview" ? "bg-surface-overlay text-[#79f6a6]" : "text-neutral-500 hover:text-white")}
+                      className={"inline-flex items-center gap-2 rounded-md px-3 py-2 text-[10px] font-bold transition " + (resultTab === "preview" ? "bg-surface-overlay text-[#00703a]" : "text-neutral-500 hover:text-white")}
                     >
                       <Eye className="h-3.5 w-3.5" />
                       Prévia
@@ -711,7 +711,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setResultTab("code")}
-                      className={"inline-flex items-center gap-2 rounded-md px-3 py-2 text-[10px] font-bold transition " + (resultTab === "code" ? "bg-surface-overlay text-[#79f6a6]" : "text-neutral-500 hover:text-white")}
+                      className={"inline-flex items-center gap-2 rounded-md px-3 py-2 text-[10px] font-bold transition " + (resultTab === "code" ? "bg-surface-overlay text-[#00703a]" : "text-neutral-500 hover:text-white")}
                     >
                       <Code2 className="h-3.5 w-3.5" />
                       Código
@@ -745,7 +745,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                               setCodeTab(tab);
                               setCopied(false);
                             }}
-                            className={"rounded-t-lg border-b-2 px-4 py-2 text-[10px] font-bold uppercase tracking-wider transition " + (codeTab === tab ? "border-[#3ECF8E] bg-surface-raised text-[#3ECF8E]" : "border-transparent text-neutral-500 hover:text-white")}
+                            className={"rounded-t-lg border-b-2 px-4 py-2 text-[10px] font-bold uppercase tracking-wider transition " + (codeTab === tab ? "border-[#00703a] bg-surface-raised text-[#00703a]" : "border-transparent text-neutral-500 hover:text-white")}
                           >
                             {tab}
                           </button>
@@ -754,13 +754,13 @@ export const ImageToCodeBuilder: React.FC = () => {
                       <button
                         type="button"
                         onClick={copyCurrentCode}
-                        className="mb-1 inline-flex items-center gap-2 rounded-lg border border-line-default px-3 py-2 text-[10px] font-semibold text-neutral-300 transition hover:border-[#3ECF8E]/40 hover:text-white"
+                        className="mb-1 inline-flex items-center gap-2 rounded-lg border border-line-default px-3 py-2 text-[10px] font-semibold text-neutral-300 transition hover:border-[#00703a]/40 hover:text-white"
                       >
-                        {copied ? <Check className="h-3.5 w-3.5 text-[#00e676]" /> : <Copy className="h-3.5 w-3.5" />}
+                        {copied ? <Check className="h-3.5 w-3.5 text-[#00703a]" /> : <Copy className="h-3.5 w-3.5" />}
                         {copied ? "Copiado" : "Copiar"}
                       </button>
                     </div>
-                    <pre className="max-h-[560px] min-h-[450px] overflow-auto p-4 text-left text-[11px] leading-6 text-[#d4e9dc]">
+                    <pre className="max-h-[560px] min-h-[450px] overflow-auto p-4 text-left text-[11px] leading-6 text-[#00703a]">
                       <code>{currentCode || "// Nenhum JavaScript adicional foi necessário."}</code>
                     </pre>
                   </div>
@@ -768,9 +768,9 @@ export const ImageToCodeBuilder: React.FC = () => {
               </>
             ) : (
               <div className="flex min-h-[520px] flex-col items-center justify-center bg-surface-card px-6 text-center">
-                <div className="relative mb-5 flex h-20 w-20 items-center justify-center rounded-[26px] border border-[#3ECF8E]/15 bg-[#08572D]/[0.06]">
-                  <Eye className="h-9 w-9 text-[#3ECF8E]/80" />
-                  <div className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-lg border border-line-default bg-surface-raised text-[#7cf6a8]">
+                <div className="relative mb-5 flex h-20 w-20 items-center justify-center rounded-[26px] border border-[#00703a]/15 bg-[#00703a]/[0.06]">
+                  <Eye className="h-9 w-9 text-[#00703a]/80" />
+                  <div className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-lg border border-line-default bg-surface-raised text-[#00703a]">
                     <Code2 className="h-3.5 w-3.5" />
                   </div>
                 </div>
@@ -791,7 +791,7 @@ export const ImageToCodeBuilder: React.FC = () => {
             <>
               <section className="rounded-2xl border border-line-default bg-surface-card p-5">
                 <div className="flex items-start gap-3">
-                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#3ECF8E]/20 bg-[#08572D]/10 text-[#3ECF8E]">
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#00703a]/20 bg-[#00703a]/10 text-[#00703a]">
                     <Check className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
@@ -802,7 +802,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                 {generatedCode.assetNotes.length > 0 && (
                   <div className="mt-4 border-t border-line-default pt-3">
                     <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-neutral-300">
-                      <FileCode2 className="h-3.5 w-3.5 text-[#3ECF8E]" />
+                      <FileCode2 className="h-3.5 w-3.5 text-[#00703a]" />
                       Recursos e observações
                     </div>
                     <ul className="space-y-1.5">
@@ -820,14 +820,14 @@ export const ImageToCodeBuilder: React.FC = () => {
                   <div className="mt-1 text-xs text-neutral-300">Entrada {tokenUsage?.promptTokens?.toLocaleString("pt-BR") ?? "—"} · Saída {tokenUsage?.completionTokens?.toLocaleString("pt-BR") ?? "—"}</div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <div className="text-lg font-bold tabular-nums text-[#8affbf]">{tokenUsage?.totalTokens?.toLocaleString("pt-BR") ?? "—"}</div>
+                  <div className="text-lg font-bold tabular-nums text-[#00703a]">{tokenUsage?.totalTokens?.toLocaleString("pt-BR") ?? "—"}</div>
                   <div className="text-[9px] text-neutral-500">tokens totais</div>
                 </div>
               </section>
 
               <section className="rounded-2xl border border-line-default bg-surface-card p-5">
                 <div className="mb-3 flex items-center gap-2">
-                  <RefreshCw className="h-4 w-4 text-[#3ECF8E]" />
+                  <RefreshCw className="h-4 w-4 text-[#00703a]" />
                   <h3 className="text-xs font-bold text-white">Refinar esta versão</h3>
                 </div>
                 <textarea
@@ -837,7 +837,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                   maxLength={3000}
                   disabled={isGenerating || quotaRemaining <= 0}
                   placeholder="Ex.: aumente o espaço entre os cards, deixe a animação mais suave e mantenha as cores exatamente como estão..."
-                  className="w-full resize-y rounded-xl border border-line-default bg-surface-card p-3.5 text-xs leading-5 text-neutral-200 outline-none transition placeholder:text-neutral-600 focus:border-[#3ECF8E]/60"
+                  className="w-full resize-y rounded-xl border border-line-default bg-surface-card p-3.5 text-xs leading-5 text-neutral-200 outline-none transition placeholder:text-neutral-600 focus:border-[#00703a]/60"
                 />
                 <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <span className="text-[10px] leading-4 text-neutral-600">
@@ -847,7 +847,7 @@ export const ImageToCodeBuilder: React.FC = () => {
                     type="button"
                     onClick={() => void runGeneration("refine")}
                     disabled={!refinement.trim() || isGenerating || quotaRemaining <= 0}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[#3ECF8E]/30 bg-[#08572D]/10 px-4 py-3 text-[10px] font-bold text-[#8affbf] transition hover:bg-[#08572D]/20 disabled:cursor-not-allowed disabled:opacity-35"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[#00703a]/30 bg-[#00703a]/10 px-4 py-3 text-[10px] font-bold text-[#00703a] transition hover:bg-[#00703a]/20 disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     Aplicar ajustes
@@ -860,7 +860,7 @@ export const ImageToCodeBuilder: React.FC = () => {
       </div>
 
       <div className="flex items-start gap-3 rounded-xl border border-line-default bg-surface-card p-4 text-[11px] leading-5 text-neutral-400">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#3ECF8E]" />
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#00703a]" />
         <p>
           Sua imagem é enviada para processamento e usada para gerar a interface. Evite enviar capturas com senhas, tokens ou dados pessoais.
         </p>

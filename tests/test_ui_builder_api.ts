@@ -81,8 +81,8 @@ async function testSecretIsRequired() {
       env: { FORGE_USAGE_DB: fakeUsageDb },
     });
     const data = await response.json() as { error?: string };
-    assert(response.status === 503, "Without a user key or ForgeDev fallback, generation should return HTTP 503");
-    assert(data.error?.includes("IA padrão da ForgeDev"), "Missing provider message should explain that no AI is configured");
+    assert(response.status === 503, "Without a user key or TemperDevWorks fallback, generation should return HTTP 503");
+    assert(data.error?.includes("IA padrão da TemperDevWorks"), "Missing provider message should explain that no AI is configured");
     assert(aiCalls === 0, "No AI provider should be called without a configured key");
   } finally {
     globalThis.fetch = originalFetch;

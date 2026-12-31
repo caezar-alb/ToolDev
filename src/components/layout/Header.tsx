@@ -55,7 +55,7 @@ export function Header({
   const openAISettings = () => {
     setMenuOpen(false);
     if (!user) {
-      openAuthModal('signin', 'Entre na ForgeDev para conectar sua própria chave de API.');
+      openAuthModal('signin', 'Entre na TemperDevWorks para conectar sua própria chave de API.');
       return;
     }
     onAISettingsChange(true);
@@ -63,17 +63,17 @@ export function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-50 border-b border-line-subtle bg-surface-canvas">
+      <header className="sticky top-0 z-50 border-b border-line-subtle bg-transparent">
         <div className="mx-auto grid h-[84px] max-w-7xl grid-cols-[minmax(0,1fr)_auto] grid-rows-[44px_40px] items-center gap-x-2 px-3 sm:h-14 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:grid-rows-1 sm:gap-x-1 sm:px-6">
           <a
             href="/"
-            aria-label="ForgeDEV works - início"
+            aria-label="TemperDevWorks - início"
             onClick={(event) => { event.preventDefault(); onSelectTab('dashboard'); }}
             className="col-start-1 row-start-1 flex min-w-0 items-center"
           >
             <img
               src={animatedLogo}
-              alt="ForgeDEV works"
+              alt="TemperDevWorks"
               draggable={false}
               className="h-11 max-w-[170px] object-contain object-left sm:h-14 sm:max-w-[220px]"
             />
@@ -93,7 +93,7 @@ export function Header({
                   }`}
                 >
                   {section.label}
-                  {active && <span className="absolute inset-x-1 bottom-0 h-px bg-[#08572D] sm:inset-x-1.5" />}
+                  {active && <span className="absolute inset-x-1 bottom-0 h-[2px] bg-[#00703a] sm:inset-x-1.5" />}
                 </button>
               );
             })}
@@ -113,7 +113,7 @@ export function Header({
                   onClick={() => setMenuOpen((open) => !open)}
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
-                  className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1.5 text-left transition hover:bg-surface-raised focus:outline-none focus:ring-2 focus:ring-[#3ECF8E]/30 sm:px-2"
+                  className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1.5 text-left transition hover:bg-surface-raised focus:outline-none focus:ring-2 focus:ring-[#00703a]/30 sm:px-2"
                 >
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-raised text-[10px] font-semibold text-neutral-200">
                     {initials}
