@@ -3,7 +3,7 @@ import { getBrasiliaDayBounds, onRequestPost } from "../functions/api/council";
 
 const originalFetch = globalThis.fetch;
 const FIREBASE_UID = "verified-council-user";
-const ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const ENCRYPTION_KEY = "0000000000000000000000000000000000000000000000000000000000000000";
 const VALID_PROJECT_DESCRIPTION = "Aplicativo para organizar tarefas. Equipes pequenas precisam de um sistema que reduz retrabalho e facilita o planejamento.";
 
 function assert(condition: unknown, message: string): asserts condition {
