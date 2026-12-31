@@ -16,7 +16,7 @@ function json(body: unknown, status = 200, headers: HeadersInit = {}): Response 
 }
 
 function allowedOrigin(origin: string): boolean {
-  if (origin === "https://tooldev-35l.pages.dev" || origin === "https://ai.studio") return true;
+  if (origin === "https://temperdevworks.com" || origin === "https://tooldev-35l.pages.dev" || origin === "https://ai.studio") return true;
   try {
     const url = new URL(origin);
     const isGoogleAiStudioPreview = /^ais-dev-[a-z0-9-]+\.us-east1\.run\.app$/i.test(url.hostname);
