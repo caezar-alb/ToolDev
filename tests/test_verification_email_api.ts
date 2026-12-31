@@ -38,6 +38,9 @@ function createRateLimitDb(): RateLimitDatabase {
           }
           throw new Error("Unexpected SQL in verification email rate-limit test.");
         },
+        async run() {
+          return { success: true };
+        },
       };
       return statement;
     },
