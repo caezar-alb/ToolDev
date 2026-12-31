@@ -27,7 +27,7 @@ export const QrGenerator: React.FC = () => {
   const [generatorMode, setGeneratorMode] = useState<'normal' | 'creative'>('normal');
 
   // Payload State
-  const [text, setText] = useState<string>('https://forgedevworks.com');
+  const [text, setText] = useState<string>('https://temperdevworks.com');
   const [type, setType] = useState<'url' | 'wifi' | 'text' | 'localhost'>('url');
   const [wifiSsid, setWifiSsid] = useState<string>('MinhaRede');
   const [wifiPass, setWifiPass] = useState<string>('');
@@ -42,7 +42,7 @@ export const QrGenerator: React.FC = () => {
   // Creative Mode Styling
   const [dotStyle, setDotStyle] = useState<QrRenderOptions['dotStyle']>('dots');
   const [colorType, setColorType] = useState<'solid' | 'gradient'>('gradient');
-  const [primaryColor, setPrimaryColor] = useState<string>('#10b981');
+  const [primaryColor, setPrimaryColor] = useState<string>('#00703a');
   const [secondaryColor, setSecondaryColor] = useState<string>('#06b6d4');
   const [backgroundColor, setBackgroundColor] = useState<string>('#0f172a');
   const [transparentBg, setTransparentBg] = useState<boolean>(false);
@@ -271,7 +271,7 @@ export const QrGenerator: React.FC = () => {
 
       {/* Header */}
       <div>
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#3ECF8E] mb-1">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#00703a] mb-1">
           <span>Personalize o seu código</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
@@ -295,7 +295,7 @@ export const QrGenerator: React.FC = () => {
               : 'text-neutral-400 hover:text-white'
           }`}
         >
-          <QrCode className="h-4 w-4 text-[#3ECF8E]" />
+          <QrCode className="h-4 w-4 text-[#00703a]" />
           <span>Modo Normal (Padrão)</span>
         </button>
 
@@ -313,7 +313,7 @@ export const QrGenerator: React.FC = () => {
           }}
           className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold rounded-lg transition-all ${
             generatorMode === 'creative'
-              ? 'bg-[#08572D] text-white shadow-sm'
+              ? 'bg-[#00703a] text-white shadow-sm'
               : 'text-neutral-400 hover:text-white'
           }`}
         >
@@ -328,7 +328,7 @@ export const QrGenerator: React.FC = () => {
           {/* 1. Content & Type */}
           <div className="rounded-xl border border-line-default bg-surface-card p-5 space-y-4">
             <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-              <Globe className="h-4 w-4 text-[#3ECF8E]" />
+              <Globe className="h-4 w-4 text-[#00703a]" />
               <span>1. Conteúdo / Destino do QR</span>
             </h3>
 
@@ -337,7 +337,7 @@ export const QrGenerator: React.FC = () => {
               <button
                 onClick={() => setType('url')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                  type === 'url' ? 'bg-[#08572D] text-white font-semibold' : 'text-neutral-400 hover:text-white'
+                  type === 'url' ? 'bg-[#00703a] text-white font-semibold' : 'text-neutral-400 hover:text-white'
                 }`}
               >
                 <Globe className="h-3.5 w-3.5" />
@@ -346,7 +346,7 @@ export const QrGenerator: React.FC = () => {
               <button
                 onClick={() => setType('localhost')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                  type === 'localhost' ? 'bg-[#08572D] text-white font-semibold' : 'text-neutral-400 hover:text-white'
+                  type === 'localhost' ? 'bg-[#00703a] text-white font-semibold' : 'text-neutral-400 hover:text-white'
                 }`}
               >
                 <Link className="h-3.5 w-3.5" />
@@ -355,7 +355,7 @@ export const QrGenerator: React.FC = () => {
               <button
                 onClick={() => setType('wifi')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                  type === 'wifi' ? 'bg-[#08572D] text-white font-semibold' : 'text-neutral-400 hover:text-white'
+                  type === 'wifi' ? 'bg-[#00703a] text-white font-semibold' : 'text-neutral-400 hover:text-white'
                 }`}
               >
                 <Wifi className="h-3.5 w-3.5" />
@@ -364,7 +364,7 @@ export const QrGenerator: React.FC = () => {
               <button
                 onClick={() => setType('text')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                  type === 'text' ? 'bg-[#08572D] text-white font-semibold' : 'text-neutral-400 hover:text-white'
+                  type === 'text' ? 'bg-[#00703a] text-white font-semibold' : 'text-neutral-400 hover:text-white'
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
@@ -379,7 +379,7 @@ export const QrGenerator: React.FC = () => {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="https://exemplo.com"
-                className="w-full px-3 py-2 text-xs bg-surface-low border border-line-default rounded-lg text-white font-mono focus:outline-none focus:border-[#3ECF8E]"
+                className="w-full px-3 py-2 text-xs bg-surface-low border border-line-default rounded-lg text-white font-mono focus:outline-none focus:border-[#00703a]"
               />
             )}
 
@@ -445,7 +445,7 @@ export const QrGenerator: React.FC = () => {
           {generatorMode === 'normal' && (
             <div className="rounded-xl border border-line-default bg-surface-card p-5 space-y-4">
               <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                <Sliders className="h-4 w-4 text-[#3ECF8E]" />
+                <Sliders className="h-4 w-4 text-[#00703a]" />
                 <span>2. Opções Básicas (Modo Normal)</span>
               </h3>
               <p className="text-xs text-neutral-400">
@@ -481,7 +481,7 @@ export const QrGenerator: React.FC = () => {
                         type="checkbox"
                         checked={normalTransparent}
                         onChange={(e) => setNormalTransparent(e.target.checked)}
-                        className="rounded border-line-default bg-surface-low text-[#3ECF8E] focus:ring-0"
+                        className="rounded border-line-default bg-surface-low text-[#00703a] focus:ring-0"
                       />
                       <span>Fundo Transparente</span>
                     </label>
@@ -513,7 +513,7 @@ export const QrGenerator: React.FC = () => {
                 </button>
                 <button
                   onClick={() => {
-                    setNormalFgColor('#10b981');
+                    setNormalFgColor('#00703a');
                     setNormalTransparent(true);
                   }}
                   className="underline hover:text-white"
@@ -531,7 +531,7 @@ export const QrGenerator: React.FC = () => {
               <div className="rounded-xl border border-line-default bg-surface-card p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-[#3ECF8E]" />
+                    <Sparkles className="h-4 w-4 text-[#00703a]" />
                     <span>2. Logos de marcas</span>
                   </h3>
                   {logoImage && (
@@ -590,7 +590,7 @@ export const QrGenerator: React.FC = () => {
                       }}
                       className={`flex items-center gap-2 p-2 rounded-lg border transition-colors ${
                         selectedPresetId === preset.id
-                          ? 'bg-[#08572D]/25 border-[#3ECF8E] text-[#BFE8D1] font-semibold'
+                          ? 'bg-[#00703a]/25 border-[#00703a] text-[#00703a] font-semibold'
                           : 'bg-surface-low border-line-default text-neutral-300 hover:text-white hover:border-line-strong'
                       }`}
                     >
@@ -605,7 +605,7 @@ export const QrGenerator: React.FC = () => {
                 <div className="pt-2">
                   <button
                     onClick={() => logoInputRef.current?.click()}
-                    className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#08572D] hover:bg-[#0B713A] text-white transition-colors"
+                    className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#00703a] hover:bg-[#00703a] text-white transition-colors"
                   >
                     <UploadCloud className="h-4 w-4" />
                     <span>Fazer Upload de Outra Logo</span>
@@ -618,7 +618,7 @@ export const QrGenerator: React.FC = () => {
                     <div>
                       <div className="flex justify-between text-[11px] text-neutral-400 mb-1">
                         <span>Tamanho da Logo</span>
-                        <span className="font-mono text-[#3ECF8E]">{logoSizePercent}%</span>
+                        <span className="font-mono text-[#00703a]">{logoSizePercent}%</span>
                       </div>
                       <input
                         type="range"
@@ -626,7 +626,7 @@ export const QrGenerator: React.FC = () => {
                         max="30"
                         value={logoSizePercent}
                         onChange={(e) => setLogoSizePercent(parseInt(e.target.value))}
-                        className="w-full accent-[#08572D] cursor-pointer"
+                        className="w-full accent-[#00703a] cursor-pointer"
                       />
                     </div>
 
@@ -636,7 +636,7 @@ export const QrGenerator: React.FC = () => {
                         <button
                           onClick={() => setLogoShape('circle')}
                           className={`flex-1 py-1 text-xs rounded border ${
-                            logoShape === 'circle' ? 'border-[#3ECF8E] text-[#3ECF8E] bg-surface-low' : 'border-line-default text-neutral-400'
+                            logoShape === 'circle' ? 'border-[#00703a] text-[#00703a] bg-surface-low' : 'border-line-default text-neutral-400'
                           }`}
                         >
                           Círculo
@@ -644,7 +644,7 @@ export const QrGenerator: React.FC = () => {
                         <button
                           onClick={() => setLogoShape('rounded')}
                           className={`flex-1 py-1 text-xs rounded border ${
-                            logoShape === 'rounded' ? 'border-[#3ECF8E] text-[#3ECF8E] bg-surface-low' : 'border-line-default text-neutral-400'
+                            logoShape === 'rounded' ? 'border-[#00703a] text-[#00703a] bg-surface-low' : 'border-line-default text-neutral-400'
                           }`}
                         >
                           Squircle
@@ -671,7 +671,7 @@ export const QrGenerator: React.FC = () => {
               {/* 3. Estilos dos Pontos & Gradientes */}
               <div className="rounded-xl border border-line-default bg-surface-card p-5 space-y-4">
                 <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <Palette className="h-4 w-4 text-[#3ECF8E]" />
+                  <Palette className="h-4 w-4 text-[#00703a]" />
                   <span>3. Formato dos Pontos & Cores</span>
                 </h3>
 
@@ -689,7 +689,7 @@ export const QrGenerator: React.FC = () => {
                         onClick={() => setDotStyle(s.id as any)}
                         className={`py-1.5 text-xs font-medium rounded-lg border transition-colors ${
                           dotStyle === s.id
-                            ? 'border-[#3ECF8E] bg-[#08572D]/25 text-[#BFE8D1] font-semibold'
+                            ? 'border-[#00703a] bg-[#00703a]/25 text-[#00703a] font-semibold'
                             : 'border-line-default bg-surface-low text-neutral-400 hover:text-white'
                         }`}
                       >
@@ -763,7 +763,7 @@ export const QrGenerator: React.FC = () => {
                             type="checkbox"
                             checked={transparentBg}
                             onChange={(e) => setTransparentBg(e.target.checked)}
-                            className="rounded border-line-default bg-surface-low text-[#3ECF8E] focus:ring-0"
+                            className="rounded border-line-default bg-surface-low text-[#00703a] focus:ring-0"
                           />
                           <span>Transparente</span>
                         </label>
@@ -776,7 +776,7 @@ export const QrGenerator: React.FC = () => {
               {/* 4. Molduras & Badges */}
               <div className="rounded-xl border border-line-default bg-surface-card p-5 space-y-4">
                 <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                  <Type className="h-4 w-4 text-[#3ECF8E]" />
+                  <Type className="h-4 w-4 text-[#00703a]" />
                   <span>4. Moldura e Chamada para Ação</span>
                 </h3>
 
@@ -784,7 +784,7 @@ export const QrGenerator: React.FC = () => {
                   <button
                     onClick={() => setFrameStyle('none')}
                     className={`py-1.5 text-xs font-medium rounded-lg border transition-colors ${
-                      frameStyle === 'none' ? 'border-[#3ECF8E] bg-[#08572D]/25 text-[#BFE8D1] font-semibold' : 'border-line-default bg-surface-low text-neutral-400'
+                      frameStyle === 'none' ? 'border-[#00703a] bg-[#00703a]/25 text-[#00703a] font-semibold' : 'border-line-default bg-surface-low text-neutral-400'
                     }`}
                   >
                     Sem Moldura
@@ -792,7 +792,7 @@ export const QrGenerator: React.FC = () => {
                   <button
                     onClick={() => setFrameStyle('bottom-badge')}
                     className={`py-1.5 text-xs font-medium rounded-lg border transition-colors ${
-                      frameStyle === 'bottom-badge' ? 'border-[#3ECF8E] bg-[#08572D]/25 text-[#BFE8D1] font-semibold' : 'border-line-default bg-surface-low text-neutral-400'
+                      frameStyle === 'bottom-badge' ? 'border-[#00703a] bg-[#00703a]/25 text-[#00703a] font-semibold' : 'border-line-default bg-surface-low text-neutral-400'
                     }`}
                   >
                     Badge Inferior
@@ -800,7 +800,7 @@ export const QrGenerator: React.FC = () => {
                   <button
                     onClick={() => setFrameStyle('top-banner')}
                     className={`py-1.5 text-xs font-medium rounded-lg border transition-colors ${
-                      frameStyle === 'top-banner' ? 'border-[#3ECF8E] bg-[#08572D]/25 text-[#BFE8D1] font-semibold' : 'border-line-default bg-surface-low text-neutral-400'
+                      frameStyle === 'top-banner' ? 'border-[#00703a] bg-[#00703a]/25 text-[#00703a] font-semibold' : 'border-line-default bg-surface-low text-neutral-400'
                     }`}
                   >
                     Banner Superior
@@ -845,7 +845,7 @@ export const QrGenerator: React.FC = () => {
                   onClick={() => setIs3D(!is3D)}
                   className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg border transition-all ${
                     is3D
-                      ? 'bg-[#08572D]/30 border-[#3ECF8E] text-[#BFE8D1] ring-2 ring-[#3ECF8E]/20'
+                      ? 'bg-[#00703a]/30 border-[#00703a] text-[#00703a] ring-2 ring-[#00703a]/20'
                       : 'bg-surface-low border-line-default text-neutral-400 hover:text-white'
                   }`}
                 >
@@ -882,7 +882,7 @@ export const QrGenerator: React.FC = () => {
             </div>
 
             {is3D && generatorMode === 'creative' && (
-              <p className="text-[11px] text-[#3ECF8E]/90 font-medium">
+              <p className="text-[11px] text-[#00703a]/90 font-medium">
                 💡 Passe o cursor para inclinar a placa 3D.
               </p>
             )}
@@ -891,7 +891,7 @@ export const QrGenerator: React.FC = () => {
             <div className="w-full space-y-2.5 pt-2">
               <button
                 onClick={() => handleDownloadPng(false)}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold text-white bg-[#08572D] hover:bg-[#0B713A] rounded-xl shadow-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-bold text-white bg-[#00703a] hover:bg-[#00703a] rounded-xl shadow-lg transition-colors"
               >
                 <Download className="h-4 w-4" />
                 <span>
@@ -920,7 +920,7 @@ export const QrGenerator: React.FC = () => {
                 >
                   {copiedImage ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      <Check className="h-3.5 w-3.5 text-[#00703a]" />
                       <span>Copiado!</span>
                     </>
                   ) : (

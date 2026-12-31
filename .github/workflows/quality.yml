@@ -1,4 +1,4 @@
-name: Validate ToolDev code quality
+name: Validate TemperDevWorks code quality
 
 on:
   push:

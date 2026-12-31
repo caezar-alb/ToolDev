@@ -4,7 +4,7 @@ import './index.css';
 
 const root = document.getElementById('root');
 if (!root) {
-  throw new Error('Elemento raiz do ForgeDevWorks não foi encontrado.');
+  throw new Error('Elemento raiz do TemperDevWorks não foi encontrado.');
 }
 
 createRoot(root).render(<App />);

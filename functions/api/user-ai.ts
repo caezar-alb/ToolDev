@@ -35,7 +35,7 @@ async function validateProviderKey(provider: Provider, apiKey: string): Promise<
 export async function onRequestGet({ request, env }: { request: Request; env: Env }): Promise<Response> {
   let uid: string | null;
   try { uid = await verifyFirebaseIdToken(request); } catch { return json({ error: 'Não foi possível validar sua sessão. Tente novamente.' }, 503); }
-  if (!uid) return json({ error: 'Entre na ForgeDev para consultar sua conexão.' }, 401);
+  if (!uid) return json({ error: 'Entre na TemperDevWorks para consultar sua conexão.' }, 401);
   if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
   try {
     await ensureTable(env.FORGE_USAGE_DB);
@@ -52,7 +52,7 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
   if (!request.headers.get('Content-Type')?.toLowerCase().includes('application/json')) return json({ error: 'Envie os dados em JSON.' }, 415);
   let uid: string | null;
   try { uid = await verifyFirebaseIdToken(request); } catch { return json({ error: 'Não foi possível validar sua sessão. Tente novamente.' }, 503); }
-  if (!uid) return json({ error: 'Entre na ForgeDev para conectar sua chave.' }, 401);
+  if (!uid) return json({ error: 'Entre na TemperDevWorks para conectar sua chave.' }, 401);
   if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
   if (!env.USER_AI_KEYS_ENCRYPTION_KEY) return json({ error: 'A proteção das chaves pessoais ainda não foi configurada no servidor.' }, 503);
 
@@ -84,7 +84,7 @@ export async function onRequestDelete({ request, env }: { request: Request; env:
   if (origin && origin !== new URL(request.url).origin) return json({ error: 'Origem não autorizada.' }, 403);
   let uid: string | null;
   try { uid = await verifyFirebaseIdToken(request); } catch { return json({ error: 'Não foi possível validar sua sessão. Tente novamente.' }, 503); }
-  if (!uid) return json({ error: 'Entre na ForgeDev para remover sua chave.' }, 401);
+  if (!uid) return json({ error: 'Entre na TemperDevWorks para remover sua chave.' }, 401);
   if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
   try {
     await ensureTable(env.FORGE_USAGE_DB);

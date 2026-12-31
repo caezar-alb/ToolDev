@@ -1,4 +1,4 @@
-# ForgeDev — Relatório consolidado de segurança (SAST)
+# TemperDevWorks — Relatório consolidado de segurança (SAST)
 
 **Data:** 2026-11-05  
 **Repositório:** `cezar0810/ToolDev`  
@@ -40,7 +40,7 @@ A condição não exige o token do convite, não verifica se o usuário é membr
 
 ### Impacto
 
-Qualquer conta ForgeDev autenticada que conheça ou consiga enumerar um ID de quadro compartilhado pode tentar ler o documento enquanto o link estiver ativo, mesmo sem receber o convite. O token é necessário para entrar como membro, mas não para ler o documento pela regra acima. Isso quebra a confidencialidade esperada dos quadros.
+Qualquer conta TemperDevWorks autenticada que conheça ou consiga enumerar um ID de quadro compartilhado pode tentar ler o documento enquanto o link estiver ativo, mesmo sem receber o convite. O token é necessário para entrar como membro, mas não para ler o documento pela regra acima. Isso quebra a confidencialidade esperada dos quadros.
 
 ### Correção recomendada
 

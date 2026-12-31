@@ -3,7 +3,7 @@ import { Copy, Check, Trash2, Sparkles, AlertCircle, FileCode, Minimize2, Maximi
 
 export const JsonFormatter: React.FC = () => {
   const [input, setInput] = useState<string>(`{
-  "project": "ForgeDevWorks",
+  "project": "TemperDevWorks",
   "version": "1.0.0",
   "features": [
     "batch-renaming",
@@ -62,7 +62,7 @@ export const JsonFormatter: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div>
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#3ECF8E] mb-1">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#00703a] mb-1">
           <span>Utilidade Dev</span>
           <span aria-hidden="true">·</span>
           <span>Validação & Formatação</span>
@@ -80,7 +80,7 @@ export const JsonFormatter: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             onClick={handleFormat}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#08572D] hover:bg-[#0B713A] rounded-lg transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#00703a] hover:bg-[#00703a] rounded-lg transition-colors"
           >
             <Maximize2 className="h-3.5 w-3.5" />
             <span>Formatar</span>
@@ -124,7 +124,7 @@ export const JsonFormatter: React.FC = () => {
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 text-emerald-400" />
+                <Check className="h-3.5 w-3.5 text-[#00703a]" />
                 <span>Copiado!</span>
               </>
             ) : (
@@ -151,7 +151,7 @@ export const JsonFormatter: React.FC = () => {
       <div className="rounded-xl border border-line-default bg-surface-low overflow-hidden shadow-sm">
         <div className="flex items-center justify-between border-b border-line-default px-4 py-2 bg-surface-card text-xs text-neutral-400">
           <div className="flex items-center gap-2">
-            <FileCode className="h-3.5 w-3.5 text-[#3ECF8E]" />
+            <FileCode className="h-3.5 w-3.5 text-[#00703a]" />
             <span className="font-mono">payload.json</span>
           </div>
           <span className="font-mono text-[11px] text-neutral-500">

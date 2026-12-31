@@ -73,7 +73,7 @@ export const ImageCompressor: React.FC = () => {
   return (
     <div className="max-w-4xl mx-auto space-y-8">
       <div>
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#3ECF8E] mb-1">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#00703a] mb-1">
           <span>Otimização Web</span>
           <span aria-hidden="true">·</span>
           <span>Redução de Bytes</span>
@@ -98,7 +98,7 @@ export const ImageCompressor: React.FC = () => {
             className="hidden"
             onChange={(e) => e.target.files?.[0] && handleFileChange(e.target.files[0])}
           />
-          <div className="h-12 w-12 rounded-full bg-surface-raised flex items-center justify-center text-[#3ECF8E] mb-3">
+          <div className="h-12 w-12 rounded-full bg-surface-raised flex items-center justify-center text-[#00703a] mb-3">
             <UploadCloud className="h-6 w-6" />
           </div>
           <h3 className="text-sm font-semibold text-white">
@@ -114,7 +114,7 @@ export const ImageCompressor: React.FC = () => {
                 e.stopPropagation();
                 fileInputRef.current?.click();
               }}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#08572D] hover:bg-[#0B713A] rounded-lg shadow-sm transition-colors"
+              className="px-4 py-2 text-xs font-semibold text-white bg-[#00703a] hover:bg-[#00703a] rounded-lg shadow-sm transition-colors"
             >
               Selecionar Imagem
             </button>
@@ -127,7 +127,7 @@ export const ImageCompressor: React.FC = () => {
             <div>
               <div className="flex justify-between text-xs mb-1.5">
                 <span className="font-medium text-neutral-300">Qualidade de compressão</span>
-                <span className="font-mono text-[#3ECF8E] font-semibold tabular-nums">
+                <span className="font-mono text-[#00703a] font-semibold tabular-nums">
                   {Math.round(quality * 100)}%
                 </span>
               </div>
@@ -138,7 +138,7 @@ export const ImageCompressor: React.FC = () => {
                 step="0.05"
                 value={quality}
                 onChange={(e) => setQuality(parseFloat(e.target.value))}
-                className="w-full accent-[#08572D] cursor-pointer mt-1"
+                className="w-full accent-[#00703a] cursor-pointer mt-1"
               />
               <div className="flex justify-between text-[10px] text-neutral-500 mt-1">
                 <span>Muito Compacto (30%)</span>
@@ -156,7 +156,7 @@ export const ImageCompressor: React.FC = () => {
                 value={maxWidth}
                 onChange={(e) => setMaxWidth(parseInt(e.target.value) || 0)}
                 placeholder="Ex: 1920"
-                className="w-full px-3 py-1.5 text-xs bg-surface-low border border-line-default rounded-lg text-white font-mono focus:outline-none focus:border-[#3ECF8E]"
+                className="w-full px-3 py-1.5 text-xs bg-surface-low border border-line-default rounded-lg text-white font-mono focus:outline-none focus:border-[#00703a]"
               />
               <div className="flex items-center gap-2 mt-1.5">
                 <label className="flex items-center gap-1.5 text-[11px] text-neutral-400 cursor-pointer">
@@ -164,7 +164,7 @@ export const ImageCompressor: React.FC = () => {
                     type="checkbox"
                     checked={maintainAspect}
                     onChange={(e) => setMaintainAspect(e.target.checked)}
-                    className="rounded border-line-default bg-surface-low text-[#3ECF8E] focus:ring-0"
+                    className="rounded border-line-default bg-surface-low text-[#00703a] focus:ring-0"
                   />
                   <span>Travar proporção (Aspect Ratio)</span>
                 </label>
@@ -175,7 +175,7 @@ export const ImageCompressor: React.FC = () => {
               <button
                 onClick={handleCompress}
                 disabled={isProcessing}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-white bg-[#08572D] hover:bg-[#0B713A] rounded-lg shadow-sm transition-colors disabled:opacity-50"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 text-xs font-semibold text-white bg-[#00703a] hover:bg-[#00703a] rounded-lg shadow-sm transition-colors disabled:opacity-50"
               >
                 {isProcessing ? (
                   <RefreshCw className="h-4 w-4 animate-spin" />
@@ -189,25 +189,25 @@ export const ImageCompressor: React.FC = () => {
 
           {/* Savings Metric Highlight */}
           {compressedBlob && (
-            <div className="p-4 rounded-xl bg-emerald-950/20 border border-[#3ECF8E]/30 flex flex-wrap items-center justify-between gap-4">
+            <div className="p-4 rounded-xl bg-[#00703a]/10 border border-[#00703a]/30 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#00703a]/10 text-[#00703a]">
                   <Check className="h-5 w-5" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-semibold text-emerald-400">
+                  <h4 className="text-sm font-semibold text-[#00703a]">
                     Redução de {savedPercent}% no tamanho do arquivo!
                   </h4>
                   <p className="text-xs text-neutral-400">
                     De <span className="font-mono text-neutral-300">{formatBytes(originalSize)}</span> para{' '}
-                    <span className="font-mono text-emerald-300 font-semibold">{formatBytes(newSize)}</span> (economia de {formatBytes(savedBytes)}).
+                    <span className="font-mono text-[#00703a] font-semibold">{formatBytes(newSize)}</span> (economia de {formatBytes(savedBytes)}).
                   </p>
                 </div>
               </div>
 
               <button
                 onClick={handleDownload}
-                className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#08572D] hover:bg-[#0B713A] rounded-lg shadow transition-colors"
+                className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#00703a] hover:bg-[#00703a] rounded-lg shadow transition-colors"
               >
                 <Download className="h-4 w-4" />
                 <span>Baixar Otimizada</span>
@@ -232,7 +232,7 @@ export const ImageCompressor: React.FC = () => {
             </div>
 
             <div className="p-4 rounded-xl bg-surface-card border border-line-default space-y-2">
-              <div className="flex items-center justify-between text-xs text-emerald-400">
+              <div className="flex items-center justify-between text-xs text-[#00703a]">
                 <span className="font-semibold">Comprimida (WebP)</span>
                 {compressedBlob && <span className="font-mono font-semibold">{formatBytes(compressedBlob.size)}</span>}
               </div>
@@ -247,7 +247,7 @@ export const ImageCompressor: React.FC = () => {
               </div>
               <div className="text-[11px] text-neutral-400 font-mono flex justify-between">
                 <span>{dims.targetW ? `${dims.targetW}x${dims.targetH} px` : ''}</span>
-                {savedPercent > 0 && <span className="text-emerald-400">Economia: {savedPercent}%</span>}
+                {savedPercent > 0 && <span className="text-[#00703a]">Economia: {savedPercent}%</span>}
               </div>
             </div>
           </div>

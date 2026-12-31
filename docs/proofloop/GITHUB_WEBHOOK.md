@@ -1,8 +1,8 @@
-# GitHub webhook do ForgeDev
+# GitHub webhook do TemperDevWorks
 
 ## Endereço de produção no Cloudflare Pages
 
-O domínio publicado do ForgeDev é:
+O domínio publicado do TemperDevWorks é:
 
 `https://tooldev-35l.pages.dev`
 
@@ -42,7 +42,7 @@ O servidor Express em `server/index.js` mantém uma rota equivalente para o prev
 
 ## Origem das APIs
 
-O servidor de desenvolvimento/preview encaminha as APIs de processamento para `https://tooldev-35l.pages.dev` por meio de `TOOLDEV_PAGES_API_ORIGIN` (definida em `.env.example` como referência). No frontend, as chamadas continuam relativas (`/api/...`) para que usem a origem atual do app; não devem ser substituídas por URLs absolutas do Google AI Studio.
+O servidor de desenvolvimento/preview encaminha as APIs de processamento para `https://tooldev-35l.pages.dev` por meio de `TEMPERDEVWORKS_PAGES_API_ORIGIN` (definida em `.env.example` como referência). No frontend, as chamadas continuam relativas (`/api/...`) para que usem a origem atual do app; não devem ser substituídas por URLs absolutas do Google AI Studio.
 
 ## Limite atual
 

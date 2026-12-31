@@ -18,7 +18,7 @@ function reply(body: unknown, status = 200): Response {
 
 /**
  * Verifies the production Groq binding without creating a completion or
- * touching the ToolDev usage counter. The API key is never returned or logged.
+ * touching the TemperDevWorks usage counter. The API key is never returned or logged.
  */
 export async function onRequestGet(context: { request: Request; env: Env }): Promise<Response> {
   const { request, env } = context;

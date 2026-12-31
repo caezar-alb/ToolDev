@@ -9,7 +9,7 @@ export function onRequestOptions({ request }: Context): Response { return option
 export async function onRequestGet({ request, env }: Context): Promise<Response> {
   try {
     const uid = await verifyFirebaseIdToken(request);
-    if (!uid) return apiJson(request, { error: "Sessão ForgeDev inválida. Entre novamente." }, 401);
+    if (!uid) return apiJson(request, { error: "Sessão TemperDevWorks inválida. Entre novamente." }, 401);
     const url = new URL(request.url);
     const repository = url.searchParams.get("repository") || "";
     const match = repository.match(/^([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100})$/);

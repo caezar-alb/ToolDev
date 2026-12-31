@@ -1,4 +1,4 @@
-# ForgeDev Kanban — limites e custo do Firestore
+# TemperDevWorks Kanban — limites e custo do Firestore
 
 ## Limites iniciais do plano gratuito
 

@@ -1,4 +1,4 @@
-# Security Specification - ForgeDev Authentication & User Storage
+# Security Specification - TemperDevWorks Authentication & User Storage
 
 ## 1. Data Invariants
 1. A user document at `/users/{userId}` can only be accessed or modified by the authenticated user whose `request.auth.uid == userId`.

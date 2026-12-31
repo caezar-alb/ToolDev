@@ -62,7 +62,7 @@ export const AuthModal: React.FC = () => {
     try {
       if (isSignUp) {
         await signUpWithEmail(email, password, displayName, acceptedPrivacyPolicy);
-        setInfoMessage('Enviamos um link de confirmação para seu e-mail. Abra a mensagem e confirme o endereço antes de entrar no ForgeDevWorks.');
+        setInfoMessage('Enviamos um link de confirmação para seu e-mail. Abra a mensagem e confirme o endereço antes de entrar no TemperDevWorks.');
         setPassword('');
       } else {
         await signInWithEmail(email, password);
@@ -134,7 +134,7 @@ export const AuthModal: React.FC = () => {
         <div className="text-center mb-5">
           <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-raised border border-line-default text-neutral-300 mb-2.5"><Lock className="w-5 h-5" /></div>
           <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white">
-            {emailVerificationPending ? 'Confirme seu e-mail' : isSignUp ? 'Criar Conta no ForgeDevWorks' : 'Entrar no ForgeDevWorks'}
+            {emailVerificationPending ? 'Confirme seu e-mail' : isSignUp ? 'Criar Conta no TemperDevWorks' : 'Entrar no TemperDevWorks'}
           </h2>
           <p className="mt-1 text-xs text-neutral-400">
             {emailVerificationPending
@@ -148,9 +148,9 @@ export const AuthModal: React.FC = () => {
             <div className="rounded-xl border border-line-default bg-surface-raised p-4 text-sm text-neutral-200">
               Para proteger as contas, o acesso por e-mail só é liberado depois que você comprovar que consegue receber mensagens nesse endereço.
             </div>
-            {infoMessage && <p className="text-xs text-emerald-300">{infoMessage}</p>}
+            {infoMessage && <p className="text-xs text-[#00703a]">{infoMessage}</p>}
             {errorMessage && <p className="text-xs text-red-300">{errorMessage}</p>}
-            <button type="button" onClick={handleCheckVerification} disabled={isLoading !== null} className="w-full py-2.5 rounded-xl bg-[#08572D] text-white text-xs font-bold uppercase disabled:opacity-50">
+            <button type="button" onClick={handleCheckVerification} disabled={isLoading !== null} className="w-full py-2.5 rounded-xl bg-[#00703a] text-white text-xs font-bold uppercase disabled:opacity-50">
               {isLoading === 'check' ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Já confirmei, verificar agora'}
             </button>
             <button type="button" onClick={handleResend} disabled={isLoading !== null} className="w-full py-2.5 rounded-xl border border-line-default bg-surface-raised text-white text-xs font-bold disabled:opacity-50">
@@ -167,18 +167,18 @@ export const AuthModal: React.FC = () => {
               <button type="button" onClick={() => { setErrorMessage(null); setInfoMessage(null); openAuthModal('signup'); }} className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${isSignUp ? 'bg-surface-overlay text-white shadow-sm' : 'text-neutral-400 hover:text-neutral-200'}`}>Criar Conta</button>
             </div>
             {errorMessage && <div className="mb-4 rounded-lg border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-300 flex items-start gap-2"><AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" /><span>{errorMessage}</span></div>}
-            {infoMessage && <div className="mb-4 rounded-lg border border-[#00e676]/20 bg-[#00e676]/5 p-3 text-xs text-emerald-300">{infoMessage}</div>}
+            {infoMessage && <div className="mb-4 rounded-lg border border-[#00703a]/20 bg-[#00703a]/5 p-3 text-xs text-[#00703a]">{infoMessage}</div>}
             <form onSubmit={handleEmailSubmit} className="space-y-3 mb-4">
-              {isSignUp && <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Nome (opcional)</label><div className="relative"><User className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Seu nome ou apelido" className="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-raised border border-line-default text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#3ECF8E]" disabled={isLoading !== null} /></div></div>}
-              <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">E-mail</label><div className="relative"><Mail className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="exemplo@email.com" className="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-raised border border-line-default text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#3ECF8E]" disabled={isLoading !== null} /></div></div>
-              <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Senha {isSignUp && <span className="text-neutral-500 font-normal">(mín. 6 caracteres)</span>}</label><div className="relative"><KeyRound className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} className="w-full pl-9 pr-10 py-2 rounded-lg bg-surface-raised border border-line-default text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#3ECF8E]" disabled={isLoading !== null} /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-2.5 text-neutral-500 hover:text-neutral-300">{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div></div>
+              {isSignUp && <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Nome (opcional)</label><div className="relative"><User className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Seu nome ou apelido" className="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-raised border border-line-default text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00703a]" disabled={isLoading !== null} /></div></div>}
+              <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">E-mail</label><div className="relative"><Mail className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="exemplo@email.com" className="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-raised border border-line-default text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00703a]" disabled={isLoading !== null} /></div></div>
+              <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Senha {isSignUp && <span className="text-neutral-500 font-normal">(mín. 6 caracteres)</span>}</label><div className="relative"><KeyRound className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" minLength={6} className="w-full pl-9 pr-10 py-2 rounded-lg bg-surface-raised border border-line-default text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00703a]" disabled={isLoading !== null} /><button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-2.5 text-neutral-500 hover:text-neutral-300">{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div></div>
               <>{isSignUp && (
                 <label className="flex items-start gap-2.5 rounded-lg border border-white/10 bg-surface-low p-3 text-[11px] leading-relaxed text-neutral-300">
-                  <input type="checkbox" checked={acceptedPrivacyPolicy} onChange={(event) => setAcceptedPrivacyPolicy(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#08572D]" />
-                  <span>Li e aceito os <a href="/privacidade" target="_blank" rel="noreferrer" className="font-semibold text-[#3ECF8E] underline">Termos de Uso</a> e declaro que estou ciente da <a href="/privacidade" target="_blank" rel="noreferrer" className="font-semibold text-[#3ECF8E] underline">Política de Privacidade</a>.</span>
+                  <input type="checkbox" checked={acceptedPrivacyPolicy} onChange={(event) => setAcceptedPrivacyPolicy(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#00703a]" />
+                  <span>Li e aceito os <a href="/privacidade" target="_blank" rel="noreferrer" className="font-semibold text-[#00703a] underline">Termos de Uso</a> e declaro que estou ciente da <a href="/privacidade" target="_blank" rel="noreferrer" className="font-semibold text-[#00703a] underline">Política de Privacidade</a>.</span>
                 </label>
               )}
-              <button type="submit" disabled={isLoading !== null || (isSignUp && !acceptedPrivacyPolicy)} className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#08572D] hover:bg-[#0B713A] text-white text-xs font-bold uppercase tracking-wider disabled:opacity-50">
+              <button type="submit" disabled={isLoading !== null || (isSignUp && !acceptedPrivacyPolicy)} className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#00703a] hover:bg-[#00703a] text-white text-xs font-bold uppercase tracking-wider disabled:opacity-50">
                 {isLoading === 'email' && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>{isSignUp ? 'Criar Minha Conta' : 'Entrar com E-mail'}</span>
               </button></>
@@ -186,7 +186,7 @@ export const AuthModal: React.FC = () => {
             <div className="relative my-4 text-center"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-line-subtle" /></div><span className="relative bg-surface-card px-3 text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">Ou acesse com</span></div>
             <div className="grid grid-cols-2 gap-2.5">
               <button type="button" onClick={handleGoogleLogin} disabled={isLoading !== null} className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-line-default bg-surface-raised hover:bg-surface-overlay text-white text-xs font-bold disabled:opacity-50">
-                {isLoading === 'google' ? <Loader2 className="w-4 h-4 animate-spin" /> : <svg className="w-4 h-4" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z" /><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.9z" /><path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z" /><path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.4 7.5 23 12 23z" /></svg>}
+                {isLoading === 'google' ? <Loader2 className="w-4 h-4 animate-spin" /> : <svg className="w-4 h-4" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z" /><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.9z" /><path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z" /><path fill="#00703a" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.4 7.5 23 12 23z" /></svg>}
                 Google
               </button>
               <button type="button" onClick={handleAppleLogin} disabled={isLoading !== null} className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-line-default bg-surface-raised hover:bg-surface-overlay text-white text-xs font-bold disabled:opacity-50">

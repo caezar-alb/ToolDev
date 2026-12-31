@@ -29,7 +29,7 @@ export const DevUtilitiesHub: React.FC = () => {
               : 'text-neutral-400 hover:text-white'
           }`}
         >
-          <FileCode className="h-4 w-4 text-[#3ECF8E]" />
+          <FileCode className="h-4 w-4 text-[#00703a]" />
           <span>Formatador JSON</span>
         </button>
 
@@ -41,7 +41,7 @@ export const DevUtilitiesHub: React.FC = () => {
               : 'text-neutral-400 hover:text-white'
           }`}
         >
-          <QrCode className="h-4 w-4 text-[#3ECF8E]" />
+          <QrCode className="h-4 w-4 text-[#00703a]" />
           <span>Gerador QR Code</span>
         </button>
 
@@ -53,7 +53,7 @@ export const DevUtilitiesHub: React.FC = () => {
               : 'text-neutral-400 hover:text-white'
           }`}
         >
-          <Binary className="h-4 w-4 text-[#3ECF8E]" />
+          <Binary className="h-4 w-4 text-[#00703a]" />
           <span>Base64 / Data URI</span>
         </button>
       </div>

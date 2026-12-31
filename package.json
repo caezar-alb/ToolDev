@@ -1,16 +1,16 @@
 {
-  "name": "forgedevworks",
+  "name": "temperdevworks",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "node server/index.js",
-    "build": "vite build",
+    "build": "vite build && tsx scripts/generate-seo-pages.ts",
     "start": "NODE_ENV=production node server/index.js",
     "preview": "NODE_ENV=production node server/index.js",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx tests/test_ui_builder_api.ts && tsx tests/test_proofloop_static_scan.ts && tsx tests/test_council_input.ts && tsx tests/test_council_api.ts && tsx tests/test_council_response.ts && tsx tests/test_council_pdf.ts",
+    "test": "tsx tests/test_seo_routes.ts && tsx tests/test_ui_builder_api.ts && tsx tests/test_proofloop_static_scan.ts && tsx tests/test_council_input.ts && tsx tests/test_council_api.ts && tsx tests/test_council_response.ts && tsx tests/test_council_pdf.ts",
     "deploy:firestore-rules": "npx -y firebase-tools@latest deploy --only firestore:ai-studio-tooldevferrament-9e61d051-49ae-4375-87b8-e8c0459527ce --project forgedevworks-192f8"
   },
   "dependencies": {

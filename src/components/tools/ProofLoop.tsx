@@ -13,7 +13,7 @@ type Repository = {
   html_url?: string;
 };
 
-const API_BASE = (import.meta.env.VITE_FORGEDEV_API_BASE || 'https://tooldev-35l.pages.dev').replace(/\/$/, '');
+const API_BASE = (import.meta.env.VITE_TemperDevWorks_API_BASE || 'https://tooldev-35l.pages.dev').replace(/\/$/, '');
 const CONNECTION_KEY = 'forgedev_proofloop_github_connection';
 
 export const ProofLoop: React.FC = () => {
@@ -33,7 +33,7 @@ export const ProofLoop: React.FC = () => {
   ), [repositories, query]);
 
   const apiHeaders = async () => {
-    if (!user) throw new Error('Entre na ForgeDev para continuar.');
+    if (!user) throw new Error('Entre na TemperDevWorks para continuar.');
     const idToken = await user.getIdToken();
     return {
       Authorization: `Bearer ${idToken}`,
@@ -58,7 +58,7 @@ export const ProofLoop: React.FC = () => {
         : 'GitHub conectado, mas esta instalação ainda não tem repositórios autorizados. Edite a instalação do ProofLoop no GitHub e selecione os repositórios.');
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Falha ao carregar repositórios.');
-      if (error instanceof Error && /Conecte novamente|sessão ForgeDev inválida/i.test(error.message)) {
+      if (error instanceof Error && /Conecte novamente|sessão TemperDevWorks inválida/i.test(error.message)) {
         localStorage.removeItem(CONNECTION_KEY);
         setConnectionToken('');
       }
@@ -84,13 +84,13 @@ export const ProofLoop: React.FC = () => {
 
   useEffect(() => {
     if (user && connectionToken) void loadRepositories(connectionToken);
-  // loadRepositories intentionally follows the signed connection token and current ForgeDev session.
+  // loadRepositories intentionally follows the signed connection token and current TemperDevWorks session.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uid, connectionToken]);
 
   const connectGitHub = async () => {
     if (!user) {
-      openAuthModal('signin', 'Entre na ForgeDev para conectar sua conta GitHub ao ProofLoop.');
+      openAuthModal('signin', 'Entre na TemperDevWorks para conectar sua conta GitHub ao ProofLoop.');
       return;
     }
     setBusy(true);
@@ -158,15 +158,15 @@ export const ProofLoop: React.FC = () => {
   return (
     <section className="mx-auto w-full max-w-6xl space-y-8 py-8 text-neutral-100">
       <header className="space-y-3">
-        <div className="inline-flex items-center gap-2 rounded-full border border-[#3ECF8E]/25 bg-[#08572D]/5 px-3 py-1 text-xs font-semibold text-[#3ECF8E]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#08572D]" /> FORGEDEV LAB
+        <div className="inline-flex items-center gap-2 rounded-full border border-[#00703a]/25 bg-[#00703a]/5 px-3 py-1 text-xs font-semibold text-[#00703a]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#00703a]" /> TemperDevWorks LAB
         </div>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-3xl font-black tracking-tight sm:text-4xl">ProofLoop</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Laboratório de QA para explorar aplicações, encontrar falhas e explicar como corrigi-las.</p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-neutral-400"><ShieldCheck className="h-4 w-4 text-[#3ECF8E]" /> Somente leitura · análise manual</div>
+          <div className="flex items-center gap-2 text-xs text-neutral-400"><ShieldCheck className="h-4 w-4 text-[#00703a]" /> Somente leitura · análise manual</div>
         </div>
       </header>
 
@@ -189,13 +189,13 @@ export const ProofLoop: React.FC = () => {
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-raised"><Github className="h-6 w-6" /></div>
             <div><h2 className="font-bold">Seus repositórios</h2><p className="text-xs text-neutral-500">Importação dos repositórios autorizados na GitHub App</p></div>
           </div>
-          <button onClick={connectionToken ? () => void loadRepositories() : connectGitHub} disabled={busy || loading} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#08572D] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#0B713A] disabled:opacity-50">
+          <button onClick={connectionToken ? () => void loadRepositories() : connectGitHub} disabled={busy || loading} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#00703a] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#00703a] disabled:opacity-50">
             {busy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Github className="h-4 w-4" />}
             {connectionToken ? 'Atualizar repositórios' : 'Conectar GitHub'}
           </button>
           <div className="relative mt-5">
             <Search className="absolute left-3 top-3 h-4 w-4 text-neutral-500" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar repositório..." className="w-full rounded-xl border border-line-default bg-surface-low py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#3ECF8E]" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar repositório..." className="w-full rounded-xl border border-line-default bg-surface-low py-2.5 pl-10 pr-3 text-sm outline-none focus:border-[#00703a]" />
           </div>
           {repositories.length === 0 ? (
             <div className="mt-4 rounded-xl border border-dashed border-line-default p-6 text-center">
@@ -217,7 +217,7 @@ export const ProofLoop: React.FC = () => {
         </div>
 
         <div className="rounded-2xl border border-line-subtle bg-surface-card p-5 sm:p-6">
-          <div className="flex items-center gap-3"><GitBranch className="h-5 w-5 text-[#3ECF8E]" /><h2 className="font-bold">Configurar análise</h2></div>
+          <div className="flex items-center gap-3"><GitBranch className="h-5 w-5 text-[#00703a]" /><h2 className="font-bold">Configurar análise</h2></div>
           <p className="mt-2 text-sm text-neutral-400">Escolha o repositório e a branch. A análise estática começa somente após seu clique.</p>
           <label className="mt-5 block text-xs font-semibold text-neutral-400">REPOSITÓRIO</label>
           <div className="mt-2 rounded-lg border border-line-default bg-surface-low px-3 py-3 text-sm text-neutral-300">{selectedRepo?.full_name || 'Selecione um repositório'}</div>
@@ -225,7 +225,7 @@ export const ProofLoop: React.FC = () => {
           <select value={selectedBranch} onChange={(event) => setSelectedBranch(event.target.value)} disabled={!branches.length || busy} className="mt-2 w-full rounded-lg border border-line-default bg-surface-low px-3 py-3 text-sm text-neutral-200 disabled:opacity-50">
             {branches.length ? branches.map((branch) => <option key={branch} value={branch}>{branch}</option>) : <option value="">Aguardando seleção do repositório</option>}
           </select>
-          <button onClick={startAnalysis} disabled={!selectedRepo || !selectedBranch || busy} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#3ECF8E]/40 bg-[#08572D]/10 px-4 py-3 text-sm font-bold text-[#3ECF8E] hover:bg-[#08572D]/15 disabled:cursor-not-allowed disabled:opacity-40">
+          <button onClick={startAnalysis} disabled={!selectedRepo || !selectedBranch || busy} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#00703a]/40 bg-[#00703a]/10 px-4 py-3 text-sm font-bold text-[#00703a] hover:bg-[#00703a]/15 disabled:cursor-not-allowed disabled:opacity-40">
             <Play className="h-4 w-4" /> Iniciar análise
           </button>
           <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-200/80">
@@ -241,7 +241,7 @@ export const ProofLoop: React.FC = () => {
         ) : (
           <div className="mt-4 space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
-              <span className="rounded-full border border-[#3ECF8E]/30 bg-[#08572D]/5 px-2.5 py-1 text-[#3ECF8E]">Análise estática · IA configurável</span>
+              <span className="rounded-full border border-[#00703a]/30 bg-[#00703a]/5 px-2.5 py-1 text-[#00703a]">Análise estática · IA configurável</span>
               <span>{report.repository} · {report.branch}</span>
               <span>{report.scope?.filesAnalyzed || 0} arquivos lidos · {report.scope?.filesFound || 0} encontrados</span>
             </div>

@@ -1,4 +1,4 @@
-# Firestore do ForgeDev no Google AI Studio
+# Firestore do TemperDevWorks no Google AI Studio
 
 ## Configuração que o aplicativo usa
 

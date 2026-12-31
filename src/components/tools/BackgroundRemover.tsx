@@ -212,7 +212,7 @@ export const BackgroundRemover: React.FC = () => {
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12 text-neutral-100">
       <section>
-        <div className="flex items-center gap-3 text-[#3ECF8E]">
+        <div className="flex items-center gap-3 text-[#00703a]">
           <Sparkles className="h-5 w-5" />
           <span className="text-xs font-bold uppercase tracking-[.16em]">Processamento local</span>
         </div>
@@ -233,9 +233,9 @@ export const BackgroundRemover: React.FC = () => {
         {!sourceUrl ? (
           <label
             htmlFor="bg-remover-input"
-            className="flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-line-default bg-surface-card text-center hover:border-[#3ECF8E]/60"
+            className="flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-line-default bg-surface-card text-center hover:border-[#00703a]/60"
           >
-            <ImagePlus className="h-9 w-9 text-[#3ECF8E]" />
+            <ImagePlus className="h-9 w-9 text-[#00703a]" />
             <span className="mt-4 text-sm font-bold text-white">Escolha uma imagem</span>
             <span className="mt-2 text-xs text-neutral-500">PNG, JPG ou WebP · até 40 MB</span>
           </label>
@@ -265,7 +265,7 @@ export const BackgroundRemover: React.FC = () => {
                 <img
                   src={resultUrl}
                   alt="Imagem sem fundo"
-                  className="h-72 w-full object-contain [background-image:linear-gradient(45deg,#202522_25%,transparent_25%),linear-gradient(-45deg,#202522_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#202522_75%),linear-gradient(-45deg,transparent_75%,#202522_75%)] [background-position:0_0,0_8px,8px_-8px,-8px_0] [background-size:16px_16px]"
+                  className="h-72 w-full object-contain [background-image:linear-gradient(45deg,#181818_25%,transparent_25%),linear-gradient(-45deg,#181818_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#181818_75%),linear-gradient(-45deg,transparent_75%,#181818_75%)] [background-position:0_0,0_8px,8px_-8px,-8px_0] [background-size:16px_16px]"
                 />
               ) : (
                 <div className="flex h-72 items-center justify-center text-xs text-neutral-600">
@@ -286,7 +286,7 @@ export const BackgroundRemover: React.FC = () => {
             <button
               onClick={() => void removeBackground()}
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#08572D] px-5 py-3 text-xs font-black text-white disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#00703a] px-5 py-3 text-xs font-black text-white disabled:opacity-50"
             >
               {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {busy ? "Processando…" : "Remover fundo"}
@@ -294,7 +294,7 @@ export const BackgroundRemover: React.FC = () => {
             {resultUrl && (
               <button
                 onClick={download}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#3ECF8E]/30 bg-[#08572D]/10 px-5 py-3 text-xs font-bold text-[#8affbf]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#00703a]/30 bg-[#00703a]/10 px-5 py-3 text-xs font-bold text-[#00703a]"
               >
                 <Download className="h-4 w-4" />
                 Baixar PNG
@@ -305,7 +305,7 @@ export const BackgroundRemover: React.FC = () => {
       </section>
 
       <div className="flex items-start gap-3 rounded-xl border border-line-default bg-surface-card p-4 text-[11px] leading-5 text-neutral-400">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#3ECF8E]" />
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#00703a]" />
         <p>
           A imagem é processada no seu dispositivo e não é enviada ao servidor. O modelo é INT8
           nos pesos, mas usa operações FP32; o uso real de memória varia conforme o navegador

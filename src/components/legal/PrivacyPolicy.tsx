@@ -10,11 +10,11 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 export const PrivacyPolicy: React.FC = () => (
   <article className="mx-auto max-w-4xl space-y-8 rounded-2xl border border-white/10 bg-surface-card p-5 sm:p-8">
     <header className="space-y-2 border-b border-white/10 pb-6">
-      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#3ECF8E]">ForgeDevWorks · Privacidade</p>
+      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#00703a]">TemperDevWorks · Privacidade</p>
       <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">Política de Privacidade e Termos de Uso</h1>
       <p className="text-xs text-neutral-500">Última atualização: 13 de novembro de 2026 · Versão 2026-11-13</p>
       <p className="text-sm leading-7 text-neutral-300">
-        Este documento explica como o ForgeDevWorks trata informações quando você visita o site,
+        Este documento explica como o TemperDevWorks trata informações quando você visita o site,
         usa ferramentas locais, cria uma conta ou escolhe recursos de inteligência artificial.
         Você pode utilizar as ferramentas locais sem criar uma conta.
       </p>
@@ -22,9 +22,9 @@ export const PrivacyPolicy: React.FC = () => (
 
     <Section title="1. Quem é responsável pelo tratamento">
       <p>
-        O serviço é apresentado sob o nome ForgeDevWorks. Para assuntos de privacidade, solicitações
+        O serviço é apresentado sob o nome TemperDevWorks. Para assuntos de privacidade, solicitações
         de titulares ou dúvidas sobre este documento, utilize o canal
-        <a className="mx-1 text-[#3ECF8E] underline" href="mailto:privacidade@forgedevworks.com">privacidade@forgedevworks.com</a>.
+        <a className="mx-1 text-[#00703a] underline" href="mailto:privacidade@temperdevworks.com">privacidade@temperdevworks.com</a>.
         O responsável pela operação deve manter esse endereço ativo e monitorado. A identificação
         do controlador e o canal efetivo de atendimento devem ser confirmados antes da divulgação pública.
       </p>
@@ -34,7 +34,7 @@ export const PrivacyPolicy: React.FC = () => (
       <p><strong className="text-white">Sem login:</strong> dados técnicos de acesso e segurança recebidos pela hospedagem e serviços de infraestrutura, como endereço IP, horário, navegador e informações de requisição; um cookie técnico HTTP-only chamado forge_device pode guardar um identificador aleatório para consultar e limitar o uso de ferramentas, inclusive para prevenir abuso. Nas consultas autenticadas, o identificador interno da conta é usado para a cota. O identificador usado para a cota é transformado por SHA-256 antes de ser registrado no D1; o banco guarda a ferramenta, a quantidade de usos e o início da janela de 24 horas, não o valor original do identificador. A preferência visual do site pode ser guardada no armazenamento local do navegador.</p>
       <p><strong className="text-white">Com conta:</strong> UID do Firebase, e-mail, nome de exibição, foto de perfil, provedor de autenticação, estado de confirmação do e-mail, dados necessários para manter a sessão e registro da versão e data em que os Termos/Política foram aceitos.</p>
       <p><strong className="text-white">Kanban e tarefas:</strong> nomes de quadros, títulos e descrições de tarefas, status, prioridades, identificadores e dados dos participantes que você adiciona ou compartilha. Quadros compartilhados ficam acessíveis aos membros autorizados conforme as permissões do quadro.</p>
-      <p><strong className="text-white">Uso de IA:</strong> quando você inicia uma operação de IA, o conteúdo necessário para executá-la é enviado à infraestrutura do ForgeDevWorks e ao provedor de IA. Isso pode incluir a imagem de referência, instruções, código enviado para refinamento, mensagens de erro, logs e contexto escrito por você. Os endpoints de IA exigem sessão Firebase válida e e-mail confirmado.</p>
+      <p><strong className="text-white">Uso de IA:</strong> quando você inicia uma operação de IA, o conteúdo necessário para executá-la é enviado à infraestrutura do TemperDevWorks e ao provedor de IA. Isso pode incluir a imagem de referência, instruções, código enviado para refinamento, mensagens de erro, logs e contexto escrito por você. Os endpoints de IA exigem sessão Firebase válida e e-mail confirmado.</p>
     </Section>
 
     <Section title="3. Processamento local e envio para serviços externos">
@@ -43,8 +43,7 @@ export const PrivacyPolicy: React.FC = () => (
       </p>
       <p>
         As funções de IA só enviam dados quando você solicita a operação: o Gerador de Interfaces
-        envia a imagem, o prompt e, no refinamento, o código atual; o ProofLoop envia ao provedor
-        trechos de arquivos do repositório GitHub autorizado para análise estática.
+        envia a imagem, o prompt e, no refinamento, o código atual ao provedor de IA.
       </p>
       <p>
         Essas solicitações são encaminhadas à Groq para inferência. Segundo a documentação do
@@ -53,8 +52,8 @@ export const PrivacyPolicy: React.FC = () => (
         de abuso, podem ser registrados temporariamente por até 30 dias, salvo obrigação legal
         de retenção maior. Os dados retidos pelo provedor ficam em infraestrutura nos Estados
         Unidos. Consulte
-        <a className="ml-1 text-[#3ECF8E] underline" href="https://console.groq.com/docs/your-data" target="_blank" rel="noreferrer">os controles de dados da Groq</a>
-        e a <a className="text-[#3ECF8E] underline" href="https://groq.com/privacy-policy" target="_blank" rel="noreferrer">Política de Privacidade da Groq</a>.
+        <a className="ml-1 text-[#00703a] underline" href="https://console.groq.com/docs/your-data" target="_blank" rel="noreferrer">os controles de dados da Groq</a>
+        e a <a className="text-[#00703a] underline" href="https://groq.com/privacy-policy" target="_blank" rel="noreferrer">Política de Privacidade da Groq</a>.
       </p>
       <p>
         Não envie senhas, chaves privadas, tokens, dados pessoais de terceiros ou código
@@ -97,7 +96,7 @@ export const PrivacyPolicy: React.FC = () => (
       </p>
       <p>
         <strong className="text-white">Publicidade:</strong> no momento desta atualização,
-        o ForgeDevWorks não carrega tags do Google AdSense, pixels publicitários ou ferramentas
+        o TemperDevWorks não carrega tags do Google AdSense, pixels publicitários ou ferramentas
         de analytics de terceiros. Se publicidade ou analytics forem adicionados, esta política
         será atualizada antes da ativação. As escolhas aplicáveis serão apresentadas em um
         controle separado, com opção de recusar tecnologias não necessárias; a recusa não
@@ -167,7 +166,7 @@ export const PrivacyPolicy: React.FC = () => (
 
     <Section title="12. Termos de uso">
       <p>
-        Você pode usar o ForgeDevWorks para fins pessoais ou profissionais de acordo com a lei.
+        Você pode usar o TemperDevWorks para fins pessoais ou profissionais de acordo com a lei.
         Não use o serviço para tentar acessar contas, quadros ou dados de terceiros sem
         autorização, distribuir código malicioso, violar direitos, sobrecarregar APIs ou
         contornar os limites técnicos.
@@ -188,7 +187,7 @@ export const PrivacyPolicy: React.FC = () => (
 
     <footer className="border-t border-white/10 pt-5 text-xs leading-6 text-neutral-500">
       Este documento é uma comunicação de privacidade e regras de uso do produto, não um
-      parecer jurídico. O responsável pelo ForgeDevWorks deve confirmar o canal de contato,
+      parecer jurídico. O responsável pelo TemperDevWorks deve confirmar o canal de contato,
       a configuração real dos fornecedores e as práticas de retenção antes da publicação.
     </footer>
   </article>

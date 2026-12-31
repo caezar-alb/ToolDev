@@ -1,7 +1,6 @@
-/**
- * ForgeDevWorks SEO & Routing System
- * Manages clean URLs, SEO keywords, canonical paths, OpenGraph, and Schema.org structured data.
- */
+export const SITE_ORIGIN = 'https://temperdevworks.com';
+export const SITE_BRAND = 'TemperDevWorks';
+export const SOCIAL_IMAGE = `${SITE_ORIGIN}/temper-og.png`;
 
 export interface ToolRouteConfig {
   id: string;
@@ -10,7 +9,9 @@ export interface ToolRouteConfig {
   title: string;
   description: string;
   keywords: string[];
-  category: 'WebApplication' | 'DesignApplication' | 'DeveloperApplication' | 'UtilityApplication' | 'ProductivityApplication';
+  indexable: boolean;
+  schemaType: 'WebSite' | 'WebPage' | 'WebApplication';
+  category?: 'DesignApplication' | 'DeveloperApplication' | 'ProductivityApplication' | 'UtilityApplication';
 }
 
 export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
@@ -18,273 +19,283 @@ export const TOOL_ROUTES: Record<string, ToolRouteConfig> = {
     id: 'dashboard',
     canonicalPath: '/',
     aliases: ['/home', '/dashboard', '/inicio'],
-    title: 'ForgeDevWorks — Ferramentas Gratuitas para Desenvolvedores e Criadores',
-    description: 'Gerador de interfaces com IA, análise de repositórios e quadro Kanban para desenvolvedores.',
-    keywords: [
-      'ferramentas para desenvolvedores',
-      'gerador de ui',
-      'proofloop',
-      'kanban',
-      'forgedevworks',
-      'utilitários dev',
-      'ferramentas online grátis',
-    ],
-    category: 'DeveloperApplication',
+    title: 'TemperDevWorks — Ferramentas para Desenvolvimento',
+    description: 'Ferramentas online para desenvolvimento, criação de interfaces, imagens, QR Codes e organização de tarefas.',
+    keywords: ['ferramentas para desenvolvedores', 'gerador de interfaces', 'utilitários de desenvolvimento', 'ferramentas online'],
+    indexable: true,
+    schemaType: 'WebSite',
   },
   'ui-builder': {
     id: 'ui-builder',
     canonicalPath: '/gerador-de-ui',
-    aliases: [
-      '/ui-builder',
-      '/ui-to-code',
-      '/gerador-frontend',
-      '/image-to-code',
-      '/design-to-code',
-    ],
-    title: 'Gerador de UI e Frontend a partir de Imagem com IA – ForgeDevWorks',
-    description: 'Envie uma imagem de referência para gerar HTML, CSS e JavaScript com IA. Requer conta e possui limite de solicitações.',
-    keywords: [
-      'gerador de ui',
-      'ui to code',
-      'screenshot to code',
-      'image to html',
-      'gerador de frontend',
-      'ia para gerar código',
-      'design to html css',
-    ],
+    aliases: ['/ui-builder', '/ui-to-code', '/gerador-frontend', '/image-to-code', '/design-to-code'],
+    title: 'Gerador de Interfaces a partir de Imagem | TemperDevWorks',
+    description: 'Transforme uma imagem de referência em código frontend para adaptar ao seu projeto. A geração com IA requer uma conta.',
+    keywords: ['gerador de interfaces', 'interface para código', 'imagem para HTML', 'gerador de frontend', 'IA para código'],
+    indexable: true,
+    schemaType: 'WebApplication',
     category: 'DeveloperApplication',
   },
   council: {
     id: 'council',
     canonicalPath: '/salao-do-juri',
     aliases: ['/council'],
-    title: 'Salão do Júri — Avalie seu Projeto com Perspectivas Diferentes | ForgeDevWorks',
-    description: 'Apresente um software, negócio ou tecnologia para o Salão do Júri e receba depoimentos, deliberação e um veredito fundamentado.',
-    keywords: ['salão do júri', 'avaliação de projetos', 'análise de ideias', 'veredito de projeto', 'conselho de jurados'],
-    category: 'WebApplication',
+    title: 'Salão do Júri — Avaliação de Projetos | TemperDevWorks',
+    description: 'Apresente um software, negócio ou tecnologia para receber perspectivas diferentes, uma deliberação e um veredito fundamentado.',
+    keywords: ['salão do júri', 'avaliação de projetos', 'análise de ideias', 'veredito de projeto'],
+    indexable: true,
+    schemaType: 'WebApplication',
+    category: 'DeveloperApplication',
   },
   qr: {
     id: 'qr',
     canonicalPath: '/gerador-qr-code',
     aliases: ['/qr-code', '/qr', '/gerador-de-qrcode', '/qrcode'],
-    title: 'Gerador de QR Code Customizado Grátis – ForgeDevWorks',
-    description: 'Crie QR Codes personalizados para links, redes Wi-Fi e textos, com download em SVG ou PNG.',
-    keywords: [
-      'gerador qr code',
-      'criar qrcode',
-      'qr code wifi',
-      'gerador de qrcode gratis',
-      'qrcode personalizado',
-    ],
+    title: 'Gerador de QR Code para Links, Wi-Fi e Textos | TemperDevWorks',
+    description: 'Crie QR Codes para links, redes Wi-Fi e textos, com download em SVG ou PNG.',
+    keywords: ['gerador de QR Code', 'criar QR Code', 'QR Code para Wi-Fi', 'QR Code personalizado'],
+    indexable: true,
+    schemaType: 'WebApplication',
     category: 'UtilityApplication',
   },
   converter: {
     id: 'converter',
     canonicalPath: '/conversor-de-imagens',
-    aliases: [
-      '/conversor',
-      '/converter',
-      '/comprimir-imagem',
-      '/conversor-webp',
-      '/converter-imagem',
-    ],
-    title: 'Conversor e Otimizador de Imagens WebP, PNG, JPG – ForgeDevWorks',
+    aliases: ['/conversor', '/converter', '/comprimir-imagem', '/conversor-webp', '/converter-imagem'],
+    title: 'Conversor de Imagens WebP, PNG, JPG e outros formatos | TemperDevWorks',
     description: 'Converta imagens no navegador para WebP, PNG, JPEG, AVIF quando compatível, ICO e BMP. SVG é aceito como entrada rasterizada.',
-    keywords: [
-      'conversor de imagens',
-      'converter png para webp',
-      'converter jpg para png',
-      'comprimir imagem online',
-      'conversor webp gratis',
-    ],
+    keywords: ['conversor de imagens', 'converter PNG para WebP', 'converter JPG para PNG', 'conversor de formatos de imagem'],
+    indexable: true,
+    schemaType: 'WebApplication',
     category: 'DesignApplication',
   },
   'background-remover': {
     id: 'background-remover',
     canonicalPath: '/removedor-de-fundo',
     aliases: ['/remover-fundo', '/background-remover'],
-    title: 'Removedor de Fundo com IA Local Grátis – ForgeDevWorks',
-    description: 'Remova o fundo de imagens localmente no navegador e exporte PNG transparente.',
-    keywords: ['removedor de fundo', 'tirar fundo de imagem', 'png transparente', 'remoção de fundo com ia'],
+    title: 'Removedor de Fundo de Imagens no Navegador | TemperDevWorks',
+    description: 'Remova o fundo de imagens no navegador e exporte o resultado em PNG transparente.',
+    keywords: ['removedor de fundo', 'remover fundo de imagem', 'PNG transparente'],
+    indexable: true,
+    schemaType: 'WebApplication',
     category: 'DesignApplication',
   },
   kanban: {
     id: 'kanban',
     canonicalPath: '/quadro-kanban',
     aliases: ['/kanban', '/tarefas', '/tarefas-dev', '/quadro-tarefas'],
-    title: 'Quadro Kanban e Gestão de Tarefas para Desenvolvedores – ForgeDevWorks',
-    description: 'Quadro Kanban em nuvem para organizar tarefas, acompanhar o progresso e colaborar com equipes por link de convite.',
-    keywords: [
-      'quadro kanban',
-      'kanban online gratis',
-      'gestao de tarefas dev',
-      'quadro scrum',
-      'todo list desenvolvedor',
-      'kanban compartilhado',
-      'quadro de equipe',
-    ],
+    title: 'Quadro Kanban e Gestão de Tarefas | TemperDevWorks',
+    description: 'Acesse quadros e tarefas no navegador. É necessário entrar em uma conta para salvar e compartilhar quadros.',
+    keywords: ['quadro Kanban', 'gestão de tarefas', 'organização de tarefas'],
+    indexable: false,
+    schemaType: 'WebApplication',
     category: 'ProductivityApplication',
-  },
-  proofloop: {
-    id: 'proofloop',
-    canonicalPath: '/proofloop',
-    aliases: ['/laboratorio-qa', '/qa-autonomo'],
-    title: 'ProofLoop — Laboratório de QA para Aplicações Web | ForgeDevWorks',
-    description: 'Analise manualmente repositórios GitHub, explore aplicações web e encontre problemas funcionais, visuais e técnicos.',
-    keywords: ['proofloop', 'qa automatizado', 'testes de aplicação web', 'testes playwright', 'análise github', 'detecção de bugs'],
-    category: 'DeveloperApplication',
   },
   'ai-help': {
     id: 'ai-help',
     canonicalPath: '/ajuda-chave-api-ia',
     aliases: ['/como-obter-chave-api', '/ajuda-ia-api'],
-    title: 'Como obter sua chave de API de IA — ForgeDevWorks',
-    description: 'Tutoriais para criar chaves de API da OpenAI, xAI Grok, Google Gemini e Anthropic Claude e conectá-las à ForgeDevWorks.',
-    keywords: ['chave api openai', 'chave api grok', 'chave api gemini', 'chave api claude', 'conectar ia'],
-    category: 'WebApplication',
+    title: 'Ajuda para Conectar uma Chave de API de IA | TemperDevWorks',
+    description: 'Tutoriais para criar chaves de API de provedores compatíveis e conectá-las à TemperDevWorks.',
+    keywords: ['chave de API de IA', 'conectar chave de API', 'ajuda para provedores de IA'],
+    indexable: true,
+    schemaType: 'WebPage',
   },
   privacy: {
     id: 'privacy',
     canonicalPath: '/privacidade',
     aliases: ['/politica-de-privacidade', '/termos'],
-    title: 'Privacidade e Termos de Uso – ForgeDevWorks',
-    description: 'Saiba quais informações o ForgeDevWorks trata, como funcionam as ferramentas locais e de IA e como exercer seus direitos.',
-    keywords: ['política de privacidade', 'termos de uso', 'LGPD', 'forgedevworks'],
-    category: 'WebApplication',
+    title: 'Política de Privacidade e Termos de Uso | TemperDevWorks',
+    description: 'Informações sobre os dados tratados pela TemperDevWorks, o funcionamento das ferramentas e como exercer seus direitos.',
+    keywords: ['política de privacidade', 'termos de uso', 'proteção de dados'],
+    indexable: true,
+    schemaType: 'WebPage',
   },
   utilities: {
     id: 'utilities',
     canonicalPath: '/utilitarios-dev',
-    aliases: [
-      '/utilitarios',
-      '/utilities',
-      '/formatador-json',
-      '/base64',
-    ],
-    title: 'Utilitários para Desenvolvedores: JSON, Base64 e QR Code – ForgeDevWorks',
-    description: 'Ferramentas rápidas para o dia a dia: formatador JSON, codificador e decodificador Base64 e gerador de QR Code.',
-    keywords: [
-      'utilitarios dev',
-      'formatador json',
-      'base64 encode decode',
-    ],
+    aliases: ['/utilitarios', '/utilities', '/formatador-json', '/base64'],
+    title: 'Utilitários para Desenvolvedores: JSON e Base64 | TemperDevWorks',
+    description: 'Use ferramentas rápidas para desenvolvimento, incluindo formatação JSON e codificação e decodificação Base64.',
+    keywords: ['utilitários para desenvolvedores', 'formatador JSON', 'Base64'],
+    indexable: true,
+    schemaType: 'WebApplication',
     category: 'DeveloperApplication',
   },
 };
 
-/**
- * Resolves a URL pathname to the matching tool route.
- */
-export function getRouteByPath(pathname: string): ToolRouteConfig {
-  // Normalize path (lowercase, trim trailing slashes, default to root)
-  const normalized = pathname.trim().toLowerCase().replace(/\/+$/, '') || '/';
-
-  // Direct match on canonical path
-  for (const route of Object.values(TOOL_ROUTES)) {
-    if (route.canonicalPath === normalized) {
-      return route;
-    }
-  }
-
-  // Match against aliases
-  for (const route of Object.values(TOOL_ROUTES)) {
-    if (route.aliases.includes(normalized)) {
-      return route;
-    }
-  }
-
-  // Fallback to dashboard
-  return TOOL_ROUTES.dashboard;
+export interface PageSeoMetadata {
+  title: string;
+  description: string;
+  keywords: string;
+  robots: string;
+  canonicalUrl: string;
+  socialImage: string;
+  structuredData: Record<string, unknown>;
 }
 
-/**
- * Returns a route configuration by tool identifier.
- */
+export function getPageSeoMetadata(route: ToolRouteConfig): PageSeoMetadata {
+  const canonicalUrl = `${SITE_ORIGIN}${route.canonicalPath}`;
+  const publisher = {
+    '@type': 'Organization',
+    name: SITE_BRAND,
+    url: `${SITE_ORIGIN}/`,
+  };
+  const website = {
+    '@type': 'WebSite',
+    name: SITE_BRAND,
+    url: `${SITE_ORIGIN}/`,
+    inLanguage: 'pt-BR',
+    publisher,
+  };
+  const structuredData = route.schemaType === 'WebSite'
+    ? { '@context': 'https://schema.org', ...website, description: route.description }
+    : route.schemaType === 'WebApplication'
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'WebApplication',
+          name: route.title,
+          url: canonicalUrl,
+          description: route.description,
+          applicationCategory: route.category,
+          inLanguage: 'pt-BR',
+          isPartOf: website,
+          publisher,
+        }
+      : {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: route.title,
+          url: canonicalUrl,
+          description: route.description,
+          inLanguage: 'pt-BR',
+          isPartOf: website,
+          publisher,
+          ...(route.id === 'privacy'
+            ? { mainEntity: { '@type': 'DigitalDocument', name: route.title, url: canonicalUrl } }
+            : {}),
+        };
+
+  return {
+    title: route.title,
+    description: route.description,
+    keywords: route.keywords.join(', '),
+    robots: route.indexable ? 'index, follow' : 'noindex, follow',
+    canonicalUrl,
+    socialImage: SOCIAL_IMAGE,
+    structuredData,
+  };
+}
+
+export function getRouteByPath(pathname: string): ToolRouteConfig | null {
+  const normalized = pathname.trim().toLowerCase().replace(/\/+$/, '') || '/';
+
+  for (const route of Object.values(TOOL_ROUTES)) {
+    if (route.canonicalPath === normalized || route.aliases.includes(normalized)) {
+      return route;
+    }
+  }
+
+  return null;
+}
+
 export function getRouteById(toolId: string): ToolRouteConfig {
   return TOOL_ROUTES[toolId] || TOOL_ROUTES.dashboard;
 }
 
-/**
- * Dynamically updates document title, meta description, keywords, OpenGraph tags,
- * canonical link, and Schema.org structured data (JSON-LD) for SEO.
- */
+export function createSitemapXml(): string {
+  const urls = Object.values(TOOL_ROUTES)
+    .filter((route) => route.indexable)
+    .map((route) => `  <url><loc>${SITE_ORIGIN}${route.canonicalPath}</loc></url>`)
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+}
+
+export function createRobotsTxt(): string {
+  return `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE_ORIGIN}/sitemap.xml\n`;
+}
+
+export function createRedirectRules(): string {
+  const rules = new Set<string>();
+  for (const route of Object.values(TOOL_ROUTES)) {
+    if (route.canonicalPath !== '/') {
+      rules.add(`${route.canonicalPath}/ ${route.canonicalPath} 301`);
+    }
+    for (const alias of route.aliases) {
+      rules.add(`${alias} ${route.canonicalPath} 301`);
+      rules.add(`${alias}/ ${route.canonicalPath} 301`);
+    }
+  }
+  return `${[...rules].join('\n')}\n`;
+}
+
+function setMeta(nameAttr: 'name' | 'property', attrValue: string, content: string): void {
+  let element = document.querySelector<HTMLMetaElement>(`meta[${nameAttr}="${attrValue}"]`);
+  if (!element) {
+    element = document.createElement('meta');
+    element.setAttribute(nameAttr, attrValue);
+    document.head.appendChild(element);
+  }
+  element.setAttribute('content', content);
+}
+
+function setStructuredData(data: Record<string, unknown>): void {
+  let element = document.getElementById('temper-structured-data') as HTMLScriptElement | null;
+  if (!element) {
+    element = document.createElement('script');
+    element.id = 'temper-structured-data';
+    element.type = 'application/ld+json';
+    document.head.appendChild(element);
+  }
+  element.textContent = JSON.stringify(data, null, 2);
+}
+
 export function updatePageSeo(route: ToolRouteConfig): void {
   if (typeof document === 'undefined') return;
 
-  // 1. Update Title
-  document.title = route.title;
-
-  const currentOrigin = 'https://forgedevworks.com';
-  const canonicalUrl = `${currentOrigin}${route.canonicalPath}`;
-
-  // Helper to set or create meta tag
-  const setMeta = (nameAttr: 'name' | 'property', attrValue: string, content: string) => {
-    let el = document.querySelector(`meta[${nameAttr}="${attrValue}"]`) as HTMLMetaElement | null;
-    if (!el) {
-      el = document.createElement('meta');
-      el.setAttribute(nameAttr, attrValue);
-      document.head.appendChild(el);
-    }
-    el.setAttribute('content', content);
-  };
-
-  // 2. Standard Meta Tags
-  setMeta('name', 'description', route.description);
-  setMeta('name', 'keywords', route.keywords.join(', '));
-  setMeta('name', 'robots', 'index, follow');
-
-  // 3. OpenGraph Social Tags
-  setMeta('property', 'og:title', route.title);
-  setMeta('property', 'og:description', route.description);
+  const metadata = getPageSeoMetadata(route);
+  document.title = metadata.title;
+  setMeta('name', 'description', metadata.description);
+  setMeta('name', 'keywords', metadata.keywords);
+  setMeta('name', 'robots', metadata.robots);
+  setMeta('property', 'og:title', metadata.title);
+  setMeta('property', 'og:description', metadata.description);
   setMeta('property', 'og:type', 'website');
-  setMeta('property', 'og:url', canonicalUrl);
-  setMeta('property', 'og:site_name', 'ForgeDevWorks');
+  setMeta('property', 'og:url', metadata.canonicalUrl);
+  setMeta('property', 'og:site_name', SITE_BRAND);
   setMeta('property', 'og:locale', 'pt_BR');
-
-  // 4. Twitter Card Tags
+  setMeta('property', 'og:image', metadata.socialImage);
+  setMeta('property', 'og:image:alt', `${SITE_BRAND} — ferramentas para desenvolvimento`);
   setMeta('name', 'twitter:card', 'summary_large_image');
-  setMeta('name', 'twitter:title', route.title);
-  setMeta('name', 'twitter:description', route.description);
+  setMeta('name', 'twitter:title', metadata.title);
+  setMeta('name', 'twitter:description', metadata.description);
+  setMeta('name', 'twitter:image', metadata.socialImage);
+  setMeta('name', 'twitter:image:alt', `${SITE_BRAND} — ferramentas para desenvolvimento`);
 
-  // 5. Canonical Link
-  let canonicalEl = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
-  if (!canonicalEl) {
-    canonicalEl = document.createElement('link');
-    canonicalEl.setAttribute('rel', 'canonical');
-    document.head.appendChild(canonicalEl);
+  let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!canonical) {
+    canonical = document.createElement('link');
+    canonical.rel = 'canonical';
+    document.head.appendChild(canonical);
   }
-  canonicalEl.setAttribute('href', canonicalUrl);
+  canonical.href = metadata.canonicalUrl;
 
-  // 6. Schema.org JSON-LD Structured Data
-  let scriptEl = document.getElementById('forgedev-structured-data') as HTMLScriptElement | null;
-  if (!scriptEl) {
-    scriptEl = document.createElement('script');
-    scriptEl.id = 'forgedev-structured-data';
-    scriptEl.type = 'application/ld+json';
-    document.head.appendChild(scriptEl);
-  }
+  setStructuredData(metadata.structuredData);
+}
 
-  const structuredData = {
-    '@context': 'https://schema.org',
-    '@type': 'WebApplication',
-    name: route.title.split('–')[0].trim(),
-    alternateName: 'ForgeDevWorks',
-    url: canonicalUrl,
-    description: route.description,
-    applicationCategory: route.category,
-    operatingSystem: 'All',
-    inLanguage: 'pt-BR',
-    offers: {
-      '@type': 'Offer',
-      price: '0',
-      priceCurrency: 'BRL',
-    },
-    creator: {
-      '@type': 'Organization',
-      name: 'ForgeDevWorks',
-      url: currentOrigin,
-    },
-  };
+export function updateNotFoundSeo(): void {
+  if (typeof document === 'undefined') return;
 
-  scriptEl.textContent = JSON.stringify(structuredData, null, 2);
+  document.title = `Página não encontrada | ${SITE_BRAND}`;
+  setMeta('name', 'description', 'A página solicitada não foi encontrada.');
+  setMeta('name', 'robots', 'noindex, nofollow');
+  setMeta('property', 'og:title', `Página não encontrada | ${SITE_BRAND}`);
+  setMeta('property', 'og:description', 'A página solicitada não foi encontrada.');
+  setMeta('property', 'og:site_name', SITE_BRAND);
+  setMeta('name', 'twitter:title', `Página não encontrada | ${SITE_BRAND}`);
+  setMeta('name', 'twitter:description', 'A página solicitada não foi encontrada.');
+  document.querySelector('link[rel="canonical"]')?.remove();
+  document.querySelector('meta[property="og:url"]')?.remove();
+  document.getElementById('temper-structured-data')?.remove();
 }

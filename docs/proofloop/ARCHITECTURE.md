@@ -1,10 +1,10 @@
-# ProofLoop — Arquitetura integrada ao ForgeDev
+# ProofLoop — Arquitetura integrada ao TemperDevWorks
 
 ## Decisão de produto
-ProofLoop é uma ferramenta interna do ForgeDev, no repositório `caezar-alb/ToolDev`. Não haverá repositório separado. As análises são exclusivamente manuais: nenhum commit, push ou webhook inicia testes.
+ProofLoop é uma ferramenta interna do TemperDevWorks, no repositório `caezar-alb/TemperDevWorks`. Não haverá repositório separado. As análises são exclusivamente manuais: nenhum commit, push ou webhook inicia testes.
 
 ## Fluxo
-1. Usuário entra no ForgeDev pela autenticação existente.
+1. Usuário entra no TemperDevWorks pela autenticação existente.
 2. Conecta a GitHub App do ProofLoop.
 3. Seleciona um repositório autorizado e uma branch.
 4. Clica explicitamente em **Iniciar análise**.
@@ -13,9 +13,9 @@ ProofLoop é uma ferramenta interna do ForgeDev, no repositório `caezar-alb/Too
 7. Diagnóstico Groq resume evidências e sugere correções.
 8. Dashboard armazena e exibe o relatório.
 
-## Reutilização ForgeDev
+## Reutilização TemperDevWorks
 - Interface React/TypeScript, Tailwind e identidade visual existentes.
-- AuthContext/Firebase para sessão ForgeDev.
+- AuthContext/Firebase para sessão TemperDevWorks.
 - Backend Node existente como ponto de entrada para endpoints.
 - Segredos e tokens apenas no backend.
 - Supabase poderá ser adotado para persistência de projetos e relatórios, evitando nova autenticação.

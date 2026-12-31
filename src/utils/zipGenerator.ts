@@ -45,8 +45,8 @@ export function generateCodeSnippets(assets: ProcessedAsset[], subFolder: string
 
   const tsUnion = `export type ProjectAsset = \n  | ${assets.map((a) => `'${a.newName}'`).join('\n  | ')};\n`;
 
-  return `# ForgeDevWorks — Snippets de Código Gerados
-Gerado automaticamente pelo ForgeDevWorks Asset Organizer.
+  return `# TemperDevWorks — Snippets de Código Gerados
+Gerado automaticamente pelo TemperDevWorks Asset Organizer.
 
 ## 1. React / Vite (Importação de Assets)
 \`\`\`tsx
@@ -114,7 +114,7 @@ export function generateReadme(
     .join('\n\n');
 
   return `========================================================================
-                      TOOLDEV ASSET ORGANIZER
+                      TEMPERDEVWORKS ASSET ORGANIZER
                  Pacote de Recursos para Projeto
 ========================================================================
 
@@ -140,7 +140,7 @@ LISTA DETALHADA DE ARQUIVOS:
 ${filesList}
 
 ------------------------------------------------------------------------
-Gerado por ForgeDevWorks — suas ferramentas de desenvolvimento, em um só lugar.
+Gerado por TemperDevWorks — suas ferramentas de desenvolvimento, em um só lugar.
 `;
 }
 
