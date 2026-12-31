@@ -43,6 +43,27 @@ async function readTextLimited(request: Request, maxBytes: number): Promise<stri
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
+async function protectKeyManagementReadOrDelete(request: Request, env: Env, uid: string, action: 'read' | 'delete'): Promise<Response | null> {
+  const database = env.FORGE_USAGE_DB;
+  if (!database) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
+  try {
+    const result = await reserveRateLimits(database, [
+      { scope: 'ip', route: 'user-ai-' + action, subject: getRateLimitClientIp(request), limit: 30, windowSeconds: 60 },
+      { scope: 'user', route: 'user-ai-' + action, subject: uid, limit: 15, windowSeconds: 60 },
+    ]);
+    if (!result.allowed) {
+      return json(
+        { error: 'Muitas solicitações para gerenciar sua chave de IA. Aguarde antes de tentar novamente.', retryAfterSeconds: result.retryAfterSeconds },
+        429,
+        rateLimitHeaders(result.retryAfterSeconds),
+      );
+    }
+    return null;
+  } catch {
+    return json({ error: 'Não foi possível aplicar a proteção contra abuso.' }, 503);
+  }
+}
+
 async function ensureTable(db: DB) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS user_ai_keys (user_id TEXT PRIMARY KEY, provider TEXT NOT NULL CHECK (provider IN ('openai','grok','groq','gemini','claude')), model TEXT NOT NULL, encrypted_key TEXT NOT NULL, iv TEXT NOT NULL, updated_at TEXT NOT NULL)`).run();
 }
@@ -74,9 +95,10 @@ export async function onRequestGet({ request, env }: { request: Request; env: En
     if (!(await requireAppCheckWhenEnforced(request, env.APP_CHECK_ENFORCE))) return json({ error: 'Não foi possível validar a integridade desta sessão.' }, 403);
     if (!(await requirePrivacyAcceptanceWhenEnforced(request, uid, env.PRIVACY_ACCEPTANCE_ENFORCE))) return json({ error: 'Aceite a versão atual dos Termos de Uso e da Política de Privacidade para gerenciar suas chaves.' }, 403);
   } catch { return json({ error: 'Não foi possível validar os requisitos de segurança da conta agora.' }, 503); }
-  if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
+  const rateLimitResponse = await protectKeyManagementReadOrDelete(request, env, uid, 'read');
+  if (rateLimitResponse) return rateLimitResponse;
   try {
-    await ensureTable(env.FORGE_USAGE_DB);
+    await ensureTable(env.FORGE_USAGE_DB!);
     const row = await env.FORGE_USAGE_DB.prepare('SELECT provider, updated_at FROM user_ai_keys WHERE user_id = ?').bind(uid).first<{ provider: Provider; updated_at: string }>();
     return json({ connected: Boolean(row), provider: row?.provider, updatedAt: row?.updated_at });
   } catch {
@@ -159,10 +181,11 @@ export async function onRequestDelete({ request, env }: { request: Request; env:
     if (!(await requireAppCheckWhenEnforced(request, env.APP_CHECK_ENFORCE))) return json({ error: 'Não foi possível validar a integridade desta sessão.' }, 403);
     if (!(await requirePrivacyAcceptanceWhenEnforced(request, uid, env.PRIVACY_ACCEPTANCE_ENFORCE))) return json({ error: 'Aceite a versão atual dos Termos de Uso e da Política de Privacidade para gerenciar suas chaves.' }, 403);
   } catch { return json({ error: 'Não foi possível validar os requisitos de segurança da conta agora.' }, 503); }
-  if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
+  const rateLimitResponse = await protectKeyManagementReadOrDelete(request, env, uid, 'delete');
+  if (rateLimitResponse) return rateLimitResponse;
   try {
-    await ensureTable(env.FORGE_USAGE_DB);
-    await env.FORGE_USAGE_DB.prepare('DELETE FROM user_ai_keys WHERE user_id = ?').bind(uid).run();
+    await ensureTable(env.FORGE_USAGE_DB!);
+    await env.FORGE_USAGE_DB!.prepare('DELETE FROM user_ai_keys WHERE user_id = ?').bind(uid).run();
     return json({ connected: false });
   } catch {
     return json({ error: 'Não foi possível remover sua chave agora.' }, 503);
