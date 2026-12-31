@@ -2,7 +2,7 @@ import { consumeUsage, createUsageUserKeyFromDeviceId, readUsage, refundUsage, A
 import {
   requireAppCheckWhenEnforced,
   verifyFirebaseIdToken,
-  verifyPrivacyPolicyAcceptance,
+  requirePrivacyAcceptanceWhenEnforced,
 } from "../_shared/firebaseAuth";
 import { callAI, getStoredUserAIProvider } from "../_shared/userAI";
 import {
@@ -19,6 +19,7 @@ type Env = {
   GROQ_API_KEY?: string;
   USER_AI_KEYS_ENCRYPTION_KEY?: string;
   APP_CHECK_ENFORCE?: string;
+  PRIVACY_ACCEPTANCE_ENFORCE?: string;
   FORGE_USAGE_DB?: D1DatabaseLike & RateLimitDatabase;
 };
 type Obj = Record<string, unknown>;
@@ -276,7 +277,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       await releaseRateLimitReservations(database, ipReservations);
       return reply({ error: "Não foi possível validar a integridade desta sessão. Atualize a página e tente novamente." }, 403);
     }
-    if (!(await verifyPrivacyPolicyAcceptance(request, firebaseUid))) {
+    if (!(await requirePrivacyAcceptanceWhenEnforced(request, firebaseUid, env.PRIVACY_ACCEPTANCE_ENFORCE))) {
       await releaseRateLimitReservations(database, ipReservations);
       return reply({ error: "Aceite a versão atual dos Termos de Uso e da Política de Privacidade para utilizar esta ferramenta." }, 403);
     }
