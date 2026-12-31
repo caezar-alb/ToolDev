@@ -6,7 +6,7 @@ import {
 import { DEFAULT_MODELS, encryptUserApiKey } from '../_shared/userAI';
 import {
   getRateLimitClientIp, rateLimitHeaders, reserveRateLimits,
-  type RateLimitDatabase,
+  type RateLimitDatabase, type RateLimitResult,
 } from '../_shared/rateLimit';
 
 type Provider = 'openai' | 'grok' | 'groq' | 'gemini' | 'claude';
@@ -46,6 +46,32 @@ async function readTextLimited(request: Request, maxBytes: number): Promise<stri
 async function ensureTable(db: DB) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS user_ai_keys (user_id TEXT PRIMARY KEY, provider TEXT NOT NULL CHECK (provider IN ('openai','grok','groq','gemini','claude')), model TEXT NOT NULL, encrypted_key TEXT NOT NULL, iv TEXT NOT NULL, updated_at TEXT NOT NULL)`).run();
 }
+async function reserveManagementLimit(
+  db: DB,
+  request: Request,
+  uid: string,
+  operation: "read" | "delete",
+): Promise<RateLimitResult> {
+  const limits = operation === "delete"
+    ? { ip: 5, user: 5 }
+    : { ip: 30, user: 60 };
+  return reserveRateLimits(db, [
+    {
+      scope: "ip",
+      route: "user-ai-" + operation,
+      subject: getRateLimitClientIp(request),
+      limit: limits.ip,
+      windowSeconds: 60,
+    },
+    {
+      scope: "user",
+      route: "user-ai-" + operation,
+      subject: uid,
+      limit: limits.user,
+      windowSeconds: 60,
+    },
+  ]);
+}
 async function validateProviderKey(provider: Provider, apiKey: string): Promise<void> {
   let response: Response;
   if (provider === 'openai') {
@@ -67,6 +93,8 @@ async function validateProviderKey(provider: Provider, apiKey: string): Promise<
 }
 
 export async function onRequestGet({ request, env }: { request: Request; env: Env }): Promise<Response> {
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== new URL(request.url).origin) return json({ error: 'Origem não autorizada.' }, 403);
   let uid: string | null;
   try { uid = await verifyFirebaseIdToken(request); } catch { return json({ error: 'Não foi possível validar sua sessão. Tente novamente.' }, 503); }
   if (!uid) return json({ error: 'Entre na TemperDevWorks para consultar sua conexão.' }, 401);
@@ -75,6 +103,15 @@ export async function onRequestGet({ request, env }: { request: Request; env: En
     if (!(await requirePrivacyAcceptanceWhenEnforced(request, uid, env.PRIVACY_ACCEPTANCE_ENFORCE))) return json({ error: 'Aceite a versão atual dos Termos de Uso e da Política de Privacidade para gerenciar suas chaves.' }, 403);
   } catch { return json({ error: 'Não foi possível validar os requisitos de segurança da conta agora.' }, 503); }
   if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
+  let limit: RateLimitResult;
+  try {
+    limit = await reserveManagementLimit(env.FORGE_USAGE_DB, request, uid, "read");
+  } catch {
+    return json({ error: 'Não foi possível aplicar a proteção contra abuso.' }, 503);
+  }
+  if (!limit.allowed) {
+    return json({ error: 'Muitas consultas de conexão em pouco tempo. Aguarde antes de tentar novamente.', retryAfterSeconds: limit.retryAfterSeconds }, 429, rateLimitHeaders(limit.retryAfterSeconds));
+  }
   try {
     await ensureTable(env.FORGE_USAGE_DB);
     const row = await env.FORGE_USAGE_DB.prepare('SELECT provider, updated_at FROM user_ai_keys WHERE user_id = ?').bind(uid).first<{ provider: Provider; updated_at: string }>();
@@ -160,6 +197,15 @@ export async function onRequestDelete({ request, env }: { request: Request; env:
     if (!(await requirePrivacyAcceptanceWhenEnforced(request, uid, env.PRIVACY_ACCEPTANCE_ENFORCE))) return json({ error: 'Aceite a versão atual dos Termos de Uso e da Política de Privacidade para gerenciar suas chaves.' }, 403);
   } catch { return json({ error: 'Não foi possível validar os requisitos de segurança da conta agora.' }, 503); }
   if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
+  let limit: RateLimitResult;
+  try {
+    limit = await reserveManagementLimit(env.FORGE_USAGE_DB, request, uid, "delete");
+  } catch {
+    return json({ error: 'Não foi possível aplicar a proteção contra abuso.' }, 503);
+  }
+  if (!limit.allowed) {
+    return json({ error: 'Muitas tentativas de remoção de chave em pouco tempo. Aguarde antes de tentar novamente.', retryAfterSeconds: limit.retryAfterSeconds }, 429, rateLimitHeaders(limit.retryAfterSeconds));
+  }
   try {
     await ensureTable(env.FORGE_USAGE_DB);
     await env.FORGE_USAGE_DB.prepare('DELETE FROM user_ai_keys WHERE user_id = ?').bind(uid).run();
