@@ -37,9 +37,9 @@ function decodeJwtSegment<T>(value: string): T {
   return JSON.parse(new TextDecoder().decode(decodeBase64Url(value))) as T;
 }
 
-async function getAppCheckJwks(): Promise<AppCheckJwk[]> {
+async function getAppCheckJwks(forceRefresh = false): Promise<AppCheckJwk[]> {
   const now = Date.now();
-  if (cachedAppCheckKeys && cachedAppCheckKeys.expiresAt > now) {
+  if (!forceRefresh && cachedAppCheckKeys && cachedAppCheckKeys.expiresAt > now) {
     return cachedAppCheckKeys.keys;
   }
 
@@ -53,7 +53,10 @@ async function getAppCheckJwks(): Promise<AppCheckJwk[]> {
     throw new Error("APPCHECK_JWKS_INVALID");
   }
 
-  cachedAppCheckKeys = { keys: payload.keys, expiresAt: now + 6 * 60 * 60 * 1000 };
+  const cacheControl = response.headers.get("Cache-Control") || "";
+  const maxAge = cacheControl.match(/max-age=(\d+)/i);
+  const cacheSeconds = maxAge ? Math.min(6 * 60 * 60, Math.max(60, Number(maxAge[1]))) : 60 * 60;
+  cachedAppCheckKeys = { keys: payload.keys, expiresAt: now + cacheSeconds * 1000 };
   return payload.keys;
 }
 
@@ -97,8 +100,13 @@ export async function verifyFirebaseAppCheckToken(request: Request): Promise<boo
     claims.iat > nowSeconds + 60
   ) return false;
 
-  const keys = await getAppCheckJwks();
-  const jwk = keys.find((key) => key.kid === header.kid && key.kty === "RSA");
+  let keys = await getAppCheckJwks();
+  let jwk = keys.find((key) => key.kid === header.kid && key.kty === "RSA");
+  if (!jwk) {
+    // A key may have rotated while the edge cache is still fresh.
+    keys = await getAppCheckJwks(true);
+    jwk = keys.find((key) => key.kid === header.kid && key.kty === "RSA");
+  }
   if (!jwk) return false;
 
   try {
