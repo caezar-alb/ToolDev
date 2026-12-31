@@ -25,6 +25,7 @@ import {
   type AiUsageSnapshot,
 } from "../../utils/anonymousUsage";
 import { useAuth } from "../../context/AuthContext";
+import { getAppCheckHeaders } from "../../lib/firebase";
 
 type GeneratedCode = {
   summary: string;
@@ -165,7 +166,7 @@ export const ImageToCodeBuilder: React.FC = () => {
       const response = await fetch("/api/groq-diagnostic", {
         method: "GET",
         credentials: "same-origin",
-        headers: { Authorization: "Bearer " + idToken },
+        headers: { Authorization: "Bearer " + idToken, ...(await getAppCheckHeaders()) },
       });
       const data = await response.json() as GroqDiagnosticResult;
 
@@ -272,6 +273,7 @@ export const ImageToCodeBuilder: React.FC = () => {
         headers: {
           "Content-Type": "application/json",
           Authorization: "Bearer " + idToken,
+          ...(await getAppCheckHeaders()),
         },
         body: JSON.stringify({
           action,
