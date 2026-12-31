@@ -26,4 +26,11 @@ id = "generic-api-key"
   description = "Test-only deterministic AES-GCM fixture in Council API tests; not a provider or production key."
   condition = "AND"
   commits = ["b76d3a608f1120b04746244c8df2f19754538028"]
-  paths = ['''(^|/)tests/test_council_api\.ts$''']
+  paths = ['''(^|/)tests/test_council_api\.ts'']
+
+  [[rules.allowlists]]
+  description = "Firebase Web API key is public client configuration limited to the Firebase apiKey field."
+  condition = "AND"
+  paths = ['''(^|/)firebase-applet-config\.json'']
+  regexTarget = "line"
+  regexes = ['''"apiKey"\s*:\s*"AIza[0-9A-Za-z_-]{35}"''']
