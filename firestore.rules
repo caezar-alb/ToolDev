@@ -47,7 +47,7 @@ service cloud.firestore {
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
         && (!('lastLoginAt' in data) || (data.lastLoginAt is string && data.lastLoginAt.size() <= 64))
         && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
-        && (!('privacyPolicyVersion' in data) || data.privacyPolicyVersion == '2026-11-08')
+        && (!('privacyPolicyVersion' in data) || data.privacyPolicyVersion == '2026-11-13-local-rewriter')
         && (!('privacyPolicyAcceptedAt' in data) || data.privacyPolicyAcceptedAt is timestamp)
         && (!('aiUsage' in data) || isValidAiUsage(data.aiUsage));
     }
