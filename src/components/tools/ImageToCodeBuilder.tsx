@@ -385,6 +385,15 @@ export const ImageToCodeBuilder: React.FC = () => {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-12 text-neutral-100">
+      <header className="space-y-2">
+        <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+          Gerador de Interfaces a partir de Imagem
+        </h1>
+        <p className="max-w-3xl text-sm leading-6 text-neutral-400">
+          Transforme uma imagem de referência em uma interface frontend. Gere HTML, CSS e JavaScript,
+          visualize o resultado e refine o código para adaptar ao seu projeto.
+        </p>
+      </header>
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(340px,0.82fr)_minmax(0,1.18fr)]">
         <div className="space-y-5">
           <section className="rounded-2xl border border-line-default bg-surface-card p-5 shadow-[0_12px_40px_rgba(0,0,0,0.16)]">
