@@ -15,7 +15,7 @@ Não adicione valores reais ao repositório, a arquivos versionados ou ao fronte
 
 1. Acesse https://resend.com/domains e adicione `temperdevworks.com`.
 2. Copie os registros DNS exibidos pelo Resend.
-3. Adicione-os no Cloudflare, em DNS → Records, exatamente como fornecidos.
+3. Adicione-os no Cloudflare, em DNS → Records, exatamente como fornecidos. Se já existir um registro SPF TXT no domínio, incorpore o mecanismo informado pelo Resend ao registro existente em vez de criar um segundo SPF. Não remova registros MX nem outros registros de e-mail que já estejam em uso.
 4. Aguarde o Resend mostrar o domínio como verificado.
 5. Crie uma API key do tipo **Sending access**, restrita ao domínio `temperdevworks.com`, e salve-a como `RESEND_API_KEY`. Essa chave só precisa enviar mensagens; não use Full access.
 
