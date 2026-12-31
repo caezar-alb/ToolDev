@@ -5,7 +5,6 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   updateProfile,
-  sendEmailVerification,
   reload,
   signOut as firebaseSignOut,
   type User,
@@ -52,6 +51,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const isPasswordAccount = (candidate: User) =>
     candidate.providerData.some((provider) => provider.providerId === 'password');
+
+  const sendCustomVerificationEmail = async (candidate: User): Promise<void> => {
+    const idToken = await candidate.getIdToken(true);
+    const response = await fetch('/api/auth/verification-email', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + idToken,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+    });
+
+    let payload: { code?: string; error?: string } = {};
+    try {
+      payload = await response.json();
+    } catch {
+      // The endpoint must return JSON, but retain a safe fallback for proxy errors.
+    }
+
+    if (!response.ok) {
+      throw Object.assign(
+        new Error(payload.error || 'Não foi possível enviar o e-mail de confirmação. Tente novamente.'),
+        { code: payload.code || 'email/verification-send-failed' }
+      );
+    }
+  };
 
   const refreshPrivacyAcceptance = async (candidate: User) => {
     await syncUserProfile(candidate);
@@ -154,10 +179,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const result = await signInWithEmailAndPassword(auth, email.trim(), pass);
     await reload(result.user);
     if (!result.user.emailVerified) {
-      await sendEmailVerification(result.user);
       setUser(null);
       setEmailVerificationPending(true);
       setPendingVerificationEmail(result.user.email);
+      await sendCustomVerificationEmail(result.user);
       throw Object.assign(new Error('Confirme seu e-mail pelo link enviado antes de entrar.'), { code: 'auth/email-not-verified' });
     }
     setPrivacyAcceptanceRequired(true);
@@ -184,10 +209,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // the same acceptance after the account is verified.
     try { await recordPrivacyPolicyAcceptance(result.user.uid); }
     catch (error) { console.warn('Privacy acceptance will be requested after verification:', error); }
-    await sendEmailVerification(result.user);
     setUser(null);
     setEmailVerificationPending(true);
     setPendingVerificationEmail(result.user.email);
+    await sendCustomVerificationEmail(result.user);
     return result.user;
   };
 
@@ -206,7 +231,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await refreshPrivacyAcceptance(currentUser);
       return;
     }
-    await sendEmailVerification(currentUser);
+    await sendCustomVerificationEmail(currentUser);
   };
 
   const refreshEmailVerification = async (): Promise<boolean> => {
