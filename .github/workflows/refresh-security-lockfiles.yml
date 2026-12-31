@@ -1,0 +1,111 @@
+name: Refresh security dependency lockfiles
+
+on:
+  push:
+    branches:
+      - security/update-vulnerable-deps-2026-12-31
+    paths:
+      - "package.json"
+      - ".github/workflows/refresh-security-lockfiles.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-security-lockfiles
+  cancel-in-progress: false
+
+jobs:
+  refresh-and-validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout remediation branch
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: security/update-vulnerable-deps-2026-12-31
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+
+      - name: Refresh Bun lockfile
+        run: bun install
+
+      - name: Refresh npm lockfile
+        run: npm install --package-lock-only --no-audit --no-fund
+
+      - name: Verify patched npm dependency versions
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          const expected = {
+            '@grpc/grpc-js': { version: '1.13.7', exact: true },
+            'body-parser': { version: '1.20.9', exact: true },
+            'sharp': { version: '0.35.5', exact: true },
+            'tar': { version: '8.2.2', exact: true },
+            'vite': { version: '8.3.7', exact: false },
+            'websocket-driver': { version: '0.8.3', exact: true },
+            'ws': { version: '8.23.4', exact: true }
+          };
+          const compareVersion = (a, b) => {
+            const left = a.split(/[.+-]/).slice(0, 3).map(Number);
+            const right = b.split(/[.+-]/).slice(0, 3).map(Number);
+            for (let i = 0; i < 3; i += 1) {
+              const delta = (left[i] || 0) - (right[i] || 0);
+              if (delta) return delta;
+            }
+            return 0;
+          };
+          for (const [name, requirement] of Object.entries(expected)) {
+            const matches = Object.entries(lock.packages || {})
+              .filter(([path]) => path.endsWith('node_modules/' + name));
+            const invalid = matches.filter(([, entry]) => requirement.exact
+              ? entry.version !== requirement.version
+              : compareVersion(entry.version, requirement.version) < 0);
+            if (!matches.length || invalid.length) {
+              throw new Error(name + ' lockfile mismatch: expected ' +
+                (requirement.exact ? 'exactly ' : 'at least ') + requirement.version + ', found ' +
+                matches.map(([, entry]) => entry.version).join(', '));
+            }
+            process.stdout.write(name + ': ' + matches.map(([, entry]) => entry.version).join(', ') + '\\n');
+          }
+          NODE
+
+      - name: Verify Bun lockfile resolves patched packages
+        run: |
+          bun install --frozen-lockfile
+          bun pm ls --all
+
+      - name: Bun regression tests
+        run: bun run test
+
+      - name: Bun TypeScript check
+        run: bun run lint
+
+      - name: Bun production build
+        run: bun run build
+
+      - name: Validate npm dependency tree without third-party lifecycle scripts
+        # onnxruntime-node currently has a failing GPU-download postinstall on hosted runners.
+        # No postinstall hooks are required for this browser application build or test suite.
+        run: |
+          npm ci --ignore-scripts
+          npm run test
+          npm run lint
+          npm run build
+
+      - name: Commit regenerated lockfiles
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bun.lock package-lock.json
+          if git diff --cached --quiet; then
+            echo "Both lockfiles already resolve the security overrides."
+            exit 0
+          fi
+          git commit -m "chore(deps): refresh lockfiles with OSV security fixes"
+          git push origin HEAD:security/update-vulnerable-deps-2026-12-31
