@@ -3,6 +3,16 @@ import {
   renderVerificationEmailHtml,
   renderVerificationEmailText,
 } from "../../_shared/verificationEmailTemplate";
+import {
+  getRateLimitClientIp,
+  rateLimitHeaders,
+  releaseRateLimitReservations,
+  reserveRateLimits,
+  type RateLimitDatabase,
+} from "../../_shared/rateLimit";
+import {
+  requireAppCheckWhenEnforced,
+} from "../../_shared/firebaseAuth";
 
 interface FirebaseAccount {
   localId?: string;
@@ -34,19 +44,20 @@ interface OobLinkResponse {
 interface PagesEnv {
   RESEND_API_KEY?: string;
   FIREBASE_SERVICE_ACCOUNT_JSON?: string;
+  APP_CHECK_ENFORCE?: string;
+  FORGE_USAGE_DB?: RateLimitDatabase;
 }
 
 let cachedAccessToken: { value: string; expiresAt: number } | null = null;
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
+function jsonResponse(body: unknown, status = 200, extraHeaders?: HeadersInit): Response {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
   });
+  if (extraHeaders) new Headers(extraHeaders).forEach((value, key) => headers.set(key, value));
+  return new Response(JSON.stringify(body), { status, headers });
 }
 
 function base64Url(bytes: Uint8Array): string {
@@ -244,6 +255,39 @@ export async function onRequestPost(context: {
     return jsonResponse({ error: "Origem não autorizada." }, 403);
   }
 
+  const database = context.env.FORGE_USAGE_DB;
+  if (!database) {
+    return jsonResponse({ error: "O serviço de confirmação não está configurado para aplicar os limites de envio." }, 503);
+  }
+
+  try {
+    if (!(await requireAppCheckWhenEnforced(request, context.env.APP_CHECK_ENFORCE))) {
+      return jsonResponse({ error: "Não foi possível validar a integridade desta sessão. Atualize a página e tente novamente." }, 403);
+    }
+  } catch {
+    return jsonResponse({ error: "Não foi possível validar os requisitos de segurança agora." }, 503);
+  }
+
+  let ipLimit;
+  try {
+    ipLimit = await reserveRateLimits(database, [{
+      scope: "ip",
+      route: "verification-email",
+      subject: getRateLimitClientIp(request),
+      limit: 10,
+      windowSeconds: 60 * 60,
+    }]);
+  } catch {
+    return jsonResponse({ error: "Não foi possível aplicar a proteção de envio de e-mail." }, 503);
+  }
+  if (!ipLimit.allowed) {
+    return jsonResponse(
+      { error: "Muitos pedidos de confirmação deste endereço. Aguarde antes de tentar novamente.", retryAfterSeconds: ipLimit.retryAfterSeconds },
+      429,
+      rateLimitHeaders(ipLimit.retryAfterSeconds),
+    );
+  }
+
   let account: FirebaseAccount | null;
   try {
     account = await lookupCurrentAccount(request);
@@ -271,6 +315,35 @@ export async function onRequestPost(context: {
     }, 503);
   }
 
+  let userLimits;
+  try {
+    userLimits = await reserveRateLimits(database, [
+      {
+        scope: "user",
+        route: "verification-email",
+        subject: account.localId || "",
+        limit: 1,
+        windowSeconds: 60,
+      },
+      {
+        scope: "product",
+        route: "verification-email-daily",
+        subject: account.localId || "",
+        limit: 5,
+        windowSeconds: 24 * 60 * 60,
+      },
+    ]);
+  } catch {
+    return jsonResponse({ error: "Não foi possível aplicar o limite de confirmação desta conta." }, 503);
+  }
+  if (!userLimits.allowed) {
+    return jsonResponse(
+      { error: "Você solicitou confirmações muitas vezes. Aguarde antes de tentar novamente.", retryAfterSeconds: userLimits.retryAfterSeconds },
+      429,
+      rateLimitHeaders(userLimits.retryAfterSeconds),
+    );
+  }
+
   try {
     const serviceAccount = readServiceAccount(context.env.FIREBASE_SERVICE_ACCOUNT_JSON);
     const accessToken = await getGoogleAccessToken(serviceAccount);
@@ -284,6 +357,7 @@ export async function onRequestPost(context: {
     );
     return jsonResponse({ sent: true });
   } catch (error) {
+    await releaseRateLimitReservations(database, userLimits.reservations);
     const code = error instanceof Error ? error.message : "VERIFICATION_EMAIL_FAILED";
     if (code === "RESEND_DELIVERY_FAILED") {
       return jsonResponse({

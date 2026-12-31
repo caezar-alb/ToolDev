@@ -11,7 +11,7 @@ import {
 } from 'firebase/auth';
 import {
   auth, googleProvider, appleProvider, syncUserProfile,
-  hasAcceptedPrivacyPolicy, recordPrivacyPolicyAcceptance,
+  hasAcceptedPrivacyPolicy, recordPrivacyPolicyAcceptance, getAppCheckHeaders,
 } from '../lib/firebase';
 
 interface AuthContextType {
@@ -59,6 +59,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       headers: {
         Authorization: 'Bearer ' + idToken,
         'Content-Type': 'application/json',
+        ...(await getAppCheckHeaders()),
       },
       body: JSON.stringify({}),
     });

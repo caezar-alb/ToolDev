@@ -69,6 +69,15 @@ function firebaseLookup() {
   });
 }
 
+function privacyLookup() {
+  return new Response(JSON.stringify({
+    fields: {
+      privacyPolicyVersion: { stringValue: "2026-11-13-local-rewriter" },
+      privacyPolicyAcceptedAt: { timestampValue: "2026-12-31T12:00:00.000Z" },
+    },
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+}
+
 function request(body: unknown, token = "valid-firebase-token"): Request {
   const headers = new Headers({
     Origin: "https://tooldev.example",
@@ -101,6 +110,8 @@ async function testEmptyDescriptionReturns400() {
   let groqCalls = 0;
   globalThis.fetch = async (input) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
+    if (String(input).includes("firestore.googleapis.com")) return privacyLookup();
+    if (String(input).includes("firestore.googleapis.com")) return privacyLookup();
     groqCalls += 1;
     throw new Error("Groq must not be called for an empty description");
   };
@@ -118,6 +129,7 @@ async function testOffTopicDescriptionReturns400BeforeCouncilAndDatabase() {
   let groqCalls = 0;
   globalThis.fetch = async (input) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
+    if (String(input).includes("firestore.googleapis.com")) return privacyLookup();
     groqCalls += 1;
     throw new Error("Off-topic input must not reach Groq");
   };
@@ -148,6 +160,7 @@ async function testOffTopicDescriptionReturns400BeforeCouncilAndDatabase() {
 async function testDescriptionLongerThanLimitReturns400() {
   globalThis.fetch = async (input) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
+    if (String(input).includes("firestore.googleapis.com")) return privacyLookup();
     throw new Error("Groq must not be called for an oversized description");
   };
   try {
@@ -166,6 +179,7 @@ async function testDailyLimitReturns429WithBrasiliaRenewal() {
   let groqCalls = 0;
   globalThis.fetch = async (input) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
+    if (String(input).includes("firestore.googleapis.com")) return privacyLookup();
     groqCalls += 1;
     throw new Error("The daily limit must be checked before Groq");
   };
@@ -193,6 +207,7 @@ async function testConcurrentCouncilRequestsReserveOnlyOneDailyQuota() {
   let groqCalls = 0;
   globalThis.fetch = async (input) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
+    if (String(input).includes("firestore.googleapis.com")) return privacyLookup();
     groqCalls += 1;
     return new Response(JSON.stringify({
       choices: [{ message: { content: "Análise concorrente concluída." } }],
@@ -224,6 +239,7 @@ async function testSuccessfulResponseUsesGroqPromptAndLogsUsage() {
   const captured: { url: string; headers?: Headers; body?: Record<string, unknown> } = { url: "" };
   globalThis.fetch = async (input, init) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
+    if (String(input).includes("firestore.googleapis.com")) return privacyLookup();
     captured.url = String(input);
     captured.headers = new Headers(init?.headers);
     captured.body = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -260,6 +276,7 @@ async function testProvider429Returns503WithoutLogging() {
   const database = createFakeDb();
   globalThis.fetch = async (input) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
+    if (String(input).includes("firestore.googleapis.com")) return privacyLookup();
     return new Response(JSON.stringify({ error: "rate limited" }), { status: 429 });
   };
   try {
@@ -281,6 +298,7 @@ async function testUnformattedProviderResponseReturns502WithoutLogging() {
   const database = createFakeDb();
   globalThis.fetch = async (input) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
+    if (String(input).includes("firestore.googleapis.com")) return privacyLookup();
     return new Response(JSON.stringify({ choices: [{ message: {} }], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
@@ -311,6 +329,7 @@ async function testPersonalGroqKeyBypassesDailyQuotaAndLog() {
   let authorization: string | null = null;
   globalThis.fetch = async (input, init) => {
     if (String(input).includes("identitytoolkit.googleapis.com")) return firebaseLookup();
+    if (String(input).includes("firestore.googleapis.com")) return privacyLookup();
     authorization = new Headers(init?.headers).get("Authorization");
     return new Response(JSON.stringify({ choices: [{ message: { content: "Resposta BYOK" } }] }), {
       status: 200,

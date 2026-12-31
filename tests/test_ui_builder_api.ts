@@ -22,6 +22,15 @@ function createFakeUsageDb() {
 
 const fakeUsageDb = createFakeUsageDb();
 
+function privacyAcceptanceLookup() {
+  return new Response(JSON.stringify({
+    fields: {
+      privacyPolicyVersion: { stringValue: "2026-11-13-local-rewriter" },
+      privacyPolicyAcceptedAt: { timestampValue: "2026-12-31T12:00:00.000Z" },
+    },
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+}
+
 async function testInvalidImageIsRejectedBeforeGroqCall() {
   let calls = 0;
   globalThis.fetch = async () => {
@@ -53,6 +62,7 @@ async function testInvalidImageIsRejectedBeforeGroqCall() {
 async function testSecretIsRequired() {
   let aiCalls = 0;
   globalThis.fetch = async (input) => {
+    if (String(input).includes("firestore.googleapis.com")) return privacyAcceptanceLookup();
     if (String(input).includes("identitytoolkit.googleapis.com")) {
       return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user", emailVerified: true }] }), {
         status: 200,
@@ -155,6 +165,7 @@ async function testGroqVisionGeneration() {
   const captured: { authorization?: string | null; sentBody?: Record<string, unknown> } = {};
 
   globalThis.fetch = async (_input, init) => {
+    if (String(_input).includes("firestore.googleapis.com")) return privacyAcceptanceLookup();
     if (String(_input).includes("identitytoolkit.googleapis.com")) {
       return new Response(JSON.stringify({ users: [{ localId: "test-firebase-user", emailVerified: true }] }), {
         status: 200,

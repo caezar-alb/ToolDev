@@ -1,5 +1,9 @@
 import { getUserGroqApiKey } from "../_shared/userAI";
-import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
+import {
+  requireAppCheckWhenEnforced,
+  verifyFirebaseIdToken,
+  requirePrivacyAcceptanceWhenEnforced,
+} from "../_shared/firebaseAuth";
 import { PROMPT_JURI } from "../_shared/councilPrompt";
 import { INVALID_PROJECT_INPUT_MESSAGE, isValidProjectInput } from "../../shared/councilInput";
 import {
@@ -22,6 +26,8 @@ type Env = {
   FORGE_USAGE_DB?: D1Database;
   GROQ_API_KEY?: string;
   USER_AI_KEYS_ENCRYPTION_KEY?: string;
+  APP_CHECK_ENFORCE?: string;
+  PRIVACY_ACCEPTANCE_ENFORCE?: string;
 };
 type JsonObject = Record<string, unknown>;
 
@@ -176,7 +182,24 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   } catch {
     return jsonResponse({ error: "Não foi possível validar sua sessão Firebase agora. Tente novamente." }, 503);
   }
-  if (!uid) return jsonResponse({ error: "Entre na sua conta para usar o Salão do Júri." }, 401);
+  if (!uid) {
+    await releaseRateLimitReservations(database, ipResult.reservations);
+    return jsonResponse({ error: "Entre na sua conta para usar o Salão do Júri." }, 401);
+  }
+
+  try {
+    if (!(await requireAppCheckWhenEnforced(request, env.APP_CHECK_ENFORCE))) {
+      await releaseRateLimitReservations(database, ipResult.reservations);
+      return jsonResponse({ error: "Não foi possível validar a integridade desta sessão. Atualize a página e tente novamente." }, 403);
+    }
+    if (!(await requirePrivacyAcceptanceWhenEnforced(request, uid, env.PRIVACY_ACCEPTANCE_ENFORCE))) {
+      await releaseRateLimitReservations(database, ipResult.reservations);
+      return jsonResponse({ error: "Aceite a versão atual dos Termos de Uso e da Política de Privacidade para utilizar o Salão do Júri." }, 403);
+    }
+  } catch {
+    await releaseRateLimitReservations(database, ipResult.reservations);
+    return jsonResponse({ error: "Não foi possível validar os requisitos de segurança da conta agora." }, 503);
+  }
 
   let userResult;
   try {

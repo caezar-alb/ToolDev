@@ -1,5 +1,11 @@
 import { initializeApp } from 'firebase/app';
 import {
+  getToken as getAppCheckToken,
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider,
+  type AppCheck,
+} from 'firebase/app-check';
+import {
   getAuth,
   GoogleAuthProvider,
   OAuthProvider,
@@ -14,6 +20,25 @@ import { initializeFirestore, doc, getDoc, setDoc, serverTimestamp } from 'fireb
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
+
+// App Check starts only after a reCAPTCHA Enterprise site key is configured in
+// Firebase Console and provided as VITE_RECAPTCHA_ENTERPRISE_SITE_KEY (or in
+// firebase-applet-config.json). The server enforcement flag remains separate.
+const recaptchaEnterpriseSiteKey = String(
+  import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY || ''
+).trim();
+export const appCheck: AppCheck | null = recaptchaEnterpriseSiteKey
+  ? initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(recaptchaEnterpriseSiteKey),
+      isTokenAutoRefreshEnabled: true,
+    })
+  : null;
+
+export async function getAppCheckHeaders(): Promise<Record<string, string>> {
+  if (!appCheck) return {};
+  const result = await getAppCheckToken(appCheck, false);
+  return { 'X-Firebase-AppCheck': result.token };
+}
 
 // CRITICAL: Must use firestoreDatabaseId from firebase-applet-config.json.
 // experimentalForceLongPolling prevents WebChannel 10-second streaming timeout

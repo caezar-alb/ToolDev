@@ -1,4 +1,8 @@
-import { verifyFirebaseIdToken } from '../_shared/firebaseAuth';
+import {
+  requireAppCheckWhenEnforced,
+  verifyFirebaseIdToken,
+  requirePrivacyAcceptanceWhenEnforced,
+} from '../_shared/firebaseAuth';
 import { DEFAULT_MODELS, encryptUserApiKey } from '../_shared/userAI';
 import {
   getRateLimitClientIp, rateLimitHeaders, reserveRateLimits,
@@ -8,7 +12,12 @@ import {
 type Provider = 'openai' | 'grok' | 'groq' | 'gemini' | 'claude';
 type Statement = { bind(...values: unknown[]): Statement; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<unknown> };
 type DB = RateLimitDatabase & { prepare(sql: string): Statement };
-type Env = { FORGE_USAGE_DB?: DB; USER_AI_KEYS_ENCRYPTION_KEY?: string };
+type Env = {
+  FORGE_USAGE_DB?: DB;
+  USER_AI_KEYS_ENCRYPTION_KEY?: string;
+  APP_CHECK_ENFORCE?: string;
+  PRIVACY_ACCEPTANCE_ENFORCE?: string;
+};
 
 function json(body: unknown, status = 200, extraHeaders?: HeadersInit): Response {
   const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -61,6 +70,10 @@ export async function onRequestGet({ request, env }: { request: Request; env: En
   let uid: string | null;
   try { uid = await verifyFirebaseIdToken(request); } catch { return json({ error: 'Não foi possível validar sua sessão. Tente novamente.' }, 503); }
   if (!uid) return json({ error: 'Entre na TemperDevWorks para consultar sua conexão.' }, 401);
+  try {
+    if (!(await requireAppCheckWhenEnforced(request, env.APP_CHECK_ENFORCE))) return json({ error: 'Não foi possível validar a integridade desta sessão.' }, 403);
+    if (!(await requirePrivacyAcceptanceWhenEnforced(request, uid, env.PRIVACY_ACCEPTANCE_ENFORCE))) return json({ error: 'Aceite a versão atual dos Termos de Uso e da Política de Privacidade para gerenciar suas chaves.' }, 403);
+  } catch { return json({ error: 'Não foi possível validar os requisitos de segurança da conta agora.' }, 503); }
   if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
   try {
     await ensureTable(env.FORGE_USAGE_DB);
@@ -92,6 +105,10 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
   let uid: string | null;
   try { uid = await verifyFirebaseIdToken(request); } catch { return json({ error: 'Não foi possível validar sua sessão. Tente novamente.' }, 503); }
   if (!uid) return json({ error: 'Entre na TemperDevWorks para conectar sua chave.' }, 401);
+  try {
+    if (!(await requireAppCheckWhenEnforced(request, env.APP_CHECK_ENFORCE))) return json({ error: 'Não foi possível validar a integridade desta sessão.' }, 403);
+    if (!(await requirePrivacyAcceptanceWhenEnforced(request, uid, env.PRIVACY_ACCEPTANCE_ENFORCE))) return json({ error: 'Aceite a versão atual dos Termos de Uso e da Política de Privacidade para gerenciar suas chaves.' }, 403);
+  } catch { return json({ error: 'Não foi possível validar os requisitos de segurança da conta agora.' }, 503); }
 
   let userLimit;
   try {
@@ -138,6 +155,10 @@ export async function onRequestDelete({ request, env }: { request: Request; env:
   let uid: string | null;
   try { uid = await verifyFirebaseIdToken(request); } catch { return json({ error: 'Não foi possível validar sua sessão. Tente novamente.' }, 503); }
   if (!uid) return json({ error: 'Entre na TemperDevWorks para remover sua chave.' }, 401);
+  try {
+    if (!(await requireAppCheckWhenEnforced(request, env.APP_CHECK_ENFORCE))) return json({ error: 'Não foi possível validar a integridade desta sessão.' }, 403);
+    if (!(await requirePrivacyAcceptanceWhenEnforced(request, uid, env.PRIVACY_ACCEPTANCE_ENFORCE))) return json({ error: 'Aceite a versão atual dos Termos de Uso e da Política de Privacidade para gerenciar suas chaves.' }, 403);
+  } catch { return json({ error: 'Não foi possível validar os requisitos de segurança da conta agora.' }, 503); }
   if (!env.FORGE_USAGE_DB) return json({ error: 'O armazenamento de conexões não está disponível.' }, 503);
   try {
     await ensureTable(env.FORGE_USAGE_DB);

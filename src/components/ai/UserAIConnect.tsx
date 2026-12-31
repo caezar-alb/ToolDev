@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Trash2, X } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
+import { getAppCheckHeaders } from '../../lib/firebase';
 
 type Provider = 'openai' | 'grok' | 'groq' | 'gemini' | 'claude';
 type Connection = { connected: boolean; provider?: Provider; updatedAt?: string };
@@ -42,7 +43,7 @@ export const UserAIConnect: React.FC<UserAIConnectProps> = ({
       if (!user) { setConnection({ connected: false }); return; }
       try {
         const token = await user.getIdToken();
-        const response = await fetch('/api/user-ai', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+        const response = await fetch('/api/user-ai', { headers: { Authorization: 'Bearer ' + token, ...(await getAppCheckHeaders()) }, cache: 'no-store' });
         if (!response.ok) return;
         const data = await response.json();
         if (!cancelled) {
@@ -77,7 +78,7 @@ export const UserAIConnect: React.FC<UserAIConnectProps> = ({
       const token = await user.getIdToken();
       const response = await fetch('/api/user-ai', {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...(await getAppCheckHeaders()) },
         credentials: 'same-origin',
         cache: 'no-store',
         body: JSON.stringify({ provider, apiKey: apiKey.trim() }),
@@ -98,7 +99,7 @@ export const UserAIConnect: React.FC<UserAIConnectProps> = ({
     setNotice('');
     try {
       const token = await user.getIdToken();
-      const response = await fetch('/api/user-ai', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
+      const response = await fetch('/api/user-ai', { method: 'DELETE', headers: { Authorization: 'Bearer ' + token, ...(await getAppCheckHeaders()) }, cache: 'no-store' });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Não foi possível remover a chave.');
       setConnection({ connected: false });

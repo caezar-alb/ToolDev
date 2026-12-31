@@ -53,6 +53,10 @@ async function relayToCloudflare(req, res, pathname, method) {
   if (typeof authorization === "string" && /^Bearer\s+\S+$/i.test(authorization)) {
     headers.set("Authorization", authorization);
   }
+  const appCheckToken = req.headers["x-firebase-appcheck"];
+  if (typeof appCheckToken === "string" && appCheckToken.length > 0 && appCheckToken.length <= 8192) {
+    headers.set("X-Firebase-AppCheck", appCheckToken);
+  }
 
   if (method === "GET") {
     const tool = String(req.query.tool || "");

@@ -1,10 +1,15 @@
-import { verifyFirebaseIdToken } from "../_shared/firebaseAuth";
+import {
+  requireAppCheckWhenEnforced,
+  verifyFirebaseIdToken,
+  requirePrivacyAcceptanceWhenEnforced,
+} from "../_shared/firebaseAuth";
 import {
   getRateLimitClientIp, providerRetryAfterSeconds, rateLimitHeaders, reserveRateLimits,
   type RateLimitDatabase,
 } from "../_shared/rateLimit";
 
-type Env = { GROQ_API_KEY?: string; FORGE_USAGE_DB?: RateLimitDatabase };
+type Env = { GROQ_API_KEY?: string; APP_CHECK_ENFORCE?: string;
+  PRIVACY_ACCEPTANCE_ENFORCE?: string; FORGE_USAGE_DB?: RateLimitDatabase };
 type Obj = Record<string, unknown>;
 
 const MODEL = "qwen/qwen3.8-27b";
@@ -56,6 +61,17 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
     return reply({ error: "Não foi possível validar sua sessão Firebase agora." }, 503);
   }
   if (!firebaseUid) return reply({ error: "Entre na sua conta para executar o diagnóstico." }, 401);
+
+  try {
+    if (!(await requireAppCheckWhenEnforced(request, env.APP_CHECK_ENFORCE))) {
+      return reply({ error: "Não foi possível validar a integridade desta sessão. Atualize a página e tente novamente." }, 403);
+    }
+    if (!(await requirePrivacyAcceptanceWhenEnforced(request, firebaseUid, env.PRIVACY_ACCEPTANCE_ENFORCE))) {
+      return reply({ error: "Aceite a versão atual dos Termos de Uso e da Política de Privacidade para executar o diagnóstico." }, 403);
+    }
+  } catch {
+    return reply({ error: "Não foi possível validar os requisitos de segurança da conta agora." }, 503);
+  }
 
   let userLimit;
   try {
