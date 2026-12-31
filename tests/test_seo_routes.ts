@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   createRedirectRules,
   createRobotsTxt,
@@ -10,6 +11,15 @@ import {
   SOCIAL_IMAGE,
   TOOL_ROUTES,
 } from '../src/utils/seoRoutes.ts';
+
+const uiBuilderSource = readFileSync(
+  new URL('../src/components/tools/ImageToCodeBuilder.tsx', import.meta.url),
+  'utf8',
+);
+assert.match(
+  uiBuilderSource,
+  /<h1\b[^>]*>[\s\S]*?Gerador de Interfaces a partir de Imagem[\s\S]*?<\/h1>/,
+);
 
 for (const route of Object.values(TOOL_ROUTES)) {
   const metadata = getPageSeoMetadata(route);
