@@ -93,9 +93,14 @@ export async function onRequestPost({ request, env }: { request: Request; env: E
   try { uid = await verifyFirebaseIdToken(request); } catch { return json({ error: 'Não foi possível validar sua sessão. Tente novamente.' }, 503); }
   if (!uid) return json({ error: 'Entre na TemperDevWorks para conectar sua chave.' }, 401);
 
-  const userLimit = await reserveRateLimits(env.FORGE_USAGE_DB, [{
-    scope: 'user', route: 'user-ai-key-validation', subject: uid, limit: 3, windowSeconds: 60,
-  }]);
+  let userLimit;
+  try {
+    userLimit = await reserveRateLimits(env.FORGE_USAGE_DB, [{
+      scope: 'user', route: 'user-ai-key-validation', subject: uid, limit: 3, windowSeconds: 60,
+    }]);
+  } catch {
+    return json({ error: 'Não foi possível aplicar a proteção contra abuso.' }, 503);
+  }
   if (!userLimit.allowed) {
     return json({ error: 'Você validou chaves muitas vezes em pouco tempo. Aguarde antes de tentar novamente.', retryAfterSeconds: userLimit.retryAfterSeconds }, 429, rateLimitHeaders(userLimit.retryAfterSeconds));
   }
