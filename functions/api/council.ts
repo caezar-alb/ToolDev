@@ -2,7 +2,7 @@ import { getUserGroqApiKey } from "../_shared/userAI";
 import {
   requireAppCheckWhenEnforced,
   verifyFirebaseIdToken,
-  verifyPrivacyPolicyAcceptance,
+  requirePrivacyAcceptanceWhenEnforced,
 } from "../_shared/firebaseAuth";
 import { PROMPT_JURI } from "../_shared/councilPrompt";
 import { INVALID_PROJECT_INPUT_MESSAGE, isValidProjectInput } from "../../shared/councilInput";
@@ -27,6 +27,7 @@ type Env = {
   GROQ_API_KEY?: string;
   USER_AI_KEYS_ENCRYPTION_KEY?: string;
   APP_CHECK_ENFORCE?: string;
+  PRIVACY_ACCEPTANCE_ENFORCE?: string;
 };
 type JsonObject = Record<string, unknown>;
 
@@ -191,7 +192,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       await releaseRateLimitReservations(database, ipResult.reservations);
       return jsonResponse({ error: "Não foi possível validar a integridade desta sessão. Atualize a página e tente novamente." }, 403);
     }
-    if (!(await verifyPrivacyPolicyAcceptance(request, uid))) {
+    if (!(await requirePrivacyAcceptanceWhenEnforced(request, uid, env.PRIVACY_ACCEPTANCE_ENFORCE))) {
       await releaseRateLimitReservations(database, ipResult.reservations);
       return jsonResponse({ error: "Aceite a versão atual dos Termos de Uso e da Política de Privacidade para utilizar o Salão do Júri." }, 403);
     }
