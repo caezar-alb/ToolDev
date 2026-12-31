@@ -137,7 +137,7 @@ export const AuthModal: React.FC = () => {
         <div className="text-center mb-5">
           <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-raised border border-line-default text-neutral-300 mb-2.5"><Lock className="w-5 h-5" /></div>
           <h2 className="text-lg sm:text-xl font-black uppercase tracking-tight text-white">
-            {emailVerificationPending ? 'Confirme seu e-mail' : isSignUp ? 'Criar Conta no ForgeDevWorks' : 'Entrar no ForgeDevWorks'}
+            {emailVerificationPending ? 'Confirme seu e-mail' : isSignUp ? 'Criar Conta no Temperdev' : 'Entrar no Temperdev'}
           </h2>
           <p className="mt-1 text-xs text-neutral-400">
             {emailVerificationPending
