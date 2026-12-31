@@ -89,9 +89,11 @@ jobs:
       - name: Bun production build
         run: bun run build
 
-      - name: Validate npm install used by Cloudflare Pages
+      - name: Validate npm dependency tree without third-party lifecycle scripts
+        # onnxruntime-node currently has a failing GPU-download postinstall on hosted runners.
+        # No postinstall hooks are required for this browser application build or test suite.
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm run test
           npm run lint
           npm run build
