@@ -46,6 +46,9 @@ function createRateLimitDb(): RateLimitDatabase & {
           }
           throw new Error("Unexpected SQL in rate-limit test: " + query);
         },
+        async run() {
+          return { success: true };
+        },
       };
       return statement;
     },
