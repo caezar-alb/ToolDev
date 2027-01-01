@@ -8,7 +8,6 @@ import {
 import {
   getAuth,
   GoogleAuthProvider,
-  OAuthProvider,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -71,10 +70,6 @@ export async function recordPrivacyPolicyAcceptance(userId: string): Promise<voi
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
-
-export const appleProvider = new OAuthProvider('apple.com');
-appleProvider.addScope('email');
-appleProvider.addScope('name');
 
 // Sync user profile to Firestore
 export async function syncUserProfile(user: User, additionalData?: { displayName?: string }): Promise<void> {
