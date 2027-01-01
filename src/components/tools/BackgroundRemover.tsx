@@ -169,6 +169,7 @@ export const BackgroundRemover: React.FC = () => {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  const [isEditingMask, setIsEditingMask] = useState(false);
   const [brushMode, setBrushMode] = useState<BrushMode>("erase");
   const [brushSize, setBrushSize] = useState(32);
   const [maskRevision, setMaskRevision] = useState(0);
@@ -228,6 +229,7 @@ export const BackgroundRemover: React.FC = () => {
     imageBitmapRef.current?.close();
     imageBitmapRef.current = null;
     maskCanvasRef.current = null;
+    setIsEditingMask(false);
     setFile(next);
     setSourceUrl(URL.createObjectURL(next));
     setStatus("");
@@ -337,7 +339,15 @@ export const BackgroundRemover: React.FC = () => {
     if (!paintingRef.current) return;
     const point = getBrushPoint(event);
     const lastPoint = lastBrushPointRef.current;
-    if (!point || !lastPoint) return;
+    if (!point) {
+      lastBrushPointRef.current = null;
+      return;
+    }
+    if (!lastPoint) {
+      lastBrushPointRef.current = point;
+      paintSegment(point, point);
+      return;
+    }
     paintSegment(lastPoint, point);
     lastBrushPointRef.current = point;
   };
@@ -346,12 +356,15 @@ export const BackgroundRemover: React.FC = () => {
     if (!paintingRef.current) return;
     paintingRef.current = false;
     lastBrushPointRef.current = null;
+    const trail = brushTrailCanvasRef.current;
+    trail?.getContext("2d")?.clearRect(0, 0, trail.width, trail.height);
     void updateEditedResult();
   };
 
   const removeBackground = async () => {
     if (!file || busy) return;
     setBusy(true);
+    setIsEditingMask(false);
     setError("");
     setStatus("Preparando imagem para processamento (máximo 1024 px)...");
 
@@ -426,6 +439,7 @@ export const BackgroundRemover: React.FC = () => {
     setFile(null);
     setSourceUrl(null);
     setResultUrl(null);
+    setIsEditingMask(false);
     setStatus("");
     setError("");
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -502,6 +516,14 @@ export const BackgroundRemover: React.FC = () => {
               <div className="border-b border-line-default px-3 py-2 text-xs font-bold">Resultado transparente</div>
               {resultUrl ? (
                 <div className="relative h-72 w-full overflow-hidden [background-image:linear-gradient(45deg,#181818_25%,transparent_25%),linear-gradient(-45deg,#181818_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#181818_75%),linear-gradient(-45deg,transparent_75%,#181818_75%)] [background-position:0_0,0_8px,8px_-8px,-8px_0] [background-size:16px_16px]">
+                  {isEditingMask && sourceUrl && (
+                    <img
+                      src={sourceUrl}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-[.18]"
+                    />
+                  )}
                   <canvas
                     ref={previewCanvasRef}
                     aria-label="Prévia da imagem com a máscara editada"
@@ -519,7 +541,8 @@ export const BackgroundRemover: React.FC = () => {
                     onPointerUp={finishPainting}
                     onPointerCancel={finishPainting}
                     onLostPointerCapture={finishPainting}
-                    className="absolute inset-0 h-full w-full touch-none object-contain"
+                    className={"absolute inset-0 h-full w-full touch-none object-contain " +
+                      (isEditingMask ? "cursor-crosshair" : "pointer-events-none")}
                   />
                 </div>
               ) : (
@@ -538,44 +561,64 @@ export const BackgroundRemover: React.FC = () => {
         {status && <p role="status" className="mt-3 text-xs text-neutral-400">{status}</p>}
         {resultUrl && (
           <div className="mt-5 space-y-3 rounded-xl border border-line-default bg-surface-card p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="mr-1 text-xs font-bold text-white">Refinar máscara</span>
+            {!isEditingMask ? (
               <button
                 type="button"
-                onClick={() => setBrushMode("erase")}
-                aria-pressed={brushMode === "erase"}
-                className={"inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition " +
-                  (brushMode === "erase" ? "border-red-400/50 bg-red-500/10 text-red-300" : "border-line-default text-neutral-400 hover:text-white")}
-              >
-                <Eraser className="h-4 w-4" />
-                Apagar
-              </button>
-              <button
-                type="button"
-                onClick={() => setBrushMode("restore")}
-                aria-pressed={brushMode === "restore"}
-                className={"inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition " +
-                  (brushMode === "restore" ? "border-green-400/50 bg-green-500/10 text-green-300" : "border-line-default text-neutral-400 hover:text-white")}
+                onClick={() => setIsEditingMask(true)}
+                className="inline-flex items-center gap-2 rounded-lg border border-[#00703a]/30 bg-[#00703a]/10 px-3 py-2 text-xs font-bold text-[#00703a] transition hover:bg-[#00703a]/20"
               >
                 <Paintbrush className="h-4 w-4" />
-                Restaurar
+                Editar máscara
               </button>
-            </div>
-            <label className="flex items-center gap-3 text-xs text-neutral-400">
-              <span className="shrink-0">Tamanho do pincel</span>
-              <input
-                type="range"
-                min={4}
-                max={160}
-                value={brushSize}
-                onChange={(event) => setBrushSize(Number(event.target.value))}
-                className="min-w-0 flex-1 accent-[#00703a]"
-              />
-              <span className="w-12 text-right tabular-nums">{brushSize}px</span>
-            </label>
-            <p className="text-[11px] leading-5 text-neutral-500">
-              Apagar remove a área da imagem; restaurar recupera os pixels originais. Os rastros vermelhos e verdes são apenas indicadores de edição.
-            </p>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="mr-1 text-xs font-bold text-white">Refinar máscara</span>
+                  <button
+                    type="button"
+                    onClick={() => setBrushMode("erase")}
+                    aria-pressed={brushMode === "erase"}
+                    className={"inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition " +
+                      (brushMode === "erase" ? "border-red-400/50 bg-red-500/10 text-red-300" : "border-line-default text-neutral-400 hover:text-white")}
+                  >
+                    <Eraser className="h-4 w-4" />
+                    Apagar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBrushMode("restore")}
+                    aria-pressed={brushMode === "restore"}
+                    className={"inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition " +
+                      (brushMode === "restore" ? "border-green-400/50 bg-green-500/10 text-green-300" : "border-line-default text-neutral-400 hover:text-white")}
+                  >
+                    <Paintbrush className="h-4 w-4" />
+                    Restaurar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingMask(false)}
+                    className="ml-auto rounded-lg border border-line-default px-3 py-2 text-xs font-bold text-neutral-300 transition hover:text-white"
+                  >
+                    Concluir edição
+                  </button>
+                </div>
+                <label className="flex items-center gap-3 text-xs text-neutral-400">
+                  <span className="shrink-0">Tamanho do pincel</span>
+                  <input
+                    type="range"
+                    min={4}
+                    max={160}
+                    value={brushSize}
+                    onChange={(event) => setBrushSize(Number(event.target.value))}
+                    className="min-w-0 flex-1 accent-[#00703a]"
+                  />
+                  <span className="w-12 text-right tabular-nums">{brushSize}px</span>
+                </label>
+                <p className="text-[11px] leading-5 text-neutral-500">
+                  O original translúcido serve de guia. O traço colorido aparece somente enquanto você pinta; ao soltar, a alteração é aplicada à prévia.
+                </p>
+              </>
+            )}
           </div>
         )}
         {sourceUrl && (
