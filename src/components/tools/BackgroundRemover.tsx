@@ -141,6 +141,23 @@ async function applyMaskToOriginal(image: ImageBitmap, maskCanvas: HTMLCanvasEle
   }
 }
 
+function drawMaskedPreview(image: ImageBitmap, maskCanvas: HTMLCanvasElement, preview: HTMLCanvasElement): void {
+  if (preview.width !== image.width || preview.height !== image.height) {
+    preview.width = image.width;
+    preview.height = image.height;
+  }
+  const context = preview.getContext("2d");
+  if (!context) {
+    throw new Error("O navegador não disponibilizou o Canvas 2D para a prévia editável.");
+  }
+  context.clearRect(0, 0, preview.width, preview.height);
+  context.globalCompositeOperation = "source-over";
+  context.drawImage(image, 0, 0);
+  context.globalCompositeOperation = "destination-in";
+  context.drawImage(maskCanvas, 0, 0);
+  context.globalCompositeOperation = "source-over";
+}
+
 type BrushPoint = { x: number; y: number };
 type BrushMode = "erase" | "restore";
 
@@ -179,18 +196,14 @@ export const BackgroundRemover: React.FC = () => {
     const preview = previewCanvasRef.current;
     if (!image || !mask || !preview || !resultUrl) return;
 
-    preview.width = image.width;
-    preview.height = image.height;
-    const context = preview.getContext("2d");
-    if (!context) {
-      setError("O navegador não disponibilizou o Canvas 2D para a prévia editável.");
+    try {
+      drawMaskedPreview(image, mask, preview);
+    } catch (previewError) {
+      setError(previewError instanceof Error
+        ? previewError.message
+        : "Não foi possível atualizar a prévia editável.");
       return;
     }
-    context.clearRect(0, 0, preview.width, preview.height);
-    context.drawImage(image, 0, 0);
-    context.globalCompositeOperation = "destination-in";
-    context.drawImage(mask, 0, 0);
-    context.globalCompositeOperation = "source-over";
 
     const trail = brushTrailCanvasRef.current;
     if (trail && (trail.width !== image.width || trail.height !== image.height)) {
@@ -294,6 +307,8 @@ export const BackgroundRemover: React.FC = () => {
     if (!image || !mask) return;
     const requestId = ++renderRequestRef.current;
     try {
+      const preview = previewCanvasRef.current;
+      if (preview) drawMaskedPreview(image, mask, preview);
       const blob = await applyMaskToOriginal(image, mask);
       if (requestId !== renderRequestRef.current) return;
       setResultUrl(URL.createObjectURL(blob));
