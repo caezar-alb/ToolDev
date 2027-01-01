@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Download, ImagePlus, LoaderCircle, ShieldCheck, Sparkles, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Download, Eraser, ImagePlus, LoaderCircle, Paintbrush, ShieldCheck, Sparkles, X } from "lucide-react";
 import type { RawImage } from "@huggingface/transformers";
 
 const MODEL_ID = "xrds/isnet-general-onnx-int8";
@@ -76,26 +76,26 @@ async function resizeForInference(image: ImageBitmap): Promise<{ blob: Blob; wid
   }
 }
 
-async function applyMaskToOriginal(image: ImageBitmap, maskedImage: RawImage): Promise<Blob> {
+function createEditableMask(image: ImageBitmap, maskedImage: RawImage): HTMLCanvasElement {
   if (maskedImage.channels !== 4) {
     throw new Error("O modelo retornou uma máscara incompatível.");
   }
 
+  const scaledMaskCanvas = document.createElement("canvas");
+  scaledMaskCanvas.width = maskedImage.width;
+  scaledMaskCanvas.height = maskedImage.height;
   const maskCanvas = document.createElement("canvas");
-  maskCanvas.width = maskedImage.width;
-  maskCanvas.height = maskedImage.height;
-  const outputCanvas = document.createElement("canvas");
-  outputCanvas.width = image.width;
-  outputCanvas.height = image.height;
+  maskCanvas.width = image.width;
+  maskCanvas.height = image.height;
 
   try {
+    const scaledMaskContext = scaledMaskCanvas.getContext("2d");
     const maskContext = maskCanvas.getContext("2d");
-    const outputContext = outputCanvas.getContext("2d");
-    if (!maskContext || !outputContext) {
+    if (!scaledMaskContext || !maskContext) {
       throw new Error("O navegador não disponibilizou o Canvas 2D.");
     }
 
-    const maskPixels = maskContext.createImageData(maskedImage.width, maskedImage.height);
+    const maskPixels = scaledMaskContext.createImageData(maskedImage.width, maskedImage.height);
     for (let pixel = 0; pixel < maskedImage.width * maskedImage.height; pixel += 1) {
       const offset = pixel * 4;
       maskPixels.data[offset] = 255;
@@ -103,22 +103,46 @@ async function applyMaskToOriginal(image: ImageBitmap, maskedImage: RawImage): P
       maskPixels.data[offset + 2] = 255;
       maskPixels.data[offset + 3] = maskedImage.data[offset + 3];
     }
-    maskContext.putImageData(maskPixels, 0, 0);
+    scaledMaskContext.putImageData(maskPixels, 0, 0);
+    maskContext.imageSmoothingEnabled = true;
+    maskContext.imageSmoothingQuality = "high";
+    maskContext.drawImage(scaledMaskCanvas, 0, 0, image.width, image.height);
+    return maskCanvas;
+  } catch (error) {
+    maskCanvas.width = 0;
+    throw error;
+  } finally {
+    scaledMaskCanvas.width = 0;
+    scaledMaskCanvas.height = 0;
+  }
+}
+
+async function applyMaskToOriginal(image: ImageBitmap, maskCanvas: HTMLCanvasElement): Promise<Blob> {
+  const outputCanvas = document.createElement("canvas");
+  outputCanvas.width = image.width;
+  outputCanvas.height = image.height;
+
+  try {
+    const outputContext = outputCanvas.getContext("2d");
+    if (!outputContext) {
+      throw new Error("O navegador não disponibilizou o Canvas 2D.");
+    }
 
     outputContext.drawImage(image, 0, 0);
     outputContext.globalCompositeOperation = "destination-in";
     outputContext.imageSmoothingEnabled = true;
     outputContext.imageSmoothingQuality = "high";
-    outputContext.drawImage(maskCanvas, 0, 0, image.width, image.height);
+    outputContext.drawImage(maskCanvas, 0, 0);
 
     return await canvasToPngBlob(outputCanvas);
   } finally {
-    maskCanvas.width = 0;
-    maskCanvas.height = 0;
     outputCanvas.width = 0;
     outputCanvas.height = 0;
   }
 }
+
+type BrushPoint = { x: number; y: number };
+type BrushMode = "erase" | "restore";
 
 export const BackgroundRemover: React.FC = () => {
   const [file, setFile] = useState<File | null>(null);
@@ -127,6 +151,18 @@ export const BackgroundRemover: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const [brushMode, setBrushMode] = useState<BrushMode>("erase");
+  const [brushSize, setBrushSize] = useState(32);
+  const [maskRevision, setMaskRevision] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const brushTrailCanvasRef = useRef<HTMLCanvasElement>(null);
+  const imageBitmapRef = useRef<ImageBitmap | null>(null);
+  const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const paintingRef = useRef(false);
+  const lastBrushPointRef = useRef<BrushPoint | null>(null);
+  const renderRequestRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -134,6 +170,34 @@ export const BackgroundRemover: React.FC = () => {
       if (resultUrl) URL.revokeObjectURL(resultUrl);
     };
   }, [sourceUrl, resultUrl]);
+
+  useEffect(() => () => imageBitmapRef.current?.close(), []);
+
+  useEffect(() => {
+    const image = imageBitmapRef.current;
+    const mask = maskCanvasRef.current;
+    const preview = previewCanvasRef.current;
+    if (!image || !mask || !preview || !resultUrl) return;
+
+    preview.width = image.width;
+    preview.height = image.height;
+    const context = preview.getContext("2d");
+    if (!context) {
+      setError("O navegador não disponibilizou o Canvas 2D para a prévia editável.");
+      return;
+    }
+    context.clearRect(0, 0, preview.width, preview.height);
+    context.drawImage(image, 0, 0);
+    context.globalCompositeOperation = "destination-in";
+    context.drawImage(mask, 0, 0);
+    context.globalCompositeOperation = "source-over";
+
+    const trail = brushTrailCanvasRef.current;
+    if (trail && (trail.width !== image.width || trail.height !== image.height)) {
+      trail.width = image.width;
+      trail.height = image.height;
+    }
+  }, [maskRevision, resultUrl]);
 
   const selectFile = (next?: File) => {
     if (!next) return;
@@ -147,8 +211,127 @@ export const BackgroundRemover: React.FC = () => {
       setError("A imagem precisa ter até 40 MB.");
       return;
     }
+    renderRequestRef.current += 1;
+    imageBitmapRef.current?.close();
+    imageBitmapRef.current = null;
+    maskCanvasRef.current = null;
     setFile(next);
     setSourceUrl(URL.createObjectURL(next));
+    setStatus("");
+    setMaskRevision((revision) => revision + 1);
+  };
+
+  const getBrushPoint = (event: React.PointerEvent<HTMLCanvasElement>): BrushPoint | null => {
+    const mask = maskCanvasRef.current;
+    if (!mask) return null;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const scale = Math.min(bounds.width / mask.width, bounds.height / mask.height);
+    const renderedWidth = mask.width * scale;
+    const renderedHeight = mask.height * scale;
+    const offsetX = (bounds.width - renderedWidth) / 2;
+    const offsetY = (bounds.height - renderedHeight) / 2;
+    const x = (event.clientX - bounds.left - offsetX) / scale;
+    const y = (event.clientY - bounds.top - offsetY) / scale;
+    if (x < 0 || y < 0 || x > mask.width || y > mask.height) return null;
+    return { x, y };
+  };
+
+  const drawBrushPoint = (
+    context: CanvasRenderingContext2D,
+    point: BrushPoint,
+    color: string | CanvasGradient | CanvasPattern
+  ) => {
+    context.beginPath();
+    context.fillStyle = color;
+    context.arc(point.x, point.y, brushSize / 2, 0, Math.PI * 2);
+    context.fill();
+  };
+
+  const paintSegment = (from: BrushPoint, to: BrushPoint) => {
+    const mask = maskCanvasRef.current;
+    const trail = brushTrailCanvasRef.current;
+    const maskContext = mask?.getContext("2d");
+    const trailContext = trail?.getContext("2d");
+    if (!mask || !maskContext || !trailContext) return;
+
+    const restoring = brushMode === "restore";
+    maskContext.globalCompositeOperation = restoring ? "source-over" : "destination-out";
+    maskContext.strokeStyle = "#ffffff";
+    maskContext.fillStyle = "#ffffff";
+    maskContext.lineWidth = brushSize;
+    maskContext.lineCap = "round";
+    maskContext.lineJoin = "round";
+    if (from.x === to.x && from.y === to.y) {
+      maskContext.beginPath();
+      maskContext.arc(from.x, from.y, brushSize / 2, 0, Math.PI * 2);
+      maskContext.fill();
+    } else {
+      maskContext.beginPath();
+      maskContext.moveTo(from.x, from.y);
+      maskContext.lineTo(to.x, to.y);
+      maskContext.stroke();
+    }
+    maskContext.globalCompositeOperation = "source-over";
+
+    trailContext.strokeStyle = restoring ? "rgba(34, 197, 94, 0.45)" : "rgba(239, 68, 68, 0.45)";
+    trailContext.fillStyle = restoring ? "rgba(34, 197, 94, 0.45)" : "rgba(239, 68, 68, 0.45)";
+    trailContext.lineWidth = brushSize;
+    trailContext.lineCap = "round";
+    trailContext.lineJoin = "round";
+    if (from.x === to.x && from.y === to.y) {
+      drawBrushPoint(trailContext, from, trailContext.fillStyle);
+    } else {
+      trailContext.beginPath();
+      trailContext.moveTo(from.x, from.y);
+      trailContext.lineTo(to.x, to.y);
+      trailContext.stroke();
+    }
+  };
+
+  const updateEditedResult = async () => {
+    const image = imageBitmapRef.current;
+    const mask = maskCanvasRef.current;
+    if (!image || !mask) return;
+    const requestId = ++renderRequestRef.current;
+    try {
+      const blob = await applyMaskToOriginal(image, mask);
+      if (requestId !== renderRequestRef.current) return;
+      setResultUrl(URL.createObjectURL(blob));
+      setMaskRevision((revision) => revision + 1);
+      setStatus("Retoque aplicado à máscara.");
+      setError("");
+    } catch (failure) {
+      setError(failure instanceof Error
+        ? `Não foi possível atualizar a prévia: ${failure.message}`
+        : "Não foi possível atualizar a prévia editada.");
+    }
+  };
+
+  const startPainting = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!maskCanvasRef.current || busy) return;
+    const point = getBrushPoint(event);
+    if (!point) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    paintingRef.current = true;
+    lastBrushPointRef.current = point;
+    paintSegment(point, point);
+  };
+
+  const continuePainting = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!paintingRef.current) return;
+    const point = getBrushPoint(event);
+    const lastPoint = lastBrushPointRef.current;
+    if (!point || !lastPoint) return;
+    paintSegment(lastPoint, point);
+    lastBrushPointRef.current = point;
+  };
+
+  const finishPainting = () => {
+    if (!paintingRef.current) return;
+    paintingRef.current = false;
+    lastBrushPointRef.current = null;
+    void updateEditedResult();
   };
 
   const removeBackground = async () => {
@@ -176,8 +359,19 @@ export const BackgroundRemover: React.FC = () => {
       }
 
       setStatus("Aplicando a máscara à imagem original...");
-      const resultBlob = await applyMaskToOriginal(image, maskedImage);
+      const editableMask = createEditableMask(image, maskedImage);
+      const resultBlob = await applyMaskToOriginal(image, editableMask);
+      imageBitmapRef.current?.close();
+      imageBitmapRef.current = image;
+      image = undefined;
+      maskCanvasRef.current = editableMask;
+      const trail = brushTrailCanvasRef.current;
+      if (trail) {
+        trail.width = editableMask.width;
+        trail.height = editableMask.height;
+      }
       setResultUrl(URL.createObjectURL(resultBlob));
+      setMaskRevision((revision) => revision + 1);
       setStatus("Fundo removido localmente.");
     } catch (failure) {
       setError(failure instanceof Error
@@ -209,6 +403,20 @@ export const BackgroundRemover: React.FC = () => {
     link.click();
   };
 
+  const clearImage = () => {
+    renderRequestRef.current += 1;
+    imageBitmapRef.current?.close();
+    imageBitmapRef.current = null;
+    maskCanvasRef.current = null;
+    setFile(null);
+    setSourceUrl(null);
+    setResultUrl(null);
+    setStatus("");
+    setError("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setMaskRevision((revision) => revision + 1);
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12 text-neutral-100">
       <section>
@@ -228,16 +436,35 @@ export const BackgroundRemover: React.FC = () => {
           accept="image/png,image/jpeg,image/webp"
           className="hidden"
           id="bg-remover-input"
+          ref={fileInputRef}
           onChange={(event) => selectFile(event.target.files?.[0])}
         />
         {!sourceUrl ? (
           <label
             htmlFor="bg-remover-input"
-            className="flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-line-default bg-surface-card text-center hover:border-[#00703a]/60"
+            onDragEnter={(event) => {
+              event.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={(event) => {
+              event.preventDefault();
+              setIsDragging(false);
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              setIsDragging(false);
+              selectFile(event.dataTransfer.files?.[0]);
+            }}
+            className={"flex min-h-64 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed bg-surface-card text-center transition " +
+              (isDragging ? "border-[#00703a] bg-[#00703a]/10" : "border-line-default hover:border-[#00703a]/60")}
           >
             <ImagePlus className="h-9 w-9 text-[#00703a]" />
             <span className="mt-4 text-sm font-bold text-white">Escolha uma imagem</span>
-            <span className="mt-2 text-xs text-neutral-500">PNG, JPG ou WebP · até 40 MB</span>
+            <span className="mt-2 text-xs text-neutral-500">Arraste e solte ou clique para escolher · PNG, JPG ou WebP · até 40 MB</span>
           </label>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
@@ -245,14 +472,11 @@ export const BackgroundRemover: React.FC = () => {
               <div className="flex items-center justify-between border-b border-line-default px-3 py-2">
                 <span className="text-xs font-bold">Original</span>
                 <button
-                  onClick={() => {
-                    setFile(null);
-                    setSourceUrl(null);
-                    setResultUrl(null);
-                    setStatus("");
-                  }}
+                  type="button"
+                  onClick={clearImage}
+                  disabled={busy}
                   aria-label="Remover imagem"
-                  className="text-neutral-500 hover:text-white"
+                  className="text-neutral-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -262,11 +486,27 @@ export const BackgroundRemover: React.FC = () => {
             <div className="overflow-hidden rounded-xl border border-line-default bg-surface-card">
               <div className="border-b border-line-default px-3 py-2 text-xs font-bold">Resultado transparente</div>
               {resultUrl ? (
-                <img
-                  src={resultUrl}
-                  alt="Imagem sem fundo"
-                  className="h-72 w-full object-contain [background-image:linear-gradient(45deg,#181818_25%,transparent_25%),linear-gradient(-45deg,#181818_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#181818_75%),linear-gradient(-45deg,transparent_75%,#181818_75%)] [background-position:0_0,0_8px,8px_-8px,-8px_0] [background-size:16px_16px]"
-                />
+                <div className="relative h-72 w-full overflow-hidden [background-image:linear-gradient(45deg,#181818_25%,transparent_25%),linear-gradient(-45deg,#181818_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#181818_75%),linear-gradient(-45deg,transparent_75%,#181818_75%)] [background-position:0_0,0_8px,8px_-8px,-8px_0] [background-size:16px_16px]">
+                  <canvas
+                    ref={previewCanvasRef}
+                    aria-label="Prévia da imagem com a máscara editada"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+                  />
+                  <canvas
+                    ref={brushTrailCanvasRef}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+                  />
+                  <canvas
+                    aria-label={brushMode === "erase" ? "Pincel para apagar a máscara" : "Pincel para restaurar a máscara"}
+                    onPointerDown={startPainting}
+                    onPointerMove={continuePainting}
+                    onPointerUp={finishPainting}
+                    onPointerCancel={finishPainting}
+                    onLostPointerCapture={finishPainting}
+                    className="absolute inset-0 h-full w-full touch-none object-contain"
+                  />
+                </div>
               ) : (
                 <div className="flex h-72 items-center justify-center text-xs text-neutral-600">
                   A prévia transparente aparece aqui
@@ -281,6 +521,48 @@ export const BackgroundRemover: React.FC = () => {
           </p>
         )}
         {status && <p role="status" className="mt-3 text-xs text-neutral-400">{status}</p>}
+        {resultUrl && (
+          <div className="mt-5 space-y-3 rounded-xl border border-line-default bg-surface-card p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-xs font-bold text-white">Refinar máscara</span>
+              <button
+                type="button"
+                onClick={() => setBrushMode("erase")}
+                aria-pressed={brushMode === "erase"}
+                className={"inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition " +
+                  (brushMode === "erase" ? "border-red-400/50 bg-red-500/10 text-red-300" : "border-line-default text-neutral-400 hover:text-white")}
+              >
+                <Eraser className="h-4 w-4" />
+                Apagar
+              </button>
+              <button
+                type="button"
+                onClick={() => setBrushMode("restore")}
+                aria-pressed={brushMode === "restore"}
+                className={"inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold transition " +
+                  (brushMode === "restore" ? "border-green-400/50 bg-green-500/10 text-green-300" : "border-line-default text-neutral-400 hover:text-white")}
+              >
+                <Paintbrush className="h-4 w-4" />
+                Restaurar
+              </button>
+            </div>
+            <label className="flex items-center gap-3 text-xs text-neutral-400">
+              <span className="shrink-0">Tamanho do pincel</span>
+              <input
+                type="range"
+                min={4}
+                max={160}
+                value={brushSize}
+                onChange={(event) => setBrushSize(Number(event.target.value))}
+                className="min-w-0 flex-1 accent-[#00703a]"
+              />
+              <span className="w-12 text-right tabular-nums">{brushSize}px</span>
+            </label>
+            <p className="text-[11px] leading-5 text-neutral-500">
+              Apagar remove a área da imagem; restaurar recupera os pixels originais. Os rastros vermelhos e verdes são apenas indicadores de edição.
+            </p>
+          </div>
+        )}
         {sourceUrl && (
           <div className="mt-5 flex flex-wrap gap-3">
             <button

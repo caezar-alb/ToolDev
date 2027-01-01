@@ -21,7 +21,7 @@ const LEFT = 20;
 const RIGHT = 20;
 const TOP = 24;
 const FOOTER = 18;
-const LINE_HEIGHT = 5;
+const LINE_HEIGHT = 4.41;
 const BRAND_GREEN = [8, 87, 45] as const;
 
 const PROJECT_TYPES: Record<string, string> = {
@@ -30,6 +30,19 @@ const PROJECT_TYPES: Record<string, string> = {
   tecnologia: 'Tecnologia em pesquisa',
   outro: 'Outro',
 };
+
+function sanitizePdfText(value: string): string {
+  return value
+    .normalize('NFC')
+    .replace(/\u00a0|\u202f|\u2009/g, ' ')
+    .replace(/\u2018|\u2019/g, "'")
+    .replace(/\u201c|\u201d/g, '"')
+    .replace(/\u2013|\u2014/g, '-')
+    .replace(/\u2026/g, '...')
+    .replace(/\u2022/g, '-')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, ' ')
+    .replace(/[^\u0009\u000a\u000d\u0020-\u00ff]/g, '?');
+}
 
 function formatEvaluationDate(date: Date): string {
   return new Intl.DateTimeFormat('pt-BR', {
@@ -68,7 +81,8 @@ export function createCouncilPdf(data: CouncilPdfData): jsPDF {
   };
 
   const addSection = (title: string, text: string) => {
-    const paragraphs = (text.trim() || 'Não informado na avaliação.').split(/\r?\n/);
+    const safeTitle = sanitizePdfText(title);
+    const paragraphs = sanitizePdfText(text.trim() || 'Não informado na avaliação.').split(/\r?\n/);
     const titleHeight = 8;
     document.setFont('helvetica', 'normal');
     document.setFontSize(10);
@@ -86,7 +100,7 @@ export function createCouncilPdf(data: CouncilPdfData): jsPDF {
     document.setTextColor(...BRAND_GREEN);
     document.setFillColor(...BRAND_GREEN);
     document.circle(LEFT + 1.5, y - 1.1, 1.3, 'F');
-    document.text(title, LEFT + 6, y);
+    document.text(safeTitle, LEFT + 6, y);
     y += titleHeight;
 
     document.setFont('helvetica', 'normal');
@@ -97,7 +111,7 @@ export function createCouncilPdf(data: CouncilPdfData): jsPDF {
       document.setFont('helvetica', 'bold');
       document.setFontSize(9);
       document.setTextColor(95, 105, 99);
-      document.text(title + ' (continuação)', LEFT, y);
+      document.text(safeTitle + ' (continuação)', LEFT, y);
       y += 7;
       document.setFont('helvetica', 'normal');
       document.setFontSize(10);

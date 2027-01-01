@@ -232,6 +232,9 @@ async function testBrasiliaCalendarDayBounds() {
   const bounds = getBrasiliaDayBounds(new Date("2026-12-28T02:45:00.000Z"));
   assert(bounds.start === "2026-12-27T03:00:00.000Z", "The local day should begin at midnight in Brasília");
   assert(bounds.end === "2026-12-28T03:00:00.000Z", "The usage window should reset at the next Brasília midnight");
+  const afterMidnight = getBrasiliaDayBounds(new Date("2026-12-28T03:00:00.000Z"));
+  assert(afterMidnight.start === bounds.end, "The daily limit should renew exactly at Brasília midnight");
+  assert(afterMidnight.end === "2026-12-29T03:00:00.000Z", "The renewed limit should cover the following calendar day");
 }
 
 async function testSuccessfulResponseUsesGroqPromptAndLogsUsage() {

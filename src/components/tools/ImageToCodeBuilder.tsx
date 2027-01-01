@@ -10,6 +10,8 @@ import {
   FileCode2,
   ImagePlus,
   Loader2,
+  Maximize,
+  Minimize,
   Monitor,
   RefreshCw,
   ShieldCheck,
@@ -40,7 +42,6 @@ type ApiResponse = {
   error?: string;
   model?: string;
   usage?: AiUsageSnapshot;
-  tokenUsage?: { promptTokens: number | null; completionTokens: number | null; totalTokens: number | null };
 };
 
 type GroqDiagnosticResult = { ok?: boolean; code?: string; providerStatus?: number | null; modelAvailable?: boolean | null; error?: string };
@@ -76,6 +77,9 @@ function buildPreviewDocument(code: GeneratedCode): string {
     code.html +
     "<script>" +
     safeScript +
+    "</script><script>" +
+    "document.addEventListener('click',function(event){var target=event.target;var link=target instanceof Element?target.closest('a'):null;if(link)event.preventDefault();},true);" +
+    "document.addEventListener('submit',function(event){event.preventDefault();},true);" +
     "</script></body></html>"
   );
 }
@@ -96,6 +100,7 @@ function buildExportHtml(): string {
 export const ImageToCodeBuilder: React.FC = () => {
   const { user, openAuthModal } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewContainerRef = useRef<HTMLDivElement>(null);
   const pendingGenerationRef = useRef<GenerationAction | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -114,7 +119,15 @@ export const ImageToCodeBuilder: React.FC = () => {
   const [usageUnavailable, setUsageUnavailable] = useState(false);
   const [isCheckingGroq, setIsCheckingGroq] = useState(false);
   const [groqDiagnostic, setGroqDiagnostic] = useState<{ kind: "success" | "warning" | "error"; message: string } | null>(null);
-  const [tokenUsage, setTokenUsage] = useState<ApiResponse["tokenUsage"] | null>(null);
+  const [isPreviewFullscreen, setIsPreviewFullscreen] = useState(false);
+
+  useEffect(() => {
+    const updateFullscreenState = () => {
+      setIsPreviewFullscreen(document.fullscreenElement === previewContainerRef.current);
+    };
+    document.addEventListener("fullscreenchange", updateFullscreenState);
+    return () => document.removeEventListener("fullscreenchange", updateFullscreenState);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -260,7 +273,6 @@ export const ImageToCodeBuilder: React.FC = () => {
     // The server-side D1 counter is authoritative; a client snapshot may be stale.
 
     setIsGenerating(true);
-    setTokenUsage(null);
     setError(null);
     setCopied(false);
 
@@ -313,7 +325,6 @@ export const ImageToCodeBuilder: React.FC = () => {
       // The API already recorded this request in D1; no Firestore quota write is needed.
 
       setGeneratedCode(data.code);
-      setTokenUsage(data.tokenUsage ?? null);
       setResultTab("preview");
       setCodeTab("html");
       setRefinement("");
@@ -349,6 +360,22 @@ export const ImageToCodeBuilder: React.FC = () => {
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
       setError("Não foi possível copiar automaticamente. Selecione o código e copie manualmente.");
+    }
+  };
+
+  const togglePreviewFullscreen = async () => {
+    try {
+      if (document.fullscreenElement === previewContainerRef.current) {
+        await document.exitFullscreen();
+      } else if (previewContainerRef.current?.requestFullscreen) {
+        await previewContainerRef.current.requestFullscreen();
+      } else {
+        setError("A visualização em tela cheia não é compatível com este navegador.");
+      }
+    } catch (fullscreenError) {
+      setError(fullscreenError instanceof Error
+        ? `Não foi possível abrir a tela cheia: ${fullscreenError.message}`
+        : "Não foi possível abrir a visualização em tela cheia.");
     }
   };
 
@@ -685,6 +712,16 @@ export const ImageToCodeBuilder: React.FC = () => {
                       <Smartphone className="h-3.5 w-3.5" />
                     </button>
                   </div>
+                  {resultTab === "preview" && <button
+                    type="button"
+                    onClick={() => void togglePreviewFullscreen()}
+                    aria-label={isPreviewFullscreen ? "Sair da tela cheia" : "Visualizar em tela cheia"}
+                    title={isPreviewFullscreen ? "Sair da tela cheia" : "Visualizar em tela cheia"}
+                    className="inline-flex items-center gap-2 rounded-lg border border-line-default bg-surface-card px-3 py-2 text-[10px] font-bold text-neutral-300 transition hover:border-[#00703a]/50 hover:text-white"
+                  >
+                    {isPreviewFullscreen ? <Minimize className="h-3.5 w-3.5" /> : <Maximize className="h-3.5 w-3.5" />}
+                    {isPreviewFullscreen ? "Sair da tela cheia" : "Tela cheia"}
+                  </button>}
                   <button
                     type="button"
                     onClick={downloadProject}
@@ -734,14 +771,34 @@ export const ImageToCodeBuilder: React.FC = () => {
                 </div>
 
                 {resultTab === "preview" ? (
-                  <div className="flex min-h-[520px] justify-center overflow-auto bg-surface-low p-3 sm:p-5">
+                  <div
+                    ref={previewContainerRef}
+                    className={"relative flex min-h-[520px] justify-center overflow-auto bg-surface-low p-3 sm:p-5 " +
+                      (isPreviewFullscreen ? "h-screen w-screen items-stretch overflow-hidden p-0" : "")}
+                    style={isPreviewFullscreen ? { height: "100vh", width: "100vw" } : undefined}
+                  >
+                    {isPreviewFullscreen && (
+                      <button
+                        type="button"
+                        onClick={() => void togglePreviewFullscreen()}
+                        aria-label="Sair da tela cheia"
+                        className="absolute right-4 top-4 z-10 rounded-lg border border-neutral-300/30 bg-black/70 p-2 text-white hover:bg-black"
+                      >
+                        <Minimize className="h-4 w-4" />
+                      </button>
+                    )}
                     <iframe
                       title="Prévia da interface gerada"
                       srcDoc={previewDocument}
                       sandbox="allow-scripts"
                       referrerPolicy="no-referrer"
-                      style={{ width: previewSize === "mobile" ? "390px" : "100%" }}
-                      className="min-h-[500px] max-w-full rounded-lg border border-line-default bg-white shadow-2xl"
+                      style={{
+                        width: isPreviewFullscreen ? "100%" : previewSize === "mobile" ? "390px" : "100%",
+                        height: isPreviewFullscreen ? "100%" : undefined,
+                        minHeight: isPreviewFullscreen ? 0 : undefined,
+                      }}
+                      className={"max-w-full rounded-lg border border-line-default bg-white shadow-2xl " +
+                        (isPreviewFullscreen ? "h-full max-w-none flex-1 rounded-none" : "min-h-[500px]")}
                     />
                   </div>
                 ) : (
@@ -823,17 +880,6 @@ export const ImageToCodeBuilder: React.FC = () => {
                     </ul>
                   </div>
                 )}
-              </section>
-
-              <section aria-label="Consumo de tokens desta geração" className="flex items-center justify-between gap-4 rounded-xl border border-line-default bg-surface-card px-4 py-3">
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-500">Consumo desta geração</div>
-                  <div className="mt-1 text-xs text-neutral-300">Entrada {tokenUsage?.promptTokens?.toLocaleString("pt-BR") ?? "—"} · Saída {tokenUsage?.completionTokens?.toLocaleString("pt-BR") ?? "—"}</div>
-                </div>
-                <div className="shrink-0 text-right">
-                  <div className="text-lg font-bold tabular-nums text-[#00703a]">{tokenUsage?.totalTokens?.toLocaleString("pt-BR") ?? "—"}</div>
-                  <div className="text-[9px] text-neutral-500">tokens totais</div>
-                </div>
               </section>
 
               <section className="rounded-2xl border border-line-default bg-surface-card p-5">

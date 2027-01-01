@@ -10,11 +10,12 @@ O removedor do TemperDevWorks executa a inferência no navegador do visitante. O
 
 ## Fluxo
 
-1. O usuário seleciona uma imagem PNG, JPG ou WebP de até 40 MB.
+1. O usuário seleciona ou arrasta uma imagem PNG, JPG ou WebP de até 40 MB.
 2. O navegador decodifica a imagem e usa Canvas para reduzi-la proporcionalmente, sem ultrapassar 1024 px no maior lado.
 3. O modelo quantizado gera a máscara alpha localmente. O Transformers.js redimensiona a entrada para 1024 × 1024 conforme o pré-processador do modelo.
 4. O Canvas amplia a máscara e aplica seu canal alpha à imagem original, preservando as dimensões e os pixels originais do resultado.
-5. O pipeline ONNX é liberado após cada execução; os arquivos do modelo podem ser reutilizados pelo cache do navegador.
+5. O usuário pode refinar a máscara com pincéis de apagar e restaurar, ajustando o tamanho. Os rastros coloridos são somente indicadores visuais e não aparecem no PNG exportado.
+6. O pipeline ONNX é liberado após cada execução; os arquivos do modelo podem ser reutilizados pelo cache do navegador.
 
 O primeiro uso exige conexão para baixar o modelo (cerca de 42 MiB). O navegador pode reutilizar os arquivos pelo cache nas execuções seguintes. A quantização reduz o tamanho dos pesos, mas não garante um limite fixo de RAM: o consumo depende do navegador, do dispositivo e das dimensões da imagem original.
 

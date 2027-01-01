@@ -51,6 +51,25 @@ async function testPdfContainsConversationAndPaginatesLongTestimony() {
   }
 }
 
+function testPdfSanitizesUnsupportedTypographyWithoutLosingPortugueseText() {
+  const document = createCouncilPdf({
+    proposal: 'Ação — revisão “rápida” 🚀',
+    projectType: 'software',
+    evaluatedAt: new Date('2026-12-28T15:00:00.000Z'),
+    caseSummary: 'Solução para equipes.',
+    testimonies: [],
+    deliberation: '',
+    verdict: '',
+    openQuestions: '',
+    agent: { speaker: 'Perito', content: 'Ação — revisão “rápida” 🚀' },
+  });
+  const pdf = document.output();
+  assert(pdf.includes('Ação'), 'The PDF should preserve supported Portuguese characters');
+  assert(pdf.includes('revisão'), 'The PDF should preserve accented text after normalization');
+  assert(!pdf.includes('🚀'), 'Unsupported emoji should not be written into a core-font PDF');
+  assert(!pdf.includes('—'), 'Unsupported typographic punctuation should be normalized for the PDF font');
+}
+
 function testAgentPdfContainsOnlyTheSelectedAgentMessage() {
   const document = createCouncilPdf({
     proposal: 'A proposal for small teams.',
@@ -71,5 +90,6 @@ function testAgentPdfContainsOnlyTheSelectedAgentMessage() {
 }
 
 await testPdfContainsConversationAndPaginatesLongTestimony();
+testPdfSanitizesUnsupportedTypographyWithoutLosingPortugueseText();
 testAgentPdfContainsOnlyTheSelectedAgentMessage();
 console.log('Council PDF tests passed');

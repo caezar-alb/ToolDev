@@ -48,6 +48,7 @@ case 'auth/invalid-session':
       case 'auth/popup-closed-by-user':
       case 'auth/cancelled-popup-request': return '';
       case 'auth/popup-blocked': return 'O pop-up de login foi bloqueado pelo navegador. Permita pop-ups para autenticar.';
+      case 'auth/unauthorized-domain': return 'Este domínio não está autorizado para autenticação no Firebase. Adicione-o aos domínios autorizados em Authentication > Settings.';
       case 'auth/network-request-failed': return 'Falha na conexão de rede. Verifique sua internet e tente novamente.';
       default: return err?.message || 'Falha ao autenticar. Tente novamente.';
     }
