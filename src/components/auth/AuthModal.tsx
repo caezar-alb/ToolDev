@@ -7,7 +7,7 @@ export const AuthModal: React.FC = () => {
     isAuthModalOpen, authModalMode, closeAuthModal, signInWithGoogle, signInWithApple,
     signInWithEmail, signUpWithEmail, openAuthModal, emailVerificationPending,
     pendingVerificationEmail, resendVerificationEmail, refreshEmailVerification,
-    cancelPendingEmailVerification,
+    cancelPendingEmailVerification, appleAuthError, clearAppleAuthError,
   } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -27,6 +27,35 @@ export const AuthModal: React.FC = () => {
     setErrorMessage(null); setInfoMessage(null); setShowPassword(false); setAcceptedPrivacyPolicy(false);
   };
   const handleClose = () => { resetForm(); closeAuthModal(); };
+
+  const formatAppleAuthError = (err: any): string => {
+    const code = typeof err?.code === 'string' ? err.code : 'auth/unknown';
+    const detail = typeof err?.message === 'string' ? err.message : '';
+
+    switch (code) {
+      case 'auth/operation-not-allowed':
+        return 'O Firebase recusou o login Apple porque esse provedor não está habilitado no projeto Firebase usado por esta versão do site. Confirme o projeto ativo em Authentication > Sign-in method. Código: ' + code;
+      case 'auth/configuration-not-found':
+        return 'O Firebase não encontrou uma configuração OAuth válida para Apple. Confira as credenciais Apple (Services ID, Team ID, Key ID e chave privada) no mesmo projeto Firebase utilizado pelo site. Código: ' + code;
+      case 'auth/invalid-oauth-client-id':
+        return 'O Client ID/Services ID configurado para Apple é inválido ou não corresponde à configuração do Firebase. Código: ' + code;
+      case 'auth/invalid-oauth-provider':
+        return 'O provedor OAuth Apple foi rejeitado pela configuração atual do Firebase. Código: ' + code;
+      case 'auth/unauthorized-domain':
+        return 'O domínio que iniciou o login não está autorizado no Firebase Authentication. Código: ' + code;
+      case 'auth/popup-blocked':
+        return 'O navegador bloqueou a janela de autenticação Apple. Permita pop-ups e tente novamente.';
+      case 'auth/popup-closed-by-user':
+      case 'auth/cancelled-popup-request':
+        return '';
+      case 'auth/network-request-failed':
+        return 'Falha de rede durante a autenticação Apple. Verifique a conexão e tente novamente. Código: ' + code;
+      default:
+        return 'Não foi possível concluir o login com Apple. Código: ' + code + (detail ? ' — ' + detail : '');
+    }
+  };
+
+  const displayedErrorMessage = errorMessage || (appleAuthError ? formatAppleAuthError(appleAuthError) : null);
 
   const formatAuthError = (err: any): string => {
     switch (err?.code || '') {
@@ -115,18 +144,18 @@ case 'auth/invalid-session':
   };
 
   const handleGoogleLogin = async () => {
+    clearAppleAuthError();
     setIsLoading('google'); setErrorMessage(null);
     try { if (await signInWithGoogle()) resetForm(); }
     catch (err: any) { const msg = formatAuthError(err); if (msg) setErrorMessage(msg); }
     finally { setIsLoading(null); }
   };
   const handleAppleLogin = async () => {
+    clearAppleAuthError();
     setIsLoading('apple'); setErrorMessage(null); setInfoMessage(null);
     try { if (await signInWithApple()) resetForm(); }
     catch (err: any) {
-      setErrorMessage(err?.code === 'auth/operation-not-allowed' || err?.code === 'auth/configuration-not-found'
-        ? 'O provedor Apple precisa estar ativado no Firebase Console em Authentication > Sign-in method.'
-        : formatAuthError(err));
+      setErrorMessage(formatAppleAuthError(err));
     } finally { setIsLoading(null); }
   };
 
@@ -173,7 +202,7 @@ case 'auth/invalid-session':
               <button type="button" onClick={() => { setErrorMessage(null); setInfoMessage(null); openAuthModal('signin'); }} className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${!isSignUp ? 'bg-surface-overlay text-white shadow-sm' : 'text-neutral-400 hover:text-neutral-200'}`}>Entrar</button>
               <button type="button" onClick={() => { setErrorMessage(null); setInfoMessage(null); openAuthModal('signup'); }} className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${isSignUp ? 'bg-surface-overlay text-white shadow-sm' : 'text-neutral-400 hover:text-neutral-200'}`}>Criar Conta</button>
             </div>
-            {errorMessage && <div className="mb-4 rounded-lg border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-300 flex items-start gap-2"><AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" /><span>{errorMessage}</span></div>}
+            {displayedErrorMessage && <div role="alert" className="mb-4 rounded-lg border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-300 flex items-start gap-2"><AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" /><span>{displayedErrorMessage}</span></div>}
             {infoMessage && <div className="mb-4 rounded-lg border border-[#00703a]/20 bg-[#00703a]/5 p-3 text-xs text-[#00703a]">{infoMessage}</div>}
             <form onSubmit={handleEmailSubmit} className="space-y-3 mb-4">
               {isSignUp && <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Nome (opcional)</label><div className="relative"><User className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Seu nome ou apelido" className="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-raised border border-line-default text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00703a]" disabled={isLoading !== null} /></div></div>}
