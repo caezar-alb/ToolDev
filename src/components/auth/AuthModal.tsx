@@ -4,7 +4,7 @@ import { X, Lock, Mail, User, KeyRound, Eye, EyeOff, Loader2, AlertTriangle } fr
 
 export const AuthModal: React.FC = () => {
   const {
-    isAuthModalOpen, authModalMode, closeAuthModal, signInWithGoogle, signInWithApple,
+    isAuthModalOpen, authModalMode, closeAuthModal, signInWithGoogle,
     signInWithEmail, signUpWithEmail, openAuthModal, emailVerificationPending,
     pendingVerificationEmail, resendVerificationEmail, refreshEmailVerification,
     cancelPendingEmailVerification,
@@ -120,16 +120,6 @@ case 'auth/invalid-session':
     catch (err: any) { const msg = formatAuthError(err); if (msg) setErrorMessage(msg); }
     finally { setIsLoading(null); }
   };
-  const handleAppleLogin = async () => {
-    setIsLoading('apple'); setErrorMessage(null); setInfoMessage(null);
-    try { if (await signInWithApple()) resetForm(); }
-    catch (err: any) {
-      setErrorMessage(err?.code === 'auth/operation-not-allowed' || err?.code === 'auth/configuration-not-found'
-        ? 'O provedor Apple precisa estar ativado no Firebase Console em Authentication > Sign-in method.'
-        : formatAuthError(err));
-    } finally { setIsLoading(null); }
-  };
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-black/80 backdrop-blur-md transition-opacity" onClick={handleClose} />
@@ -173,7 +163,7 @@ case 'auth/invalid-session':
               <button type="button" onClick={() => { setErrorMessage(null); setInfoMessage(null); openAuthModal('signin'); }} className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${!isSignUp ? 'bg-surface-overlay text-white shadow-sm' : 'text-neutral-400 hover:text-neutral-200'}`}>Entrar</button>
               <button type="button" onClick={() => { setErrorMessage(null); setInfoMessage(null); openAuthModal('signup'); }} className={`py-2 text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${isSignUp ? 'bg-surface-overlay text-white shadow-sm' : 'text-neutral-400 hover:text-neutral-200'}`}>Criar Conta</button>
             </div>
-            {errorMessage && <div className="mb-4 rounded-lg border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-300 flex items-start gap-2"><AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" /><span>{errorMessage}</span></div>}
+            {errorMessage && <div role="alert" className="mb-4 rounded-lg border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-300 flex items-start gap-2"><AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" /><span>{errorMessage}</span></div>}
             {infoMessage && <div className="mb-4 rounded-lg border border-[#00703a]/20 bg-[#00703a]/5 p-3 text-xs text-[#00703a]">{infoMessage}</div>}
             <form onSubmit={handleEmailSubmit} className="space-y-3 mb-4">
               {isSignUp && <div><label className="block text-[11px] font-semibold text-neutral-300 mb-1">Nome (opcional)</label><div className="relative"><User className="w-4 h-4 text-neutral-500 absolute left-3 top-2.5" /><input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Seu nome ou apelido" className="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-raised border border-line-default text-white text-xs placeholder-neutral-500 focus:outline-none focus:border-[#00703a]" disabled={isLoading !== null} /></div></div>}
@@ -191,15 +181,12 @@ case 'auth/invalid-session':
               </button></>
             </form>
             <div className="relative my-4 text-center"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-line-subtle" /></div><span className="relative bg-surface-card px-3 text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">Ou acesse com</span></div>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5">
               <button type="button" onClick={handleGoogleLogin} disabled={isLoading !== null} className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-line-default bg-surface-raised hover:bg-surface-overlay text-white text-xs font-bold disabled:opacity-50">
                 {isLoading === 'google' ? <Loader2 className="w-4 h-4 animate-spin" /> : <svg className="w-4 h-4" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z" /><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.7-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.9z" /><path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z" /><path fill="#00703a" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.4 7.5 23 12 23z" /></svg>}
                 Google
               </button>
-              <button type="button" onClick={handleAppleLogin} disabled={isLoading !== null} className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-line-default bg-surface-raised hover:bg-surface-overlay text-white text-xs font-bold disabled:opacity-50">
-                {isLoading === 'apple' ? <Loader2 className="w-4 h-4 animate-spin" /> : <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.84c.64-.78 1.08-1.87.96-2.96-.93.04-2.06.62-2.73 1.4-.59.68-1.11 1.77-.97 2.83 1.04.08 2.1-.49 2.74-1.27z" /></svg>}
-                Apple
-              </button>
+
             </div>
           </>
         )}

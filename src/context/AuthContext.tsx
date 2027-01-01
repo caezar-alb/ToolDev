@@ -2,7 +2,6 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
-  signInWithRedirect,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   updateProfile,
@@ -11,7 +10,7 @@ import {
   type User,
 } from 'firebase/auth';
 import {
-  auth, googleProvider, appleProvider, syncUserProfile,
+  auth, googleProvider, syncUserProfile,
   hasAcceptedPrivacyPolicy, recordPrivacyPolicyAcceptance, getAppCheckHeaders,
 } from '../lib/firebase';
 
@@ -28,7 +27,6 @@ interface AuthContextType {
   openAuthModal: (mode?: 'signin' | 'signup', reason?: string) => void;
   closeAuthModal: () => void;
   signInWithGoogle: () => Promise<User | null>;
-  signInWithApple: () => Promise<User | null>;
   signInWithEmail: (email: string, pass: string) => Promise<User | null>;
   signUpWithEmail: (email: string, pass: string, displayName: string | undefined, acceptedPrivacyPolicy: boolean) => Promise<User | null>;
   resendVerificationEmail: () => Promise<void>;
@@ -154,33 +152,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const signInWithApple = async (): Promise<User | null> => {
-    try {
-      const result = await signInWithPopup(auth, appleProvider);
-      if (!result.user) return null;
-      setPrivacyAcceptanceRequired(true);
-      setUser(result.user);
-      await refreshPrivacyAcceptance(result.user);
-      setEmailVerificationPending(false);
-      setPendingVerificationEmail(null);
-      setIsAuthModalOpen(false);
-      setAuthReason(null);
-      return result.user;
-    } catch (err: any) {
-      if (
-        err?.code === 'auth/popup-closed-by-user' ||
-        err?.code === 'auth/cancelled-popup-request'
-      ) {
-        return null;
-      }
-      if (err?.code === 'auth/popup-blocked') {
-        await signInWithRedirect(auth, appleProvider);
-        return null;
-      }
-      throw err;
-    }
-  };
-
   const signInWithEmail = async (email: string, pass: string): Promise<User | null> => {
     const result = await signInWithEmailAndPassword(auth, email.trim(), pass);
     await reload(result.user);
@@ -295,7 +266,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       user, loading, isAuthModalOpen, authModalMode, authReason,
       emailVerificationPending, pendingVerificationEmail,
       privacyAcceptanceRequired, acceptPrivacyPolicy,
-      openAuthModal, closeAuthModal, signInWithGoogle, signInWithApple,
+      openAuthModal, closeAuthModal, signInWithGoogle,
       signInWithEmail, signUpWithEmail, resendVerificationEmail,
       refreshEmailVerification, cancelPendingEmailVerification,
       signOut, requireAuth,
