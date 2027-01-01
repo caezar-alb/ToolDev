@@ -2,8 +2,6 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   updateProfile,
@@ -12,7 +10,7 @@ import {
   type User,
 } from 'firebase/auth';
 import {
-  auth, googleProvider, appleProvider, syncUserProfile,
+  auth, googleProvider, syncUserProfile,
   hasAcceptedPrivacyPolicy, recordPrivacyPolicyAcceptance, getAppCheckHeaders,
 } from '../lib/firebase';
 
@@ -22,8 +20,6 @@ interface AuthContextType {
   isAuthModalOpen: boolean;
   authModalMode: 'signin' | 'signup';
   authReason: string | null;
-  appleAuthError: { code: string; message: string } | null;
-  clearAppleAuthError: () => void;
   emailVerificationPending: boolean;
   privacyAcceptanceRequired: boolean;
   acceptPrivacyPolicy: () => Promise<void>;
@@ -31,7 +27,6 @@ interface AuthContextType {
   openAuthModal: (mode?: 'signin' | 'signup', reason?: string) => void;
   closeAuthModal: () => void;
   signInWithGoogle: () => Promise<User | null>;
-  signInWithApple: () => Promise<User | null>;
   signInWithEmail: (email: string, pass: string) => Promise<User | null>;
   signUpWithEmail: (email: string, pass: string, displayName: string | undefined, acceptedPrivacyPolicy: boolean) => Promise<User | null>;
   resendVerificationEmail: () => Promise<void>;
@@ -49,7 +44,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'signin' | 'signup'>('signin');
   const [authReason, setAuthReason] = useState<string | null>(null);
-  const [appleAuthError, setAppleAuthError] = useState<{ code: string; message: string } | null>(null);
   const [emailVerificationPending, setEmailVerificationPending] = useState(false);
   const [privacyAcceptanceRequired, setPrivacyAcceptanceRequired] = useState(false);
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
@@ -124,45 +118,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsubscribe();
   }, []);
 
-  // Complete OAuth redirects after the browser returns from the provider.
-  // onAuthStateChanged remains the single source of truth for the signed-in user.
-  useEffect(() => {
-    let active = true;
-
-    void getRedirectResult(auth).then((result) => {
-      if (!active || !result?.user) return;
-      setAppleAuthError(null);
-      setIsAuthModalOpen(false);
-      setAuthReason(null);
-    }).catch((error: unknown) => {
-      if (!active) return;
-      const authError = error as { code?: unknown; message?: unknown };
-      const code = typeof authError?.code === 'string' ? authError.code : 'auth/unknown';
-      const message = typeof authError?.message === 'string'
-        ? authError.message
-        : 'Não foi possível concluir o retorno da autenticação Apple.';
-
-      console.error('Apple OAuth redirect failed:', { code, message });
-      setAppleAuthError({ code, message });
-      setAuthModalMode('signin');
-      setIsAuthModalOpen(true);
-      setAuthReason(null);
-    });
-
-    return () => { active = false; };
-  }, []);
-
-  const clearAppleAuthError = () => setAppleAuthError(null);
-
   const openAuthModal = (mode: 'signin' | 'signup' = 'signin', reason?: string) => {
-    setAppleAuthError(null);
     setAuthModalMode(mode);
     setAuthReason(reason || null);
     setIsAuthModalOpen(true);
   };
 
   const closeAuthModal = () => {
-    setAppleAuthError(null);
     setIsAuthModalOpen(false);
     setAuthReason(null);
   };
@@ -184,33 +146,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         err?.code === 'auth/popup-closed-by-user' ||
         err?.code === 'auth/cancelled-popup-request'
       ) {
-        return null;
-      }
-      throw err;
-    }
-  };
-
-  const signInWithApple = async (): Promise<User | null> => {
-    try {
-      const result = await signInWithPopup(auth, appleProvider);
-      if (!result.user) return null;
-      setPrivacyAcceptanceRequired(true);
-      setUser(result.user);
-      await refreshPrivacyAcceptance(result.user);
-      setEmailVerificationPending(false);
-      setPendingVerificationEmail(null);
-      setIsAuthModalOpen(false);
-      setAuthReason(null);
-      return result.user;
-    } catch (err: any) {
-      if (
-        err?.code === 'auth/popup-closed-by-user' ||
-        err?.code === 'auth/cancelled-popup-request'
-      ) {
-        return null;
-      }
-      if (err?.code === 'auth/popup-blocked') {
-        await signInWithRedirect(auth, appleProvider);
         return null;
       }
       throw err;
@@ -329,10 +264,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   return (
     <AuthContext.Provider value={{
       user, loading, isAuthModalOpen, authModalMode, authReason,
-      appleAuthError, clearAppleAuthError,
       emailVerificationPending, pendingVerificationEmail,
       privacyAcceptanceRequired, acceptPrivacyPolicy,
-      openAuthModal, closeAuthModal, signInWithGoogle, signInWithApple,
+      openAuthModal, closeAuthModal, signInWithGoogle,
       signInWithEmail, signUpWithEmail, resendVerificationEmail,
       refreshEmailVerification, cancelPendingEmailVerification,
       signOut, requireAuth,
