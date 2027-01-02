@@ -14,6 +14,8 @@ import { PrivacyPolicy } from './components/legal/PrivacyPolicy.tsx';
 import { AIKeyHelp } from './components/ai/AIKeyHelp.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { AuthModal } from './components/auth/AuthModal.tsx';
+import { AnalyticsConsent } from './components/analytics/AnalyticsConsent.tsx';
+import { trackAnalyticsEvent, trackToolEvent } from './utils/analytics.ts';
 
 const ImageConverter = lazy(async () => ({ default: (await import('./components/tools/ImageConverter.tsx')).ImageConverter }));
 const BackgroundRemover = lazy(async () => ({ default: (await import('./components/tools/BackgroundRemover.tsx')).BackgroundRemover }));
@@ -23,6 +25,15 @@ const QrGenerator = lazy(async () => ({ default: (await import('./components/too
 const Council = lazy(async () => ({ default: (await import('./components/tools/Council.tsx')).Council }));
 const ImageToCodeBuilder = lazy(async () => ({ default: (await import('./components/tools/ImageToCodeBuilder.tsx')).ImageToCodeBuilder }));
 const TRACKED_TOOL_TABS = new Set(['ui-builder', 'kanban', 'qr', 'converter', 'background-remover', 'utilities', 'council']);
+const TOOL_ANALYTICS_NAMES: Record<string, string> = {
+  'ui-builder': 'Gerador de interfaces',
+  kanban: 'Quadro de tarefas',
+  qr: 'Gerador de QR Code',
+  converter: 'Conversor de imagens',
+  'background-remover': 'Removedor de fundo',
+  utilities: 'Utilitários do desenvolvedor',
+  council: 'Salão do Júri',
+};
 type CouncilExitProtection = { active: boolean; downloadPdf: () => Promise<void> };
 import {
   getRouteByPath,
@@ -177,6 +188,27 @@ export default function App() {
   };
 
   useEffect(() => {
+    const toolName = TOOL_ANALYTICS_NAMES[currentTab];
+    if (toolName) trackToolEvent('tool_open', currentTab, toolName);
+  }, [currentTab]);
+
+  useEffect(() => {
+    const handleAnalyticsConsent = (event: Event) => {
+      const granted = (event as CustomEvent<{ granted?: boolean }>).detail?.granted;
+      if (!granted) return;
+      trackAnalyticsEvent('page_view', {
+        page_title: document.title,
+        page_location: window.location.href,
+        page_path: window.location.pathname,
+      });
+      const toolName = TOOL_ANALYTICS_NAMES[currentTab];
+      if (toolName) trackToolEvent('tool_open', currentTab, toolName);
+    };
+    window.addEventListener('temper:analytics-consent-changed', handleAnalyticsConsent);
+    return () => window.removeEventListener('temper:analytics-consent-changed', handleAnalyticsConsent);
+  }, [currentTab]);
+
+  useEffect(() => {
     const handlePopState = () => {
       const route = getRouteByPath(window.location.pathname);
       const tabId = route?.id || 'not-found';
@@ -307,6 +339,7 @@ export default function App() {
           {/* Global Auth Modal for Login and Registration */}
           <AuthModal />
           <PrivacyAcceptanceGate />
+          <AnalyticsConsent />
           {exitConfirmationOpen && (
             <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4">
               <section role="dialog" aria-modal="true" aria-labelledby="council-exit-title" aria-describedby="council-exit-message" className="w-full max-w-md rounded-2xl border border-line-default bg-surface-card p-6 shadow-2xl">
