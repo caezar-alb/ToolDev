@@ -191,6 +191,7 @@ export const QrGenerator: React.FC = () => {
   // Download high-resolution PNG
   const handleDownloadPng = async (highRes = false) => {
     trackToolEvent('tool_use', 'qr', 'Gerador de QR Code', 'download_png');
+    try {
     const tempCanvas = document.createElement('canvas');
 
     if (generatorMode === 'normal') {
@@ -239,6 +240,10 @@ export const QrGenerator: React.FC = () => {
     a.click();
     document.body.removeChild(a);
     trackToolEvent('tool_success', 'qr', 'Gerador de QR Code', 'download_png');
+    } catch (error) {
+      trackToolEvent('tool_error', 'qr', 'Gerador de QR Code', 'download_png');
+      throw error;
+    }
   };
 
   // Copy PNG image directly to clipboard
@@ -248,13 +253,16 @@ export const QrGenerator: React.FC = () => {
     trackToolEvent('tool_use', 'qr', 'Gerador de QR Code', 'copy_png');
 
     try {
-      canvas.toBlob(async (blob) => {
-        if (!blob) return;
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        setCopiedImage(true);
-        trackToolEvent('tool_success', 'qr', 'Gerador de QR Code', 'copy_png');
-        setTimeout(() => setCopiedImage(false), 2000);
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((result) => {
+          if (result) resolve(result);
+          else reject(new Error('Não foi possível preparar a imagem para cópia.'));
+        });
       });
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      setCopiedImage(true);
+      trackToolEvent('tool_success', 'qr', 'Gerador de QR Code', 'copy_png');
+      setTimeout(() => setCopiedImage(false), 2000);
     } catch (err) {
       trackToolEvent('tool_error', 'qr', 'Gerador de QR Code', 'copy_png');
       console.warn('Erro ao copiar imagem:', err);
