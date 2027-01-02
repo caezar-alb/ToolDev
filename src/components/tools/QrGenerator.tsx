@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { renderCustomQr, QrRenderOptions } from '../../utils/qrRenderer.ts';
 import { LOGO_PRESETS, LogoPreset } from '../../utils/qrPresets.ts';
+import { trackToolEvent } from '../../utils/analytics';
 
 export const QrGenerator: React.FC = () => {
   // Mode: Classic Normal vs Creative 3D
@@ -189,6 +190,7 @@ export const QrGenerator: React.FC = () => {
 
   // Download high-resolution PNG
   const handleDownloadPng = async (highRes = false) => {
+    trackToolEvent('tool_use', 'qr', 'Gerador de QR Code', 'download_png');
     const tempCanvas = document.createElement('canvas');
 
     if (generatorMode === 'normal') {
@@ -236,21 +238,25 @@ export const QrGenerator: React.FC = () => {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+    trackToolEvent('tool_success', 'qr', 'Gerador de QR Code', 'download_png');
   };
 
   // Copy PNG image directly to clipboard
   const handleCopyImageToClipboard = async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    trackToolEvent('tool_use', 'qr', 'Gerador de QR Code', 'copy_png');
 
     try {
       canvas.toBlob(async (blob) => {
         if (!blob) return;
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         setCopiedImage(true);
+        trackToolEvent('tool_success', 'qr', 'Gerador de QR Code', 'copy_png');
         setTimeout(() => setCopiedImage(false), 2000);
       });
     } catch (err) {
+      trackToolEvent('tool_error', 'qr', 'Gerador de QR Code', 'copy_png');
       console.warn('Erro ao copiar imagem:', err);
     }
   };
