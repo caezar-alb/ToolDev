@@ -198,7 +198,7 @@ export default function App() {
       if (!granted) return;
       trackAnalyticsEvent('page_view', {
         page_title: document.title,
-        page_location: window.location.href,
+        page_location: window.location.origin + window.location.pathname,
         page_path: window.location.pathname,
       });
       const toolName = TOOL_ANALYTICS_NAMES[currentTab];
