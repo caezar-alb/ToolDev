@@ -70,8 +70,19 @@ export function updateAnalyticsConsent(granted: boolean): void {
 
   if (granted) {
     initializeAnalytics();
-  } else if (window.gtag) {
-    window.gtag('consent', 'update', { analytics_storage: 'denied' });
+  } else {
+    window.gtag?.('consent', 'update', { analytics_storage: 'denied' });
+    // Remove only Google Analytics measurement cookies when consent is withdrawn.
+    const analyticsCookies = document.cookie
+      .split(';')
+      .map((cookie) => cookie.trim().split('=')[0])
+      .filter((name) => name === '_ga' || name.startsWith('_ga_'));
+    for (const name of analyticsCookies) {
+      document.cookie = `${name}=; Max-Age=0; path=/; SameSite=Lax`;
+      if (window.location.hostname.endsWith('temperdevworks.com')) {
+        document.cookie = `${name}=; Max-Age=0; path=/; domain=.temperdevworks.com; SameSite=Lax`;
+      }
+    }
   }
 }
 
