@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Download, Eraser, ImagePlus, LoaderCircle, Paintbrush, ShieldCheck, Sparkles, X } from "lucide-react";
 import type { RawImage } from "@huggingface/transformers";
+import { trackToolEvent } from '../../utils/analytics';
 
 const MODEL_ID = "xrds/isnet-general-onnx-int8";
 const MODEL_REVISION = "71eff2372ec9c8edbc6ca637ded591423d23b65a";
@@ -364,6 +365,7 @@ export const BackgroundRemover: React.FC = () => {
   const removeBackground = async () => {
     if (!file || busy) return;
     setBusy(true);
+    trackToolEvent("tool_use", "background-remover", "Removedor de fundo", "remove_background");
     setIsEditingMask(false);
     setError("");
     setStatus("Preparando imagem para processamento (máximo 1024 px)...");
@@ -401,11 +403,13 @@ export const BackgroundRemover: React.FC = () => {
       setResultUrl(URL.createObjectURL(resultBlob));
       setMaskRevision((revision) => revision + 1);
       setStatus("Fundo removido localmente.");
+      trackToolEvent("tool_success", "background-remover", "Removedor de fundo", "remove_background");
     } catch (failure) {
       setError(failure instanceof Error
         ? `Não foi possível remover o fundo: ${failure.message}`
         : "Não foi possível remover o fundo neste navegador.");
       setStatus("");
+      trackToolEvent("tool_error", "background-remover", "Removedor de fundo", "remove_background");
     } finally {
       image?.close();
       if (remover) {
