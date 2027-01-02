@@ -28,6 +28,7 @@ import {
 } from "../../utils/anonymousUsage";
 import { useAuth } from "../../context/AuthContext";
 import { getAppCheckHeaders } from "../../lib/firebase";
+import { trackToolEvent } from '../../utils/analytics';
 
 type GeneratedCode = {
   summary: string;
@@ -273,6 +274,7 @@ export const ImageToCodeBuilder: React.FC = () => {
     // The server-side D1 counter is authoritative; a client snapshot may be stale.
 
     setIsGenerating(true);
+    trackToolEvent('tool_use', 'ui-builder', 'Gerador de interfaces', action);
     setError(null);
     setCopied(false);
 
@@ -328,7 +330,9 @@ export const ImageToCodeBuilder: React.FC = () => {
       setResultTab("preview");
       setCodeTab("html");
       setRefinement("");
+      trackToolEvent('tool_success', 'ui-builder', 'Gerador de interfaces', action);
     } catch (generationError) {
+      trackToolEvent('tool_error', 'ui-builder', 'Gerador de interfaces', action);
       setError(
         generationError instanceof Error
           ? generationError.message
