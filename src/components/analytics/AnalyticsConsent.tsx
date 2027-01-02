@@ -24,7 +24,7 @@ export const AnalyticsConsent: React.FC = () => {
     return (
       <aside
         aria-label="Preferências de privacidade"
-        className="fixed inset-x-3 bottom-3 z-[200] mx-auto max-w-2xl rounded-xl border border-white/15 bg-[#171717] p-4 shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5"
+        className="fixed inset-x-3 bottom-3 z-[110] mx-auto max-w-2xl rounded-xl border border-white/15 bg-[#171717] p-4 shadow-2xl sm:inset-x-auto sm:bottom-5 sm:right-5"
       >
         <p className="text-sm font-semibold text-white">Sua privacidade importa</p>
         <p className="mt-1 text-xs leading-5 text-neutral-300">
@@ -49,7 +49,7 @@ export const AnalyticsConsent: React.FC = () => {
   return (
     <>
       {preferencesOpen && (
-        <div className="fixed inset-0 z-[210] flex items-center justify-center bg-black/75 p-4" role="presentation">
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 p-4" role="presentation">
           <section role="dialog" aria-modal="true" aria-labelledby="analytics-preferences-title" className="w-full max-w-md rounded-2xl border border-white/10 bg-[#171717] p-6 shadow-2xl">
             <h2 id="analytics-preferences-title" className="text-lg font-bold text-white">Preferências de cookies e analytics</h2>
             <p className="mt-2 text-sm leading-6 text-neutral-300">
