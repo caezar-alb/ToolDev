@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { trackAnalyticsEvent } from '../utils/analytics';
 import {
   onAuthStateChanged,
+  getAdditionalUserInfo,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -134,7 +135,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const result = await signInWithPopup(auth, googleProvider);
       if (!result.user) return null;
-      trackAnalyticsEvent('login', { method: 'google' });
+      const isNewUser = getAdditionalUserInfo(result)?.isNewUser ?? false;
+      trackAnalyticsEvent(isNewUser ? 'sign_up' : 'login', { method: 'google' });
       setPrivacyAcceptanceRequired(true);
       setUser(result.user);
       await refreshPrivacyAcceptance(result.user);
