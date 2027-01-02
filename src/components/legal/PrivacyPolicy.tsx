@@ -12,7 +12,7 @@ export const PrivacyPolicy: React.FC = () => (
     <header className="space-y-2 border-b border-white/10 pb-6">
       <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#00703a]">TemperDevWorks · Privacidade</p>
       <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">Política de Privacidade e Termos de Uso</h1>
-      <p className="text-xs text-neutral-500">Última atualização: 2 de janeiro de 2027 · Versão 2027-01-02</p>
+      <p className="text-xs text-neutral-500">Última atualização: 2 de janeiro de 2027 · Versão 2027-01-02-ga4-analytics</p>
       <p className="text-sm leading-7 text-neutral-300">
         Este documento explica como o TemperDevWorks trata informações quando você visita o site,
         usa ferramentas locais, cria uma conta ou escolhe recursos de inteligência artificial.
@@ -103,7 +103,9 @@ export const PrivacyPolicy: React.FC = () => (
         Google imagens enviadas, prompts, textos digitados nas ferramentas, senhas, e-mails ou
         conteúdo de arquivos. A preferência é armazenada neste navegador e pode ser alterada a
         qualquer momento em “Preferências de cookies”, no rodapé. Se você recusar, o Google
-        Analytics não será carregado e as ferramentas continuarão funcionando normalmente.
+        Analytics não será carregado e as ferramentas continuarão funcionando normalmente. Ao aceitar,
+        o Google Analytics pode gravar cookies de medição, como identificadores de navegador, para
+        reconhecer visitas e calcular métricas agregadas.
         <strong className="ml-1 text-white">Publicidade:</strong> o site não carrega tags do Google
         AdSense nem pixels publicitários nesta versão.
       </p>
