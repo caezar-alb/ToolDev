@@ -26,6 +26,12 @@ export function initializeAnalytics(): void {
   if (typeof window === 'undefined' || getAnalyticsConsent() !== 'granted') return;
   if (document.getElementById('temper-ga4-tag')) {
     window.gtag?.('consent', 'update', { analytics_storage: 'granted' });
+    // Re-send the current page view when a previously withdrawn consent is restored.
+    window.gtag?.('event', 'page_view', {
+      page_title: document.title,
+      page_location: window.location.origin + window.location.pathname,
+      page_path: window.location.pathname,
+    });
     return;
   }
 
