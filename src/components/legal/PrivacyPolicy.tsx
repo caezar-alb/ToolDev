@@ -84,8 +84,8 @@ export const PrivacyPolicy: React.FC = () => (
         proteger o serviço, corrigir falhas e cumprir obrigações legais. A base legal aplicável
         depende da finalidade e pode incluir execução de contrato/procedimentos preliminares,
         cumprimento de obrigação legal, exercício regular de direitos e legítimo interesse
-        com avaliação dos direitos do titular. Quando a finalidade exigir consentimento,
-        ele será solicitado separadamente e poderá ser retirado.
+        com avaliação dos direitos do titular. Para analytics, a base legal utilizada é o
+        consentimento específico, que pode ser retirado a qualquer momento nas preferências do rodapé.
       </p>
     </Section>
 
