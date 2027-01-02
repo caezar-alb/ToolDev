@@ -156,7 +156,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithEmail = async (email: string, pass: string): Promise<User | null> => {
     const result = await signInWithEmailAndPassword(auth, email.trim(), pass);
-    trackAnalyticsEvent('login', { method: 'email' });
     await reload(result.user);
     if (!result.user.emailVerified) {
       setUser(null);
@@ -165,6 +164,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await sendCustomVerificationEmail(result.user);
       throw Object.assign(new Error('Confirme seu e-mail pelo link enviado antes de entrar.'), { code: 'auth/email-not-verified' });
     }
+    trackAnalyticsEvent('login', { method: 'email' });
     setPrivacyAcceptanceRequired(true);
     setUser(result.user);
     await refreshPrivacyAcceptance(result.user);
