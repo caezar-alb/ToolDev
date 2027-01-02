@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { formatBytes } from '../../utils/fileRenamer.ts';
 import { ExportFormat } from '../../types/index.ts';
+import { trackToolEvent } from '../../utils/analytics';
 
 interface ConvertedItem {
   id: string;
@@ -236,6 +237,7 @@ export const ImageConverter: React.FC = () => {
 
   const handleConvertAll = async () => {
     if (items.length === 0) return;
+    trackToolEvent('tool_use', 'converter', 'Conversor de imagens', 'convert_images', { items_requested: items.length, output_format: targetFormat });
     setIsConvertingAll(true);
 
     const updated: ConvertedItem[] = [];
@@ -246,6 +248,13 @@ export const ImageConverter: React.FC = () => {
 
     setItems(updated);
     setIsConvertingAll(false);
+    const succeeded = updated.filter((item) => Boolean(item.convertedBlob)).length;
+    const failed = updated.length - succeeded;
+    if (succeeded > 0) {
+      trackToolEvent('tool_success', 'converter', 'Conversor de imagens', 'convert_images', { items_succeeded: succeeded, items_failed: failed, output_format: targetFormat });
+    } else {
+      trackToolEvent('tool_error', 'converter', 'Conversor de imagens', 'convert_images', { items_failed: failed, output_format: targetFormat });
+    }
   };
 
   const handleDownloadItem = (item: ConvertedItem) => {

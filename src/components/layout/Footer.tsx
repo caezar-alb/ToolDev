@@ -24,6 +24,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectTab }) => (
       </nav>
 
       <a href="/privacidade" onClick={(event) => { event.preventDefault(); onSelectTab('privacy'); }} className="text-[11px] text-neutral-500 underline underline-offset-4 transition-colors hover:text-neutral-300">Privacidade e Termos</a>
+      <button type="button" onClick={() => window.dispatchEvent(new Event('temper:open-analytics-preferences'))} className="text-[11px] text-neutral-500 underline underline-offset-4 transition-colors hover:text-neutral-300">Preferências de cookies</button>
       <span className="text-[11px] text-neutral-600">© {new Date().getFullYear()} TemperDevWorks</span>
     </div>
   </footer>

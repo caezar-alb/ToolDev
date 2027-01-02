@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { trackToolEvent } from '../../utils/analytics';
 import { Copy, Check, Trash2, Sparkles, AlertCircle, FileCode, Minimize2, Maximize2 } from 'lucide-react';
 
 export const JsonFormatter: React.FC = () => {
@@ -21,6 +22,7 @@ export const JsonFormatter: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const handleFormat = () => {
+    trackToolEvent('tool_use', 'utilities', 'Utilitários do desenvolvedor', 'format_json');
     try {
       if (!input.trim()) {
         setError(null);
@@ -29,7 +31,9 @@ export const JsonFormatter: React.FC = () => {
       const parsed = JSON.parse(input);
       setInput(JSON.stringify(parsed, null, indent));
       setError(null);
+      trackToolEvent('tool_success', 'utilities', 'Utilitários do desenvolvedor', 'format_json');
     } catch (err: unknown) {
+      trackToolEvent('tool_error', 'utilities', 'Utilitários do desenvolvedor', 'format_json');
       if (err instanceof Error) {
         setError(err.message);
       } else {
@@ -39,12 +43,15 @@ export const JsonFormatter: React.FC = () => {
   };
 
   const handleMinify = () => {
+    trackToolEvent('tool_use', 'utilities', 'Utilitários do desenvolvedor', 'minify_json');
     try {
       if (!input.trim()) return;
       const parsed = JSON.parse(input);
       setInput(JSON.stringify(parsed));
       setError(null);
+      trackToolEvent('tool_success', 'utilities', 'Utilitários do desenvolvedor', 'minify_json');
     } catch (err: unknown) {
+      trackToolEvent('tool_error', 'utilities', 'Utilitários do desenvolvedor', 'minify_json');
       if (err instanceof Error) {
         setError(err.message);
       } else {

@@ -12,7 +12,7 @@ export const PrivacyPolicy: React.FC = () => (
     <header className="space-y-2 border-b border-white/10 pb-6">
       <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#00703a]">TemperDevWorks · Privacidade</p>
       <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">Política de Privacidade e Termos de Uso</h1>
-      <p className="text-xs text-neutral-500">Última atualização: 13 de novembro de 2026 · Versão 2026-11-13</p>
+      <p className="text-xs text-neutral-500">Última atualização: 2 de janeiro de 2027 · Versão 2027-01-02-ga4-analytics</p>
       <p className="text-sm leading-7 text-neutral-300">
         Este documento explica como o TemperDevWorks trata informações quando você visita o site,
         usa ferramentas locais, cria uma conta ou escolhe recursos de inteligência artificial.
@@ -67,6 +67,7 @@ export const PrivacyPolicy: React.FC = () => (
         <li><strong className="text-white">Google Firebase / Google:</strong> autenticação e armazenamento de perfis, quadros e tarefas.</li>
         <li><strong className="text-white">Cloudflare:</strong> hospedagem/execução de rotas de servidor e banco D1 para controle de uso. As cotas utilizam identificadores transformados por SHA-256.</li>
         <li><strong className="text-white">Groq:</strong> processamento das solicitações de IA iniciadas pelo usuário.</li>
+        <li><strong className="text-white">Google Analytics 4:</strong> quando você aceita analytics, mede visualizações de páginas, ferramentas abertas e ações de uso, além de informações técnicas e de origem da visita, para entendermos o desempenho do site.</li>
         <li><strong className="text-white">Google Fonts:</strong> entrega das fontes tipográficas carregadas pelo site; a conexão pode transmitir dados técnicos, como IP e informações do navegador.</li>
       </ul>
       <p>
@@ -83,8 +84,8 @@ export const PrivacyPolicy: React.FC = () => (
         proteger o serviço, corrigir falhas e cumprir obrigações legais. A base legal aplicável
         depende da finalidade e pode incluir execução de contrato/procedimentos preliminares,
         cumprimento de obrigação legal, exercício regular de direitos e legítimo interesse
-        com avaliação dos direitos do titular. Quando a finalidade exigir consentimento,
-        ele será solicitado separadamente e poderá ser retirado.
+        com avaliação dos direitos do titular. Para analytics, a base legal utilizada é o
+        consentimento específico, que pode ser retirado a qualquer momento nas preferências do rodapé.
       </p>
     </Section>
 
@@ -95,14 +96,18 @@ export const PrivacyPolicy: React.FC = () => (
         para personalizar publicidade.
       </p>
       <p>
-        <strong className="text-white">Publicidade:</strong> no momento desta atualização,
-        o TemperDevWorks não carrega tags do Google AdSense, pixels publicitários ou ferramentas
-        de analytics de terceiros. Se publicidade ou analytics forem adicionados, esta política
-        será atualizada antes da ativação. As escolhas aplicáveis serão apresentadas em um
-        controle separado, com opção de recusar tecnologias não necessárias; a recusa não
-        deverá impedir o uso das ferramentas locais. Para visitantes do Espaço Econômico
-        Europeu, Reino Unido ou Suíça, anúncios personalizados do Google exigem uma CMP
-        certificada pelo Google e integrada ao TCF.
+        <strong className="text-white">Analytics:</strong> o Google Analytics 4 é carregado
+        somente depois que você escolhe “Aceitar analytics” no aviso de privacidade. Ele registra
+        visualizações de páginas, ferramentas abertas e ações gerais de uso, além de dados técnicos
+        como navegador, dispositivo, origem da visita e localização aproximada. Não enviamos ao
+        Google imagens enviadas, prompts, textos digitados nas ferramentas, senhas, e-mails ou
+        conteúdo de arquivos. A preferência é armazenada neste navegador e pode ser alterada a
+        qualquer momento em “Preferências de cookies”, no rodapé. Se você recusar, o Google
+        Analytics não será carregado e as ferramentas continuarão funcionando normalmente. Ao aceitar,
+        o Google Analytics pode gravar cookies de medição, como identificadores de navegador, para
+        reconhecer visitas e calcular métricas agregadas.
+        <strong className="ml-1 text-white">Publicidade:</strong> o site não carrega tags do Google
+        AdSense nem pixels publicitários nesta versão.
       </p>
     </Section>
 

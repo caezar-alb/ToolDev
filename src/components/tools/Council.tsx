@@ -10,6 +10,7 @@ import {
   type CouncilSpeaker,
 } from '../../utils/councilResponse';
 import { INVALID_PROJECT_INPUT_MESSAGE, isValidProjectInput } from '../../../shared/councilInput';
+import { trackToolEvent } from '../../utils/analytics';
 
 type ProjectType = 'software' | 'negocio' | 'tecnologia' | 'outro';
 
@@ -269,6 +270,7 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
     const selectedProjectType = projectType;
     const submittedAt = new Date();
     setEvaluation({ proposal, projectType: selectedProjectType, submittedAt });
+    trackToolEvent('tool_use', 'council', 'Salão do Júri', 'evaluate_project');
     setBusy(true);
     setAnswer('');
     setError('');
@@ -303,7 +305,9 @@ export const Council: React.FC<CouncilProps> = ({ onExitProtectionChange }) => {
         throw new Error('O Salão do Júri retornou uma resposta vazia.');
       }
       setAnswer(payload.resposta);
+      trackToolEvent('tool_success', 'council', 'Salão do Júri', 'evaluate_project');
     } catch (requestError) {
+      trackToolEvent('tool_error', 'council', 'Salão do Júri', 'evaluate_project');
       setError(requestError instanceof Error ? requestError.message : 'Não foi possível consultar o Salão do Júri.');
     } finally {
       setBusy(false);

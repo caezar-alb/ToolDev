@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { trackAnalyticsEvent } from '../utils/analytics';
 import {
   onAuthStateChanged,
+  getAdditionalUserInfo,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -133,6 +135,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const result = await signInWithPopup(auth, googleProvider);
       if (!result.user) return null;
+      const isNewUser = getAdditionalUserInfo(result)?.isNewUser ?? false;
+      trackAnalyticsEvent(isNewUser ? 'sign_up' : 'login', { method: 'google' });
       setPrivacyAcceptanceRequired(true);
       setUser(result.user);
       await refreshPrivacyAcceptance(result.user);
@@ -162,6 +166,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await sendCustomVerificationEmail(result.user);
       throw Object.assign(new Error('Confirme seu e-mail pelo link enviado antes de entrar.'), { code: 'auth/email-not-verified' });
     }
+    trackAnalyticsEvent('login', { method: 'email' });
     setPrivacyAcceptanceRequired(true);
     setUser(result.user);
     await refreshPrivacyAcceptance(result.user);
@@ -177,6 +182,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw Object.assign(new Error('Você precisa aceitar os Termos de Uso e confirmar que leu a Política de Privacidade.'), { code: 'privacy/not-accepted' });
     }
     const result = await createUserWithEmailAndPassword(auth, email.trim(), pass);
+    trackAnalyticsEvent('sign_up', { method: 'email' });
     if (displayName?.trim()) {
       try { await updateProfile(result.user, { displayName: displayName.trim() }); }
       catch (profileErr) { console.warn('Could not update displayName profile:', profileErr); }

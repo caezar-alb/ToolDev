@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { UploadCloud, Copy, Check, FileCode, ArrowRight } from 'lucide-react';
 import { formatBytes } from '../../utils/fileRenamer.ts';
+import { trackToolEvent } from '../../utils/analytics';
 
 export const Base64Tool: React.FC = () => {
   const [dataUri, setDataUri] = useState<string>('');
@@ -10,13 +11,16 @@ export const Base64Tool: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = (file: File) => {
+    trackToolEvent('tool_use', 'utilities', 'Utilitários do desenvolvedor', 'encode_base64');
     const reader = new FileReader();
     reader.onload = (e) => {
       const result = e.target?.result as string;
       setDataUri(result);
       setFileName(file.name);
       setFileSize(file.size);
+      trackToolEvent('tool_success', 'utilities', 'Utilitários do desenvolvedor', 'encode_base64');
     };
+    reader.onerror = () => trackToolEvent('tool_error', 'utilities', 'Utilitários do desenvolvedor', 'encode_base64');
     reader.readAsDataURL(file);
   };
 
