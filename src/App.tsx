@@ -15,7 +15,7 @@ import { AIKeyHelp } from './components/ai/AIKeyHelp.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { AuthModal } from './components/auth/AuthModal.tsx';
 import { AnalyticsConsent } from './components/analytics/AnalyticsConsent.tsx';
-import { trackAnalyticsEvent, trackToolEvent } from './utils/analytics.ts';
+import { trackToolEvent } from './utils/analytics.ts';
 
 const ImageConverter = lazy(async () => ({ default: (await import('./components/tools/ImageConverter.tsx')).ImageConverter }));
 const BackgroundRemover = lazy(async () => ({ default: (await import('./components/tools/BackgroundRemover.tsx')).BackgroundRemover }));
@@ -196,11 +196,6 @@ export default function App() {
     const handleAnalyticsConsent = (event: Event) => {
       const granted = (event as CustomEvent<{ granted?: boolean }>).detail?.granted;
       if (!granted) return;
-      trackAnalyticsEvent('page_view', {
-        page_title: document.title,
-        page_location: window.location.origin + window.location.pathname,
-        page_path: window.location.pathname,
-      });
       const toolName = TOOL_ANALYTICS_NAMES[currentTab];
       if (toolName) trackToolEvent('tool_open', currentTab, toolName);
     };
