@@ -24,7 +24,10 @@ export function getAnalyticsConsent(): AnalyticsConsent {
 
 export function initializeAnalytics(): void {
   if (typeof window === 'undefined' || getAnalyticsConsent() !== 'granted') return;
-  if (document.getElementById('temper-ga4-tag')) return;
+  if (document.getElementById('temper-ga4-tag')) {
+    window.gtag?.('consent', 'update', { analytics_storage: 'granted' });
+    return;
+  }
 
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function (...args: unknown[]) {
