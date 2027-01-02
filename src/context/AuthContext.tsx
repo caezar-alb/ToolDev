@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { trackAnalyticsEvent } from '../utils/analytics';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -133,6 +134,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const result = await signInWithPopup(auth, googleProvider);
       if (!result.user) return null;
+      trackAnalyticsEvent('login', { method: 'google' });
       setPrivacyAcceptanceRequired(true);
       setUser(result.user);
       await refreshPrivacyAcceptance(result.user);
@@ -154,6 +156,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithEmail = async (email: string, pass: string): Promise<User | null> => {
     const result = await signInWithEmailAndPassword(auth, email.trim(), pass);
+    trackAnalyticsEvent('login', { method: 'email' });
     await reload(result.user);
     if (!result.user.emailVerified) {
       setUser(null);
@@ -177,6 +180,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw Object.assign(new Error('Você precisa aceitar os Termos de Uso e confirmar que leu a Política de Privacidade.'), { code: 'privacy/not-accepted' });
     }
     const result = await createUserWithEmailAndPassword(auth, email.trim(), pass);
+    trackAnalyticsEvent('sign_up', { method: 'email' });
     if (displayName?.trim()) {
       try { await updateProfile(result.user, { displayName: displayName.trim() }); }
       catch (profileErr) { console.warn('Could not update displayName profile:', profileErr); }
